@@ -1,0 +1,211 @@
+import io
+
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_full_auth_workflow_documents_and_signatures(client):
+    # 1. Register User A (Admin / Reviewer) and User B (External Org)
+    reg_a = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Dr. Meera Kulkarni",
+            "email": "meera@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "Student Affairs",
+        },
+    )
+    assert reg_a.status_code == 201
+    data_a = reg_a.json()
+    token_a = data_a["access_token"]
+    refresh_a = data_a["refresh_token"]
+    user_a_id = data_a["user"]["id"]
+
+    # Duplicate email rejected
+    dup_a = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Duplicate",
+            "email": "meera@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert dup_a.status_code == 409
+
+    # Login works with Argon2id
+    login_a = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "meera@institute.edu.in", "password": "StrongPassword123!"},
+    )
+    assert login_a.status_code == 200
+
+    # Refresh token rotation
+    ref_res = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": refresh_a}
+    )
+    assert ref_res.status_code == 200
+    token_a = ref_res.json()["access_token"]
+
+    reg_b = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Outsider User",
+            "email": "outsider@other.edu.in",
+            "password": "StrongPassword123!",
+            "department": "Mechanical",
+        },
+    )
+    assert reg_b.status_code == 201
+    token_b = reg_b.json()["access_token"]
+
+    headers_a = {"Authorization": f"Bearer {token_a}"}
+    headers_b = {"Authorization": f"Bearer {token_b}"}
+
+    # 2. Create Organization under User A
+    org_res = await client.post(
+        "/api/v1/organizations",
+        headers=headers_a,
+        json={
+            "name": "ACM Student Chapter",
+            "short_code": "ACM",
+            "org_type": "Student Club",
+            "description": "Technical student chapter",
+        },
+    )
+    assert org_res.status_code == 201
+    org_id = org_res.json()["id"]
+
+    # Multi-tenancy: User B cannot access Org A
+    iso_res = await client.get(f"/api/v1/organizations/{org_id}", headers=headers_b)
+    assert iso_res.status_code == 403
+
+    # 3. Create Approval with 2-step workflow (Step 1: User A)
+    apr_res = await client.post(
+        f"/api/v1/organizations/{org_id}/approvals",
+        headers=headers_a,
+        json={
+            "title": "Annual Tech Symposium 2026",
+            "event_type": "Technical Symposium",
+            "event_date": "24-25 Jan 2026",
+            "venue": "Main Auditorium",
+            "workflow_steps": [
+                {
+                    "step_order": 1,
+                    "reviewer_user_id": user_a_id,
+                    "reviewer_name": "Dr. Meera Kulkarni",
+                    "reviewer_role": "Dean Administration",
+                    "department": "Student Affairs",
+                }
+            ],
+        },
+    )
+    assert apr_res.status_code == 201
+    apr_id = apr_res.json()["id"]
+    assert apr_res.json()["status"] == "draft"
+
+    # 4. Upload encrypted PDF document
+    pdf_bytes = b"%PDF-1.4\n%Sample symposium proposal content\n%%EOF"
+    doc_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/documents",
+        headers=headers_a,
+        files={"file": ("proposal.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+    )
+    assert doc_res.status_code == 201
+    doc_data = doc_res.json()
+    assert doc_data["is_encrypted"] is True
+    doc_id = doc_data["id"]
+
+    # Download & decrypt document round-trip
+    dl_res = await client.get(
+        f"/api/v1/approvals/{apr_id}/documents/{doc_id}/download",
+        headers=headers_a,
+    )
+    assert dl_res.status_code == 200
+    assert dl_res.content == pdf_bytes
+
+    # 5. Add Requirement & Comment
+    req_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/requirements",
+        headers=headers_a,
+        json={
+            "category": "financial",
+            "label": "Refreshments",
+            "value": "INR 96,000",
+            "estimated_cost": 96000,
+            "source_reference": "Page 3",
+        },
+    )
+    assert req_res.status_code == 201
+
+    cmt_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/comments",
+        headers=headers_a,
+        json={"body": "Verified speaker honorarium details."},
+    )
+    assert cmt_res.status_code == 201
+
+    # 6. Submit Approval
+    sub_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/submit", headers=headers_a
+    )
+    assert sub_res.status_code == 200
+    assert sub_res.json()["status"] == "under_review"
+
+    # Outsider cannot approve
+    forb_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/approve",
+        headers=headers_b,
+        json={"comment": "Unauthorized"},
+    )
+    assert forb_res.status_code == 403
+
+    # 7. Approve Stage 1 -> Generates RSA-PSS SHA-256 Digital Signature
+    app_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/approve",
+        headers=headers_a,
+        json={"comment": "Cleared for symposium."},
+    )
+    assert app_res.status_code == 200
+    detail = app_res.json()
+    assert detail["status"] == "approved"
+    assert len(detail["signatures"]) == 1
+    sig_id = detail["signatures"][0]["id"]
+
+    # Duplicate decision prevented
+    dup_dec = await client.post(
+        f"/api/v1/approvals/{apr_id}/approve",
+        headers=headers_a,
+        json={"comment": "Double approve"},
+    )
+    assert dup_dec.status_code == 400
+
+    # 8. Verify Cryptographic Signature
+    ver_res = await client.get(
+        f"/api/v1/signatures/{sig_id}/verify", headers=headers_a
+    )
+    assert ver_res.status_code == 200
+    ver_data = ver_res.json()
+    assert ver_data["is_signature_valid"] is True
+    assert ver_data["is_document_hash_matching"] is True
+
+    # Uploading a modified document version invalidates document hash match for prior signature
+    doc_v2 = await client.post(
+        f"/api/v1/approvals/{apr_id}/documents",
+        headers=headers_a,
+        files={"file": ("proposal_v2.pdf", io.BytesIO(b"%PDF-1.4\nTampered"), "application/pdf")},
+    )
+    assert doc_v2.status_code == 201
+    ver_after = await client.get(
+        f"/api/v1/signatures/{sig_id}/verify", headers=headers_a
+    )
+    assert ver_after.json()["is_signature_valid"] is True
+    assert ver_after.json()["is_document_hash_matching"] is False
+
+    # 9. Metrics endpoint
+    met_res = await client.get(
+        f"/api/v1/organizations/{org_id}/metrics", headers=headers_a
+    )
+    assert met_res.status_code == 200
+    assert met_res.json()["total_approvals"] == 1
+    assert met_res.json()["approved_approvals"] == 1

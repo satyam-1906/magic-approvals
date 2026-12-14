@@ -1,0 +1,778 @@
+import secrets
+import uuid
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.permissions import ORG_ADMIN_ROLES, get_current_user, require_org_member
+from app.core.redis import redis_client
+from app.core.security import (
+    compute_sha256_hex,
+    decrypt_document_envelope,
+    encrypt_document_envelope,
+)
+from app.integrations.aws_s3.service import get_storage_backend, validate_upload_file
+from app.modules.approvals.models import (
+    ActivityLog,
+    Approval,
+    ApprovalDocument,
+    ApprovalWorkflowStep,
+    Comment,
+    ExtractedRequirement,
+)
+from app.modules.approvals.schemas import (
+    ActivityOut,
+    ApprovalCreateRequest,
+    ApprovalDetailOut,
+    ApprovalSummaryListItem,
+    ApprovalUpdateRequest,
+    CommentCreateRequest,
+    CommentOut,
+    DecisionRequest,
+    DocumentOut,
+    ReassignReviewerRequest,
+    RequirementCreateRequest,
+    RequirementOut,
+    RequirementUpdateRequest,
+    SignatureOut,
+    WorkflowStepInput,
+    WorkflowStepOut,
+)
+from app.modules.approvals.service import (
+    record_workflow_decision,
+    submit_or_resubmit_approval,
+)
+from app.modules.organizations.models import Organization, OrganizationSettings
+from app.modules.signatures.models import DigitalSignature
+from app.modules.users.models import User
+
+router = APIRouter(tags=["Approvals"])
+
+
+async def _load_approval_or_404(db: AsyncSession, approval_id: uuid.UUID) -> Approval:
+    res = await db.execute(select(Approval).where(Approval.id == approval_id))
+    apr = res.scalar_one_or_none()
+    if apr is None:
+        raise HTTPException(status_code=404, detail="Approval not found")
+    return apr
+
+
+async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDetailOut:
+    org_res = await db.execute(
+        select(Organization).where(Organization.id == apr.organization_id)
+    )
+    org = org_res.scalar_one()
+    owner_res = await db.execute(select(User).where(User.id == apr.created_by))
+    owner = owner_res.scalar_one()
+
+    steps = list(
+        (
+            await db.execute(
+                select(ApprovalWorkflowStep)
+                .where(ApprovalWorkflowStep.approval_id == apr.id)
+                .order_by(
+                    ApprovalWorkflowStep.step_order.asc(),
+                    ApprovalWorkflowStep.parallel_group.asc(),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    reqs = list(
+        (
+            await db.execute(
+                select(ExtractedRequirement)
+                .where(ExtractedRequirement.approval_id == apr.id)
+                .order_by(ExtractedRequirement.created_at.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    docs = list(
+        (
+            await db.execute(
+                select(ApprovalDocument)
+                .where(ApprovalDocument.approval_id == apr.id)
+                .order_by(ApprovalDocument.version.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    comment_rows = (
+        await db.execute(
+            select(Comment, User.full_name)
+            .join(User, User.id == Comment.author_id)
+            .where(Comment.approval_id == apr.id)
+            .order_by(Comment.created_at.asc())
+        )
+    ).all()
+    activity = list(
+        (
+            await db.execute(
+                select(ActivityLog)
+                .where(ActivityLog.approval_id == apr.id)
+                .order_by(ActivityLog.created_at.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    sig_rows = (
+        await db.execute(
+            select(DigitalSignature, User.full_name)
+            .join(User, User.id == DigitalSignature.signer_id)
+            .where(DigitalSignature.approval_id == apr.id)
+            .order_by(DigitalSignature.created_at.asc())
+        )
+    ).all()
+
+    return ApprovalDetailOut(
+        id=apr.id,
+        request_code=apr.request_code,
+        organization_id=apr.organization_id,
+        organization_name=org.name,
+        created_by=apr.created_by,
+        owner_name=owner.full_name,
+        title=apr.title,
+        event_type=apr.event_type,
+        event_date=apr.event_date,
+        venue=apr.venue,
+        status=apr.status,
+        summary_json=apr.summary_json,
+        important_dates=apr.important_dates,
+        current_version=apr.current_version,
+        submitted_at=apr.submitted_at,
+        created_at=apr.created_at,
+        updated_at=apr.updated_at,
+        steps=[WorkflowStepOut.model_validate(s) for s in steps],
+        requirements=[RequirementOut.model_validate(r) for r in reqs],
+        documents=[DocumentOut.model_validate(d) for d in docs],
+        comments=[
+            CommentOut(
+                id=c.id,
+                approval_id=c.approval_id,
+                author_id=c.author_id,
+                author_name=author_name,
+                parent_id=c.parent_id,
+                body=c.body,
+                created_at=c.created_at,
+            )
+            for c, author_name in comment_rows
+        ],
+        activity=[ActivityOut.model_validate(a) for a in activity],
+        signatures=[
+            SignatureOut(
+                id=s.id,
+                approval_id=s.approval_id,
+                signer_id=s.signer_id,
+                signer_name=signer_name,
+                document_hash=s.document_hash,
+                document_version=s.document_version,
+                decision_value=s.decision_value,
+                signed_at_iso=s.signed_at_iso,
+                payload_sha256=s.payload_sha256,
+                algorithm=s.algorithm,
+                created_at=s.created_at,
+            )
+            for s, signer_name in sig_rows
+        ],
+    )
+
+
+@router.get(
+    "/organizations/{org_id}/approvals",
+    response_model=List[ApprovalSummaryListItem],
+)
+async def list_org_approvals(
+    org_id: uuid.UUID,
+    search: Optional[str] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    sort: str = Query(default="updated_desc"),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db)
+    org_res = await db.execute(select(Organization).where(Organization.id == org_id))
+    org = org_res.scalar_one()
+
+    stmt = (
+        select(Approval, User.full_name)
+        .join(User, User.id == Approval.created_by)
+        .where(Approval.organization_id == org_id)
+    )
+    if status_filter and status_filter != "all":
+        stmt = stmt.where(Approval.status == status_filter)
+    if search:
+        pat = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Approval.title.ilike(pat),
+                Approval.request_code.ilike(pat),
+                User.full_name.ilike(pat),
+            )
+        )
+
+    if sort == "title_asc":
+        stmt = stmt.order_by(Approval.title.asc())
+    elif sort == "status":
+        stmt = stmt.order_by(Approval.status.asc(), Approval.updated_at.desc())
+    else:
+        stmt = stmt.order_by(Approval.updated_at.desc())
+
+    stmt = stmt.offset(offset).limit(limit)
+    rows = (await db.execute(stmt)).all()
+
+    items: List[ApprovalSummaryListItem] = []
+    for apr, owner_name in rows:
+        cur_res = await db.execute(
+            select(ApprovalWorkflowStep)
+            .where(
+                ApprovalWorkflowStep.approval_id == apr.id,
+                ApprovalWorkflowStep.status.in_(["current", "changes_requested"]),
+            )
+            .limit(1)
+        )
+        cur_step = cur_res.scalar_one_or_none()
+        items.append(
+            ApprovalSummaryListItem(
+                id=apr.id,
+                request_code=apr.request_code,
+                organization_id=apr.organization_id,
+                organization_name=org.name,
+                title=apr.title,
+                event_type=apr.event_type,
+                event_date=apr.event_date,
+                venue=apr.venue,
+                status=apr.status,
+                owner_name=owner_name,
+                current_reviewer=(
+                    f"{cur_step.reviewer_name} ({cur_step.reviewer_role})"
+                    if cur_step
+                    else None
+                ),
+                submitted_at=apr.submitted_at,
+                updated_at=apr.updated_at,
+            )
+        )
+    return items
+
+
+@router.post(
+    "/organizations/{org_id}/approvals",
+    response_model=ApprovalDetailOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_approval(
+    org_id: uuid.UUID,
+    payload: ApprovalCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    membership = await require_org_member(org_id, current_user, db)
+    org_res = await db.execute(select(Organization).where(Organization.id == org_id))
+    org = org_res.scalar_one()
+
+    request_code = f"MA-2026-{secrets.randbelow(8999) + 1000}"
+    apr = Approval(
+        request_code=request_code,
+        organization_id=org_id,
+        created_by=current_user.id,
+        title=payload.title.strip(),
+        event_type=payload.event_type.strip(),
+        event_date=payload.event_date.strip(),
+        venue=payload.venue.strip(),
+        status="draft",
+        summary_json=payload.summary_json,
+        important_dates=payload.important_dates,
+    )
+    db.add(apr)
+    await db.flush()
+
+    if payload.workflow_steps:
+        for s in payload.workflow_steps:
+            db.add(
+                ApprovalWorkflowStep(
+                    approval_id=apr.id,
+                    step_order=s.step_order,
+                    parallel_group=s.parallel_group,
+                    is_parallel=s.is_parallel,
+                    reviewer_user_id=s.reviewer_user_id,
+                    reviewer_name=s.reviewer_name,
+                    reviewer_role=s.reviewer_role,
+                    department=s.department,
+                    status="pending",
+                )
+            )
+    else:
+        for idx, role_name in enumerate(org.workflow_template, start=1):
+            db.add(
+                ApprovalWorkflowStep(
+                    approval_id=apr.id,
+                    step_order=idx,
+                    reviewer_user_id=current_user.id if idx == 1 else None,
+                    reviewer_name=current_user.full_name if idx == 1 else f"Assigned {role_name}",
+                    reviewer_role=role_name,
+                    department=current_user.department if idx == 1 else "Institutional Review",
+                    status="pending",
+                )
+            )
+
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="created",
+            message=f"Created approval thread {request_code}.",
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
+
+    if payload.submit_immediately:
+        await submit_or_resubmit_approval(db, apr, current_user, membership.role, False)
+
+    await db.refresh(apr)
+    await redis_client.delete(f"org:{org_id}:metrics")
+    return await _build_approval_detail(db, apr)
+
+
+@router.get("/approvals/{approval_id}", response_model=ApprovalDetailOut)
+async def get_approval_detail(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db)
+    return await _build_approval_detail(db, apr)
+
+
+@router.patch("/approvals/{approval_id}", response_model=ApprovalDetailOut)
+async def update_approval(
+    approval_id: uuid.UUID,
+    payload: ApprovalUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    if apr.created_by != current_user.id and membership.role not in ORG_ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Only the owner or an admin can edit this request")
+
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(apr, k, v)
+    await db.commit()
+    await db.refresh(apr)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/submit", response_model=ApprovalDetailOut)
+async def submit_approval(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await submit_or_resubmit_approval(db, apr, current_user, membership.role, is_resubmit=False)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/resubmit", response_model=ApprovalDetailOut)
+async def resubmit_approval(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await submit_or_resubmit_approval(db, apr, current_user, membership.role, is_resubmit=True)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/cancel", response_model=ApprovalDetailOut)
+async def cancel_approval(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    if apr.created_by != current_user.id and membership.role not in ORG_ADMIN_ROLES:
+        raise HTTPException(status_code=403, detail="Not authorized to cancel this approval")
+    apr.status = "cancelled"
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="cancelled",
+            message="Cancelled approval request.",
+            is_formal_decision=True,
+        )
+    )
+    await db.commit()
+    return await _build_approval_detail(db, apr)
+
+
+@router.put("/approvals/{approval_id}/workflow", response_model=List[WorkflowStepOut])
+async def configure_workflow(
+    approval_id: uuid.UUID,
+    steps: List[WorkflowStepInput],
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db, ORG_ADMIN_ROLES)
+    if apr.status != "draft":
+        raise HTTPException(status_code=400, detail="Workflow can only be replaced while in draft")
+
+    existing = (
+        await db.execute(
+            select(ApprovalWorkflowStep).where(ApprovalWorkflowStep.approval_id == apr.id)
+        )
+    ).scalars().all()
+    for row in existing:
+        await db.delete(row)
+    await db.flush()
+
+    created: List[ApprovalWorkflowStep] = []
+    for s in steps:
+        row = ApprovalWorkflowStep(
+            approval_id=apr.id,
+            step_order=s.step_order,
+            parallel_group=s.parallel_group,
+            is_parallel=s.is_parallel,
+            reviewer_user_id=s.reviewer_user_id,
+            reviewer_name=s.reviewer_name,
+            reviewer_role=s.reviewer_role,
+            department=s.department,
+            status="pending",
+        )
+        db.add(row)
+        created.append(row)
+    await db.commit()
+    for r in created:
+        await db.refresh(r)
+    return [WorkflowStepOut.model_validate(r) for r in created]
+
+
+@router.post("/approvals/{approval_id}/approve", response_model=ApprovalDetailOut)
+async def approve_step(
+    approval_id: uuid.UUID,
+    payload: DecisionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await record_workflow_decision(db, apr, current_user, membership, "approved", payload.comment)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/reject", response_model=ApprovalDetailOut)
+async def reject_step(
+    approval_id: uuid.UUID,
+    payload: DecisionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await record_workflow_decision(db, apr, current_user, membership, "rejected", payload.comment)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/request-changes", response_model=ApprovalDetailOut)
+async def request_changes_step(
+    approval_id: uuid.UUID,
+    payload: DecisionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await record_workflow_decision(
+        db, apr, current_user, membership, "changes_requested", payload.comment
+    )
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/reassign", response_model=WorkflowStepOut)
+async def reassign_reviewer(
+    approval_id: uuid.UUID,
+    payload: ReassignReviewerRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db, ORG_ADMIN_ROLES)
+
+    res = await db.execute(
+        select(ApprovalWorkflowStep).where(
+            ApprovalWorkflowStep.id == payload.step_id,
+            ApprovalWorkflowStep.approval_id == apr.id,
+        )
+    )
+    step = res.scalar_one_or_none()
+    if step is None:
+        raise HTTPException(status_code=404, detail="Workflow step not found")
+
+    step.reviewer_user_id = payload.reviewer_user_id
+    step.reviewer_name = payload.reviewer_name
+    if payload.reviewer_role:
+        step.reviewer_role = payload.reviewer_role
+    if payload.department:
+        step.department = payload.department
+
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="assigned",
+            message=f"Reassigned stage {step.step_order} ({step.reviewer_role}) to {step.reviewer_name}.",
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
+    await db.refresh(step)
+    return WorkflowStepOut.model_validate(step)
+
+
+# ==============================================================================
+# REQUIREMENTS
+# ==============================================================================
+
+@router.post(
+    "/approvals/{approval_id}/requirements",
+    response_model=RequirementOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_requirement(
+    approval_id: uuid.UUID,
+    payload: RequirementCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db)
+    req = ExtractedRequirement(approval_id=apr.id, **payload.model_dump())
+    db.add(req)
+    await db.commit()
+    await db.refresh(req)
+    return RequirementOut.model_validate(req)
+
+
+@router.patch("/approvals/{approval_id}/requirements/{req_id}", response_model=RequirementOut)
+async def update_requirement(
+    approval_id: uuid.UUID,
+    req_id: uuid.UUID,
+    payload: RequirementUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db)
+    res = await db.execute(
+        select(ExtractedRequirement).where(
+            ExtractedRequirement.id == req_id,
+            ExtractedRequirement.approval_id == apr.id,
+        )
+    )
+    req = res.scalar_one_or_none()
+    if req is None:
+        raise HTTPException(status_code=404, detail="Requirement not found")
+
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(req, k, v)
+    await db.commit()
+    await db.refresh(req)
+    return RequirementOut.model_validate(req)
+
+
+# ==============================================================================
+# COMMENTS & ACTIVITY
+# ==============================================================================
+
+@router.post(
+    "/approvals/{approval_id}/comments",
+    response_model=CommentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def post_comment(
+    approval_id: uuid.UUID,
+    payload: CommentCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    comment = Comment(
+        approval_id=apr.id,
+        author_id=current_user.id,
+        parent_id=payload.parent_id,
+        body=payload.body.strip(),
+    )
+    db.add(comment)
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="commented",
+            message=payload.body.strip(),
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
+    await db.refresh(comment)
+    return CommentOut(
+        id=comment.id,
+        approval_id=comment.approval_id,
+        author_id=comment.author_id,
+        author_name=current_user.full_name,
+        parent_id=comment.parent_id,
+        body=comment.body,
+        created_at=comment.created_at,
+    )
+
+
+# ==============================================================================
+# DOCUMENTS (AWS S3 + AES-256-GCM ENVELOPE ENCRYPTION)
+# ==============================================================================
+
+@router.post(
+    "/approvals/{approval_id}/documents",
+    response_model=DocumentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_approval_document(
+    approval_id: uuid.UUID,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+
+    raw_bytes = await file.read()
+    mime = file.content_type or "application/pdf"
+    validate_upload_file(mime, len(raw_bytes))
+
+    org_settings = (
+        await db.execute(
+            select(OrganizationSettings).where(
+                OrganizationSettings.organization_id == apr.organization_id
+            )
+        )
+    ).scalar_one_or_none()
+    should_encrypt = org_settings.encrypt_confidential_documents if org_settings else True
+
+    if should_encrypt:
+        stored_bytes, wrapped_dek, sha256_hex = encrypt_document_envelope(raw_bytes)
+    else:
+        stored_bytes = raw_bytes
+        wrapped_dek = None
+        sha256_hex = compute_sha256_hex(raw_bytes)
+
+    existing_docs = (
+        await db.execute(
+            select(ApprovalDocument).where(ApprovalDocument.approval_id == apr.id)
+        )
+    ).scalars().all()
+    next_version = len(existing_docs) + 1
+
+    storage, provider_name = get_storage_backend()
+    safe_name = (file.filename or "document.pdf").replace(" ", "_")
+    storage_key = f"orgs/{apr.organization_id}/approvals/{apr.id}/v{next_version}_{safe_name}"
+    storage.put_bytes(storage_key, stored_bytes, mime)
+
+    doc = ApprovalDocument(
+        approval_id=apr.id,
+        organization_id=apr.organization_id,
+        uploaded_by=current_user.id,
+        version=next_version,
+        filename=file.filename or "document.pdf",
+        mime_type=mime,
+        size_bytes=len(raw_bytes),
+        sha256_hash=sha256_hex,
+        storage_provider=provider_name,
+        storage_key=storage_key,
+        is_encrypted=should_encrypt,
+        wrapped_dek_b64=wrapped_dek,
+    )
+    db.add(doc)
+    apr.current_version = next_version
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="uploaded",
+            message=f"Uploaded document v{next_version}: {doc.filename} (SHA-256: {sha256_hex[:12]}…).",
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
+    await db.refresh(doc)
+    return DocumentOut.model_validate(doc)
+
+
+@router.get("/approvals/{approval_id}/documents/{doc_id}/download")
+async def download_approval_document(
+    approval_id: uuid.UUID,
+    doc_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db)
+
+    res = await db.execute(
+        select(ApprovalDocument).where(
+            ApprovalDocument.id == doc_id,
+            ApprovalDocument.approval_id == apr.id,
+        )
+    )
+    doc = res.scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    storage, _ = get_storage_backend()
+    settings = get_settings()
+
+    if not doc.is_encrypted and doc.storage_provider == "s3":
+        presigned = storage.get_presigned_download_url(
+            doc.storage_key, doc.filename, settings.S3_PRESIGNED_URL_EXPIRY
+        )
+        if presigned:
+            return {"presigned_url": presigned}
+
+    raw_stored = storage.get_bytes(doc.storage_key)
+    plaintext = (
+        decrypt_document_envelope(raw_stored, doc.wrapped_dek_b64)
+        if doc.is_encrypted and doc.wrapped_dek_b64
+        else raw_stored
+    )
+    return Response(
+        content=plaintext,
+        media_type=doc.mime_type,
+        headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+    )

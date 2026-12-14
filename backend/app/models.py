@@ -1,0 +1,27 @@
+# Import all SQLAlchemy models here so Alembic autogenerate discovers every table.
+from app.core.database import Base  # noqa: F401
+from app.modules.users.models import AuthToken, User, UserSession  # noqa: F401
+from app.modules.organizations.models import (  # noqa: F401
+    Invitation,
+    Organization,
+    OrganizationMembership,
+    OrganizationSettings,
+)
+from app.modules.approvals.models import (  # noqa: F401
+    ActivityLog,
+    Approval,
+    ApprovalDecision,
+    ApprovalDocument,
+    ApprovalWorkflowStep,
+    Comment,
+    ExtractedRequirement,
+)
+from app.modules.signatures.models import (  # noqa: F401
+    DigitalSignature,
+    PublicKeyRecord,
+)
+from app.modules.notifications.models import (  # noqa: F401
+    AuditLog,
+    Notification,
+    NotificationOutbox,
+)

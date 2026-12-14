@@ -3,7 +3,12 @@ import { MotionConfig } from 'motion/react';
 import { AppStateProvider } from './context/AppStateContext';
 import { ApprovalDashboardPage } from './pages/ApprovalDashboardPage';
 import { ApprovalsListPage } from './pages/ApprovalsListPage';
-import { LoginPage, RegisterPage } from './pages/AuthPages';
+import {
+  ForgotPasswordPage,
+  LoginPage,
+  RegisterPage,
+  ResetPasswordPage,
+} from './pages/AuthPages';
 import { LandingPage } from './pages/LandingPage';
 import { OrganizationDashboardPage } from './pages/OrganizationDashboardPage';
 import { OrganizationHubPage } from './pages/OrganizationHubPage';
@@ -23,6 +28,8 @@ export function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/org" element={<OrganizationHubPage />} />
             <Route path="/org/:orgId" element={<OrganizationDashboardPage />} />
             <Route
