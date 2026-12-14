@@ -1,6 +1,6 @@
 const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
-  'http://localhost:8000/api/v1';
+  'https://magic-approvals.onrender.com/api/v1';
 
 const ACCESS_KEY = 'ma_access_token';
 const REFRESH_KEY = 'ma_refresh_token';

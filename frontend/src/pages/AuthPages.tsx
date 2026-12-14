@@ -38,7 +38,7 @@ export function LoginPage() {
         setError(err.message);
       } else {
         setError(
-          'Unable to reach backend API at http://localhost:8000. Start the FastAPI server or use Demo Mode below.'
+          'Unable to reach backend API. Verify the server is running or use Demo Mode below.'
         );
       }
     } finally {
@@ -228,7 +228,7 @@ export function RegisterPage() {
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError('Unable to reach backend API at http://localhost:8000.');
+        setError('Unable to reach backend API. Please try again.');
       }
     } finally {
       setLoading(false);
