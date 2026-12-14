@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
+from app.core.db_init import init_db_tables
 from app.core.redis import redis_client
 from app.core.security import get_encryption_keys, get_signing_keys
 from app.modules.approvals.routes import router as approvals_router
@@ -44,6 +45,8 @@ async def lifespan(_app: FastAPI):
     settings.ensure_key_dirs()
     get_signing_keys()
     get_encryption_keys()
+    if settings.APP_ENV.lower() != "test":
+        await init_db_tables()
     await redis_client.connect()
 
     keepalive_task = None

@@ -35,7 +35,7 @@ class Settings(BaseSettings):
 
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./magic_approvals_dev.db"
-    DATABASE_SSL_MODE: str = "disable"
+    DATABASE_SSL_MODE: str = "auto"
 
     # AWS S3
     AWS_REGION: str = "eu-north-1"
@@ -95,6 +95,15 @@ class Settings(BaseSettings):
     @classmethod
     def ensure_leading_slash(cls, v: str) -> str:
         return v if v.startswith("/") else f"/{v}"
+
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def normalize_database_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            return v.replace("postgres://", "postgresql+asyncpg://", 1)
+        if v.startswith("postgresql://"):
+            return v.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return v
 
     def ensure_key_dirs(self) -> None:
         for p in [

@@ -27,9 +27,14 @@ def build_engine_kwargs(database_url: str, ssl_mode: str) -> Dict[str, Any]:
             "statement_cache_size": 0,
             "prepared_statement_cache_size": 0,
         }
-        if ssl_mode.lower() in ("require", "verify-full", "verify-ca"):
+        use_ssl = ssl_mode.lower() in ("require", "verify-full", "verify-ca") or (
+            ssl_mode.lower() == "auto"
+            and "localhost" not in database_url
+            and "127.0.0.1" not in database_url
+        )
+        if use_ssl:
             ssl_ctx = ssl.create_default_context()
-            if ssl_mode.lower() == "require":
+            if ssl_mode.lower() in ("require", "auto"):
                 ssl_ctx.check_hostname = False
                 ssl_ctx.verify_mode = ssl.CERT_NONE
             connect_args["ssl"] = ssl_ctx
