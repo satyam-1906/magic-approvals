@@ -77,10 +77,25 @@ export async function apiRequest<T>(
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {
-      const errBody = await res.json();
-      if (errBody?.detail) detail = String(errBody.detail);
+      const text = await res.text();
+      if (text) {
+        try {
+          const errBody = JSON.parse(text);
+          if (typeof errBody?.detail === 'string') {
+            detail = errBody.detail;
+          } else if (Array.isArray(errBody?.detail)) {
+            detail = errBody.detail
+              .map((d: { msg?: string; loc?: string[] }) =>
+                d?.msg ? d.msg : JSON.stringify(d)
+              )
+              .join('; ');
+          }
+        } catch {
+          detail = text;
+        }
+      }
     } catch {
-      // ignore non-json error body
+      // ignore unreadable error body
     }
     throw new ApiError(res.status, detail);
   }
