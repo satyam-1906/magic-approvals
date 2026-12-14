@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   CalendarBlank,
   CaretRight,
   CheckCircle,
-  FileText,
+  PaperPlaneTilt,
   Prohibit,
+  ShieldCheck,
   User,
   WarningCircle,
 } from '@phosphor-icons/react';
@@ -17,50 +17,132 @@ import { EventSummarySection } from '../components/approval/EventSummarySection'
 import { RequirementsSection } from '../components/approval/RequirementsSection';
 import { AppShell } from '../components/layout/AppShell';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
-import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState, InlineError } from '../components/ui/ErrorState';
+import { DossierSkeleton } from '../components/ui/LoadingSkeleton';
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
-import { useAppState } from '../context/AppStateContext';
+import { api } from '../lib/api';
+import type {
+  ApprovalDetail,
+  RequirementStatus,
+  SignatureVerification,
+} from '../types/models';
 
-type WorkspaceTab = 'all' | 'summary' | 'document' | 'requirements' | 'activity';
+type WorkspaceTab = 'all' | 'document' | 'requirements' | 'activity';
 
 export function ApprovalDashboardPage() {
   const { orgId, approvalId } = useParams<{
     orgId: string;
     approvalId: string;
   }>();
-  const {
-    approvals,
-    organizations,
-    addComment,
-    submitDecision,
-    updateRequirementStatus,
-  } = useAppState();
+
+  const [approval, setApproval] = useState<ApprovalDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('all');
   const [modalDecision, setModalDecision] = useState<
     'approved' | 'changes_requested' | 'rejected' | null
   >(null);
-  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [verifications, setVerifications] = useState<
+    Record<string, SignatureVerification>
+  >({});
 
-  const approval = approvals.find((a) => a.id === approvalId);
-  const org = organizations.find((o) => o.id === orgId) ?? organizations[0];
+  const loadApproval = useCallback(async () => {
+    if (!approvalId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.approvals.get(approvalId);
+      setApproval(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Unable to load approval dossier.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [approvalId]);
 
-  if (!approval) {
+  useEffect(() => {
+    void loadApproval();
+  }, [loadApproval]);
+
+  const handleConfirmDecision = async (comment: string) => {
+    if (!modalDecision || !approval) return;
+    setActionError(null);
+    try {
+      const updated =
+        modalDecision === 'approved'
+          ? await api.approvals.approve(approval.id, comment)
+          : modalDecision === 'changes_requested'
+            ? await api.approvals.requestChanges(approval.id, comment)
+            : await api.approvals.reject(approval.id, comment);
+
+      setApproval(updated);
+      setFeedbackBanner(
+        modalDecision === 'approved'
+          ? 'Stage approved and RSA-PSS signature recorded.'
+          : modalDecision === 'changes_requested'
+            ? 'Changes requested and recorded in the audit thread.'
+            : 'Approval request rejected.'
+      );
+      setModalDecision(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to record decision.'
+      );
+      setModalDecision(null);
+    }
+  };
+
+  const handleSubmitOrResubmit = async (isResubmit: boolean) => {
+    if (!approval) return;
+    setActionError(null);
+    try {
+      const updated = isResubmit
+        ? await api.approvals.resubmit(approval.id)
+        : await api.approvals.submit(approval.id);
+      setApproval(updated);
+      setFeedbackBanner(
+        isResubmit
+          ? 'Request resubmitted into workflow.'
+          : 'Request submitted into workflow.'
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to submit request.'
+      );
+    }
+  };
+
+  const handleVerifySignature = async (sigId: string) => {
+    try {
+      const res = await api.approvals.verifySignature(sigId);
+      setVerifications((prev) => ({ ...prev, [sigId]: res }));
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Signature verification failed.'
+      );
+    }
+  };
+
+  if (loading) {
     return (
       <AppShell>
-        <EmptyState
-          icon={<FileText size={22} />}
-          title="Approval thread not found"
-          description="This approval request may have been removed or the URL is invalid."
-          action={
-            <Link
-              to={`/org/${org?.id ?? 'org_acm_tech'}/approvals`}
-              className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
-            >
-              <ArrowLeft size={15} />
-              <span>Back to Approvals</span>
-            </Link>
-          }
+        <DossierSkeleton />
+      </AppShell>
+    );
+  }
+
+  if (error || !approval) {
+    return (
+      <AppShell>
+        <ErrorState
+          title="Unable to open approval dossier"
+          message={error || 'Approval thread not found.'}
+          onRetry={() => void loadApproval()}
         />
       </AppShell>
     );
@@ -77,55 +159,42 @@ export function ApprovalDashboardPage() {
       : null;
 
   const isFinalized =
-    approval.status === 'approved' || approval.status === 'rejected';
-
-  const handleConfirmDecision = (comment: string) => {
-    if (!modalDecision) return;
-    submitDecision(approval.id, modalDecision, comment);
-    const msg =
-      modalDecision === 'approved'
-        ? 'Stage approved. Progress and activity timeline updated.'
-        : modalDecision === 'changes_requested'
-          ? 'Changes requested. Organizer has been notified in the demo thread.'
-          : 'Request marked as rejected in demo state.';
-    setFeedbackBanner(msg);
-    setModalDecision(null);
-  };
+    approval.status === 'approved' ||
+    approval.status === 'rejected' ||
+    approval.status === 'cancelled';
 
   const tabs: { id: WorkspaceTab; label: string; count?: number }[] = [
     { id: 'all', label: 'Case File' },
-    { id: 'document', label: 'Source Document' },
+    { id: 'document', label: 'Documents', count: approval.documents.length },
     { id: 'requirements', label: 'Requirements', count: approval.requirements.length },
     { id: 'activity', label: 'Activity', count: approval.activity.length },
   ];
 
   return (
     <AppShell>
-      {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--ink-muted)]"
       >
         <Link
-          to={`/org/${approval.orgId}`}
+          to={`/org/${orgId ?? approval.organization_id}`}
           className="hover:text-[var(--ink)] transition-colors"
         >
-          {approval.organizationName}
+          {approval.organization_name}
         </Link>
         <CaretRight size={12} />
         <Link
-          to={`/org/${approval.orgId}/approvals`}
+          to={`/org/${orgId ?? approval.organization_id}/approvals`}
           className="hover:text-[var(--ink)] transition-colors"
         >
           Approvals
         </Link>
         <CaretRight size={12} />
         <span className="font-medium tabular-nums text-[var(--ink)]">
-          {approval.requestCode}
+          {approval.request_code}
         </span>
       </nav>
 
-      {/* Feedback Banner */}
       {feedbackBanner && (
         <div
           role="status"
@@ -142,20 +211,23 @@ export function ApprovalDashboardPage() {
         </div>
       )}
 
-      {/* Main 2-column Workspace + Contextual Right Rail */}
+      {actionError && (
+        <div className="mt-3">
+          <InlineError message={actionError} />
+        </div>
+      )}
+
       <div className="mt-4 flex flex-col gap-6 xl:flex-row xl:items-start">
-        {/* CENTER: Main Approval Workspace */}
         <div className="min-w-0 flex-1 space-y-5">
-          {/* Case File Header */}
           <header className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-6 shadow-[var(--shadow-card)]">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ink-secondary)]">
-                    {approval.requestCode}
+                    {approval.request_code}
                   </span>
                   <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                    {approval.eventType}
+                    {approval.event_type}
                   </span>
                   <ApprovalStatusBadge status={approval.status} />
                 </div>
@@ -164,49 +236,42 @@ export function ApprovalDashboardPage() {
                 </h1>
               </div>
 
-              <span className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-muted)]">
-                Sample Demo Case File
+              <span className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                Version {approval.current_version}
               </span>
             </div>
 
             <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--line)] pt-4 text-xs sm:grid-cols-4">
               <div>
-                <dt className="text-[11px] text-[var(--ink-muted)]">
-                  Organization
-                </dt>
+                <dt className="text-[11px] text-[var(--ink-muted)]">Organization</dt>
                 <dd className="mt-0.5 font-medium text-[var(--ink)]">
-                  {approval.organizationName}
+                  {approval.organization_name}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-[var(--ink-muted)]">
-                  Request Owner
-                </dt>
+                <dt className="text-[11px] text-[var(--ink-muted)]">Request Owner</dt>
                 <dd className="mt-0.5 flex items-center gap-1 font-medium text-[var(--ink)]">
                   <User size={13} className="text-[var(--ink-muted)]" />
-                  <span>{approval.ownerName}</span>
+                  <span>{approval.owner_name}</span>
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-[var(--ink-muted)]">
-                  Submitted
-                </dt>
+                <dt className="text-[11px] text-[var(--ink-muted)]">Submitted</dt>
                 <dd className="mt-0.5 font-medium tabular-nums text-[var(--ink)]">
-                  {approval.submittedAt}
+                  {approval.submitted_at
+                    ? new Date(approval.submitted_at).toLocaleDateString()
+                    : 'Draft'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[11px] text-[var(--ink-muted)]">
-                  Event Date
-                </dt>
+                <dt className="text-[11px] text-[var(--ink-muted)]">Event Date</dt>
                 <dd className="mt-0.5 flex items-center gap-1 font-medium tabular-nums text-[var(--ink)]">
                   <CalendarBlank size={13} className="text-[var(--ink-muted)]" />
-                  <span>{approval.eventDate}</span>
+                  <span>{approval.event_date}</span>
                 </dd>
               </div>
             </dl>
 
-            {/* Workspace Tabs */}
             <div
               role="tablist"
               aria-label="Approval workspace sections"
@@ -230,7 +295,7 @@ export function ApprovalDashboardPage() {
                     <span>{tab.label}</span>
                     {tab.count !== undefined && (
                       <span
-                        className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
+                        className={`rounded-full px-1.5 text-[10px] tabular-nums ${
                           isActive
                             ? 'bg-white/20 text-white'
                             : 'bg-[var(--surface)] text-[var(--ink-muted)]'
@@ -245,22 +310,43 @@ export function ApprovalDashboardPage() {
             </div>
           </header>
 
-          {/* Compact Mobile/Tablet Stepper (visible below xl) */}
           <div className="xl:hidden">
             <ApprovalProcessStepper steps={approval.steps} />
           </div>
 
-          {/* Workspace Content */}
-          {(activeTab === 'all' || activeTab === 'summary') && (
-            <EventSummarySection summary={approval.summary} />
-          )}
+          {activeTab === 'all' && <EventSummarySection approval={approval} />}
 
           {(activeTab === 'all' || activeTab === 'requirements') && (
             <RequirementsSection
               requirements={approval.requirements}
-              onUpdateStatus={(reqId, status) =>
-                updateRequirementStatus(approval.id, reqId, status)
-              }
+              onUpdateStatus={async (reqId, status: RequirementStatus) => {
+                const updated = await api.approvals.updateRequirement(
+                  approval.id,
+                  reqId,
+                  { status }
+                );
+                setApproval((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        requirements: prev.requirements.map((r) =>
+                          r.id === reqId ? updated : r
+                        ),
+                      }
+                    : prev
+                );
+              }}
+              onAddRequirement={async (payload) => {
+                const created = await api.approvals.addRequirement(
+                  approval.id,
+                  payload
+                );
+                setApproval((prev) =>
+                  prev
+                    ? { ...prev, requirements: [...prev.requirements, created] }
+                    : prev
+                );
+              }}
             />
           )}
 
@@ -268,136 +354,214 @@ export function ApprovalDashboardPage() {
             <section className="space-y-3">
               <div>
                 <h2 className="text-base font-semibold text-[var(--ink)]">
-                  Original Approval Document
+                  Approval Documents
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  Source requisition submitted by {approval.ownerName}. Extracted summaries above reference these pages.
+                  Confidential documents stored privately with SHA-256 integrity hashing.
                 </p>
               </div>
-              <DocumentPreview document={approval.document} />
+              <DocumentPreview
+                approvalId={approval.id}
+                documents={approval.documents}
+                onUploaded={(doc) => {
+                  setApproval((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          current_version: doc.version,
+                          documents: [doc, ...prev.documents],
+                        }
+                      : prev
+                  );
+                }}
+              />
             </section>
           )}
 
           {(activeTab === 'all' || activeTab === 'activity') && (
             <ActivityTimeline
               events={approval.activity}
-              onAddComment={(msg) => {
-                addComment(approval.id, msg);
+              onAddComment={async (msg) => {
+                await api.approvals.postComment(approval.id, msg);
+                await loadApproval();
                 setFeedbackBanner('Comment posted to the approval thread.');
               }}
             />
           )}
         </div>
 
-        {/* RIGHT: Contextual Approval Rail */}
         <aside className="w-full shrink-0 space-y-4 xl:w-[336px] xl:sticky xl:top-6">
-          {/* Desktop Stepper */}
           <div className="hidden xl:block">
             <ApprovalProcessStepper steps={approval.steps} />
           </div>
 
-          {/* Reviewer Action Panel */}
           <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-3.5">
             <div>
               <h2 className="text-sm font-semibold text-[var(--ink)]">
                 Next Action
               </h2>
-              {isFinalized ? (
+              {approval.status === 'draft' ? (
+                <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                  This request is in draft. Submit it to start the approval workflow.
+                </p>
+              ) : approval.status === 'changes_requested' ? (
+                <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                  Changes were requested. Update documents/requirements and resubmit.
+                </p>
+              ) : isFinalized ? (
                 <p className="mt-1 text-xs text-[var(--ink-secondary)]">
                   This approval thread is finalized as{' '}
-                  <strong className="text-[var(--ink)]">
-                    {approval.status === 'approved' ? 'Approved' : 'Rejected'}
-                  </strong>
-                  .
+                  <strong className="text-[var(--ink)]">{approval.status}</strong>.
                 </p>
               ) : currentStep ? (
                 <div className="mt-1.5 space-y-1 text-xs text-[var(--ink-secondary)]">
                   <div>
                     Current reviewer:{' '}
                     <span className="font-semibold text-[var(--ink)]">
-                      {currentStep.reviewerName}
+                      {currentStep.reviewer_name}
                     </span>{' '}
-                    ({currentStep.reviewerRole})
+                    ({currentStep.reviewer_role})
                   </div>
                   {nextStep && (
                     <div className="text-[11px] text-[var(--ink-muted)]">
-                      Next up: {nextStep.reviewerName} ({nextStep.reviewerRole})
+                      Next up: {nextStep.reviewer_name} ({nextStep.reviewer_role})
                     </div>
                   )}
                 </div>
               ) : null}
             </div>
 
-            {!isFinalized && currentStep && (
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setModalDecision('approved')}
-                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] active:scale-[0.98] transition"
-                >
-                  <CheckCircle size={17} weight="bold" />
-                  <span>Approve Current Stage</span>
-                </button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setModalDecision('changes_requested')}
-                    className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-[var(--warning-soft)] px-3 text-xs font-semibold text-[var(--warning)] hover:opacity-90 active:scale-[0.98] transition"
-                  >
-                    <WarningCircle size={15} weight="bold" />
-                    <span>Request Changes</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalDecision('rejected')}
-                    className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-soft)] px-3 text-xs font-semibold text-[var(--danger)] hover:opacity-90 active:scale-[0.98] transition"
-                  >
-                    <Prohibit size={15} weight="bold" />
-                    <span>Reject</span>
-                  </button>
-                </div>
-              </div>
+            {approval.status === 'draft' && (
+              <button
+                type="button"
+                onClick={() => void handleSubmitOrResubmit(false)}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
+              >
+                <PaperPlaneTilt size={16} weight="bold" />
+                <span>Submit for Approval</span>
+              </button>
             )}
+
+            {approval.status === 'changes_requested' && (
+              <button
+                type="button"
+                onClick={() => void handleSubmitOrResubmit(true)}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
+              >
+                <PaperPlaneTilt size={16} weight="bold" />
+                <span>Resubmit Request</span>
+              </button>
+            )}
+
+            {!isFinalized &&
+              approval.status !== 'draft' &&
+              approval.status !== 'changes_requested' &&
+              currentStep && (
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setModalDecision('approved')}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] active:scale-[0.98] transition"
+                  >
+                    <CheckCircle size={17} weight="bold" />
+                    <span>Approve Current Stage</span>
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setModalDecision('changes_requested')}
+                      className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-[var(--warning-soft)] px-3 text-xs font-semibold text-[var(--warning)] hover:opacity-90 active:scale-[0.98] transition"
+                    >
+                      <WarningCircle size={15} weight="bold" />
+                      <span>Request Changes</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalDecision('rejected')}
+                      className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-soft)] px-3 text-xs font-semibold text-[var(--danger)] hover:opacity-90 active:scale-[0.98] transition"
+                    >
+                      <Prohibit size={15} weight="bold" />
+                      <span>Reject</span>
+                    </button>
+                  </div>
+                </div>
+              )}
           </div>
 
-          {/* Important Dates */}
-          <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--shadow-card)]">
-            <h2 className="text-sm font-semibold text-[var(--ink)]">
-              Important Dates
-            </h2>
-            <dl className="mt-3 divide-y divide-[var(--line)] text-xs">
-              {approval.importantDates.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
-                >
-                  <dt className="text-[var(--ink-secondary)]">{item.label}</dt>
-                  <dd className="font-medium tabular-nums text-[var(--ink)]">
-                    {item.date}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          {approval.signatures.length > 0 && (
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={16} className="text-[var(--success)]" weight="bold" />
+                <h2 className="text-sm font-semibold text-[var(--ink)]">
+                  Digital Signatures ({approval.signatures.length})
+                </h2>
+              </div>
+              <div className="space-y-2.5">
+                {approval.signatures.map((sig) => {
+                  const v = verifications[sig.id];
+                  return (
+                    <div
+                      key={sig.id}
+                      className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--ink)]">
+                          {sig.signer_name}
+                        </span>
+                        <span className="tabular-nums text-[10px] text-[var(--ink-muted)]">
+                          v{sig.document_version}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--ink-muted)] truncate">
+                        {sig.algorithm}
+                      </div>
+                      {v ? (
+                        <div
+                          className={`rounded-md px-2 py-1 text-[11px] font-medium ${
+                            v.is_signature_valid && v.is_document_hash_matching
+                              ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                              : 'bg-[var(--warning-soft)] text-[var(--warning)]'
+                          }`}
+                        >
+                          {v.is_signature_valid
+                            ? v.is_document_hash_matching
+                              ? 'Verified: RSA-PSS valid & document hash matches'
+                              : 'Signature valid, but document modified since signing'
+                            : 'Invalid cryptographic signature'}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleVerifySignature(sig.id)}
+                          className="text-[11px] font-semibold text-[var(--brand)] hover:underline"
+                        >
+                          Verify Signature
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </aside>
       </div>
 
-      {/* Consequential Decision Confirmation Modal */}
       <ConfirmModal
         open={modalDecision !== null}
         title={
           modalDecision === 'approved'
-            ? `Approve ${currentStep?.reviewerRole ?? 'stage'}?`
+            ? `Approve ${currentStep?.reviewer_role ?? 'stage'}?`
             : modalDecision === 'changes_requested'
               ? 'Request changes on this submission?'
               : 'Reject this approval request?'
         }
         description={
           modalDecision === 'approved'
-            ? `This will advance ${approval.title} to ${nextStep ? nextStep.reviewerRole : 'final completion'}.`
+            ? `This will sign and advance ${approval.title} to ${nextStep ? nextStep.reviewer_role : 'final completion'}.`
             : modalDecision === 'changes_requested'
-              ? 'The request will be marked as Changes Requested and your note will be added to the thread.'
+              ? 'The request will be marked as Changes Requested and your note will be recorded.'
               : 'Rejecting stops the approval workflow for this request. Please explain the reason.'
         }
         confirmLabel={

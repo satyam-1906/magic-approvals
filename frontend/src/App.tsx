@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
-import { AppStateProvider } from './context/AppStateContext';
+import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ApprovalDashboardPage } from './pages/ApprovalDashboardPage';
 import { ApprovalsListPage } from './pages/ApprovalsListPage';
 import {
@@ -19,6 +20,21 @@ import {
   PersonalSettingsPage,
 } from './pages/SettingsPages';
 
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoadingAuth } = useAppState();
+  if (isLoadingAuth) {
+    return (
+      <div className="ambient-canvas flex min-h-[100dvh] items-center justify-center text-sm text-[var(--ink-secondary)]">
+        Verifying session...
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
@@ -30,29 +46,70 @@ export function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
-            <Route path="/org" element={<OrganizationHubPage />} />
-            <Route path="/org/:orgId" element={<OrganizationDashboardPage />} />
+            <Route
+              path="/org"
+              element={
+                <RequireAuth>
+                  <OrganizationHubPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/org/:orgId"
+              element={
+                <RequireAuth>
+                  <OrganizationDashboardPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/org/:orgId/approvals"
-              element={<ApprovalsListPage />}
+              element={
+                <RequireAuth>
+                  <ApprovalsListPage />
+                </RequireAuth>
+              }
             />
             <Route
               path="/org/:orgId/approvals/:approvalId"
-              element={<ApprovalDashboardPage />}
+              element={
+                <RequireAuth>
+                  <ApprovalDashboardPage />
+                </RequireAuth>
+              }
             />
             <Route
               path="/org/:orgId/team"
-              element={<OrganizationTeamPage />}
+              element={
+                <RequireAuth>
+                  <OrganizationTeamPage />
+                </RequireAuth>
+              }
             />
             <Route
               path="/org/:orgId/metrics"
-              element={<OrganizationMetricsPage />}
+              element={
+                <RequireAuth>
+                  <OrganizationMetricsPage />
+                </RequireAuth>
+              }
             />
             <Route
               path="/org/:orgId/settings"
-              element={<OrganizationSettingsPage />}
+              element={
+                <RequireAuth>
+                  <OrganizationSettingsPage />
+                </RequireAuth>
+              }
             />
-            <Route path="/settings" element={<PersonalSettingsPage />} />
+            <Route
+              path="/settings"
+              element={
+                <RequireAuth>
+                  <PersonalSettingsPage />
+                </RequireAuth>
+              }
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>

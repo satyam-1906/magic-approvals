@@ -112,7 +112,7 @@ export function ConfirmModal({
           </div>
 
           <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
-            Demo simulation: this decision updates local browser state only and is not a legally binding institutional signature.
+            This action is validated by the backend, recorded in the immutable audit log, and signed with RSA-PSS when approved.
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-1">

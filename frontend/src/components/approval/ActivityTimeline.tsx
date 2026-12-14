@@ -1,20 +1,32 @@
 import { useState } from 'react';
 import { ChatText, PaperPlaneRight, ShieldCheck } from '@phosphor-icons/react';
 import type { ActivityEvent } from '../../types/models';
+import { getInitials } from '../../utils/format';
+import { InlineError } from '../ui/ErrorState';
 
 interface ActivityTimelineProps {
   events: ActivityEvent[];
-  onAddComment: (message: string) => void;
+  onAddComment: (message: string) => Promise<void>;
 }
 
 export function ActivityTimeline({ events, onAddComment }: ActivityTimelineProps) {
   const [draft, setDraft] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    onAddComment(draft);
-    setDraft('');
+    setPosting(true);
+    setError('');
+    try {
+      await onAddComment(draft.trim());
+      setDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to post comment.');
+    } finally {
+      setPosting(false);
+    }
   };
 
   return (
@@ -33,52 +45,57 @@ export function ActivityTimeline({ events, onAddComment }: ActivityTimelineProps
         </span>
       </div>
 
-      {/* Chronological Feed */}
-      <ol className="mt-5 space-y-4">
-        {events.map((event) => (
-          <li key={event.id} className="flex gap-3">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--ink)]">
-              {event.actorInitials}
-            </span>
+      {events.length === 0 ? (
+        <p className="py-6 text-xs text-[var(--ink-muted)]">
+          No activity recorded yet.
+        </p>
+      ) : (
+        <ol className="mt-5 space-y-4">
+          {events.map((event) => (
+            <li key={event.id} className="flex gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--ink)]">
+                {getInitials(event.actor_name)}
+              </span>
 
-            <div className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)]/55 px-3.5 py-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-[var(--ink)]">
-                    {event.actorName}
-                  </span>
-                  <span className="text-[11px] text-[var(--ink-muted)]">
-                    {event.actorRole}
-                  </span>
-                  {event.isFormalDecision ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand)]">
-                      <ShieldCheck size={11} weight="bold" />
-                      Formal Decision
+              <div className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)]/55 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-[var(--ink)]">
+                      {event.actor_name}
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface)] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
-                      <ChatText size={11} />
-                      Comment
+                    <span className="text-[11px] text-[var(--ink-muted)]">
+                      {event.actor_role}
                     </span>
-                  )}
+                    {event.is_formal_decision ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand)]">
+                        <ShieldCheck size={11} weight="bold" />
+                        Formal Decision
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface)] border border-[var(--line)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-secondary)]">
+                        <ChatText size={11} />
+                        Comment
+                      </span>
+                    )}
+                  </div>
+                  <time className="text-[11px] tabular-nums text-[var(--ink-muted)]">
+                    {new Date(event.created_at).toLocaleString()}
+                  </time>
                 </div>
-                <time className="text-[11px] tabular-nums text-[var(--ink-muted)]">
-                  {event.timestamp}
-                </time>
+                <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink)]">
+                  {event.message}
+                </p>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink)]">
-                {event.message}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      )}
 
-      {/* Comment Composer */}
-      <form onSubmit={handleSubmit} className="mt-5 border-t border-[var(--line)] pt-4">
+      <form onSubmit={handleSubmit} className="mt-5 border-t border-[var(--line)] pt-4 space-y-2.5">
+        {error && <InlineError message={error} />}
         <label
           htmlFor="thread-comment-input"
-          className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
+          className="block text-xs font-medium text-[var(--ink-secondary)]"
         >
           Add a comment to this thread
         </label>
@@ -88,16 +105,16 @@ export function ActivityTimeline({ events, onAddComment }: ActivityTimelineProps
             type="text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask for clarification, note a venue detail, or tag a requirement..."
+            placeholder="Ask for clarification, note a venue detail, or discuss a requirement..."
             className="h-10 flex-1 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand)] focus:outline-none"
           />
           <button
             type="submit"
-            disabled={!draft.trim()}
+            disabled={!draft.trim() || posting}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-45 active:scale-[0.98] transition"
           >
             <PaperPlaneRight size={15} weight="bold" />
-            <span>Post Comment</span>
+            <span>{posting ? 'Posting...' : 'Post Comment'}</span>
           </button>
         </div>
       </form>

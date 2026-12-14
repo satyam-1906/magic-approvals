@@ -1,55 +1,11 @@
-export type UserRole =
-  | 'Club President'
-  | 'Faculty Coordinator'
-  | 'Department HOD'
-  | 'Dean Administration'
-  | 'Finance Officer'
-  | 'Student Member'
-  | 'Administrator';
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  initials: string;
-  role: UserRole;
-  department: string;
-  avatarColor: string;
-}
-
-export interface Organization {
-  id: string;
-  name: string;
-  shortCode: string;
-  institution: string;
-  type: 'Student Club' | 'Department' | 'Institute Council';
-  memberCount: number;
-  recentActivity: string;
-  currentUserRole: UserRole;
-  description: string;
-  workflowTemplate: string[];
-}
-
-export interface Membership {
-  id: string;
-  orgId: string;
-  name: string;
-  email: string;
-  initials: string;
-  role: UserRole;
-  category: 'Administrators' | 'Faculty' | 'Club Members' | 'Reviewers';
-  department: string;
-  status: 'Active' | 'Pending Invite' | 'Inactive';
-  joinedAt: string;
-}
-
 export type ApprovalStatus =
   | 'draft'
   | 'submitted'
   | 'under_review'
   | 'changes_requested'
   | 'approved'
-  | 'rejected';
+  | 'rejected'
+  | 'cancelled';
 
 export type RequirementCategory = 'logistical' | 'financial' | 'administrative';
 
@@ -59,24 +15,6 @@ export type RequirementStatus =
   | 'satisfied'
   | 'blocked';
 
-export interface FinancialBreakdown {
-  estimated?: number;
-  requested?: number;
-  approved?: number;
-  actual?: number;
-}
-
-export interface Requirement {
-  id: string;
-  category: RequirementCategory;
-  label: string;
-  value: string;
-  status: RequirementStatus;
-  sourceReference: string;
-  notes?: string;
-  financial?: FinancialBreakdown;
-}
-
 export type ApprovalStepStatus =
   | 'pending'
   | 'current'
@@ -85,102 +23,191 @@ export type ApprovalStepStatus =
   | 'rejected'
   | 'skipped';
 
-export interface ApprovalStep {
+export interface User {
   id: string;
-  order: number;
-  reviewerName: string;
-  reviewerRole: string;
+  email: string;
+  full_name: string;
+  department: string;
+  avatar_url?: string | null;
+  is_email_verified: boolean;
+  created_at?: string;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  short_code: string;
+  institution: string;
+  org_type: string;
+  description: string;
+  logo_url?: string | null;
+  workflow_template: string[];
+  current_user_role: string;
+  member_count: number;
+  created_at: string;
+}
+
+export interface OrganizationSettings {
+  organization_id: string;
+  require_digital_signature_on_approve: boolean;
+  encrypt_confidential_documents: boolean;
+  allow_parallel_steps: boolean;
+  notification_preferences: Record<string, unknown>;
+}
+
+export interface OrganizationMember {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: string;
+  department: string;
+  status: string;
+  joined_at: string;
+}
+
+export interface WorkflowStep {
+  id: string;
+  step_order: number;
+  parallel_group: number;
+  is_parallel: boolean;
+  reviewer_user_id?: string | null;
+  reviewer_name: string;
+  reviewer_role: string;
   department: string;
   status: ApprovalStepStatus;
-  decidedAt?: string;
-  comment?: string;
+  decided_at?: string | null;
+  comment?: string | null;
 }
 
-export interface DocumentSection {
-  title: string;
-  body?: string[];
-  keyValues?: { label: string; value: string }[];
-  tableRows?: { item: string; detail: string; amount?: string }[];
-}
-
-export interface DocumentPage {
-  pageNumber: number;
-  heading: string;
-  sections: DocumentSection[];
+export interface Requirement {
+  id: string;
+  approval_id: string;
+  category: RequirementCategory;
+  label: string;
+  value: string;
+  quantity?: string | null;
+  estimated_cost?: number | null;
+  approved_cost?: number | null;
+  responsible_department?: string | null;
+  status: RequirementStatus;
+  source_reference: string;
+  notes?: string | null;
+  updated_at: string;
 }
 
 export interface ApprovalDocument {
   id: string;
+  approval_id: string;
+  version: number;
   filename: string;
-  fileType: string;
-  pageCount: number;
-  uploadedAt: string;
-  uploadedBy: string;
-  institutionHeader: string;
-  documentTitle: string;
-  documentCode: string;
-  pages: DocumentPage[];
+  mime_type: string;
+  size_bytes: number;
+  sha256_hash: string;
+  storage_provider: string;
+  is_encrypted: boolean;
+  created_at: string;
 }
 
-export interface EventSummary {
-  overview: string;
-  purposeAndObjectives: string;
-  organizingOrganization: string;
-  facultyCoordinator: string;
-  targetAudience: string;
-  expectedAttendance: string;
-  dateAndDuration: string;
-  venue: string;
-  programmeHighlights: string[];
-  importantRequirements: string[];
+export interface CommentItem {
+  id: string;
+  approval_id: string;
+  author_id: string;
+  author_name: string;
+  parent_id?: string | null;
+  body: string;
+  created_at: string;
 }
-
-export type ActivityEventType =
-  | 'created'
-  | 'uploaded'
-  | 'submitted'
-  | 'assigned'
-  | 'approved'
-  | 'changes_requested'
-  | 'rejected'
-  | 'commented'
-  | 'completed';
 
 export interface ActivityEvent {
   id: string;
-  type: ActivityEventType;
-  actorName: string;
-  actorRole: string;
-  actorInitials: string;
-  timestamp: string;
+  actor_name: string;
+  actor_role: string;
+  event_type: string;
   message: string;
-  isFormalDecision: boolean;
+  is_formal_decision: boolean;
+  created_at: string;
 }
 
-export interface Approval {
+export interface DigitalSignature {
   id: string;
-  requestCode: string;
-  orgId: string;
+  approval_id: string;
+  signer_id: string;
+  signer_name: string;
+  document_hash: string;
+  document_version: number;
+  decision_value: string;
+  signed_at_iso: string;
+  payload_sha256: string;
+  algorithm: string;
+  created_at: string;
+}
+
+export interface SignatureVerification {
+  signature_id: string;
+  is_signature_valid: boolean;
+  is_document_hash_matching: boolean;
+  algorithm: string;
+  signed_document_hash: string;
+  current_document_hash: string;
+  disclaimer: string;
+}
+
+export interface ApprovalListItem {
+  id: string;
+  request_code: string;
+  organization_id: string;
+  organization_name: string;
   title: string;
-  eventType: string;
-  organizationName: string;
-  ownerName: string;
-  ownerRole: string;
-  submittedAt: string;
-  eventDate: string;
+  event_type: string;
+  event_date: string;
+  venue: string;
   status: ApprovalStatus;
-  importantDates: { label: string; date: string }[];
-  document: ApprovalDocument;
-  summary: EventSummary;
+  owner_name: string;
+  current_reviewer?: string | null;
+  submitted_at?: string | null;
+  updated_at: string;
+}
+
+export interface ApprovalDetail {
+  id: string;
+  request_code: string;
+  organization_id: string;
+  organization_name: string;
+  created_by: string;
+  owner_name: string;
+  title: string;
+  event_type: string;
+  event_date: string;
+  venue: string;
+  status: ApprovalStatus;
+  summary_json: Record<string, unknown>;
+  important_dates: { label: string; date: string }[];
+  current_version: number;
+  submitted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  steps: WorkflowStep[];
   requirements: Requirement[];
-  steps: ApprovalStep[];
+  documents: ApprovalDocument[];
+  comments: CommentItem[];
   activity: ActivityEvent[];
+  signatures: DigitalSignature[];
+}
+
+export interface OrganizationMetrics {
+  total_approvals: number;
+  pending_approvals: number;
+  approved_approvals: number;
+  rejected_approvals: number;
+  changes_requested_approvals: number;
+  completion_rate_pct: number;
+  rejection_rate_pct: number;
+  avg_approval_hours: number;
+  status_breakdown: Record<string, number>;
 }
 
 export interface PersonalSettings {
   theme: 'light' | 'dark';
-  compactDensity: boolean;
-  emailDigest: boolean;
   inAppDecisions: boolean;
-  reducedMotionOverride: boolean;
 }

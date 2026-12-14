@@ -11,51 +11,80 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { BrandMark } from '../components/ui/BrandMark';
+import { EmptyState } from '../components/ui/EmptyState';
+import { ErrorState, InlineError } from '../components/ui/ErrorState';
+import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAppState } from '../context/AppStateContext';
-import type { Organization } from '../types/models';
+import { api } from '../lib/api';
 
 export function OrganizationHubPage() {
   const navigate = useNavigate();
-  const { user, organizations, createOrganization, joinOrganization, logout } =
-    useAppState();
+  const {
+    user,
+    organizations,
+    orgsLoading,
+    orgsError,
+    refreshOrganizations,
+    logout,
+  } = useAppState();
 
   const [mode, setMode] = useState<'create' | 'join' | null>(null);
   const [orgName, setOrgName] = useState('');
-  const [orgType, setOrgType] = useState<Organization['type']>('Student Club');
+  const [orgType, setOrgType] = useState('Student Club');
   const [orgDesc, setOrgDesc] = useState('');
-  const [joinCode, setJoinCode] = useState('');
-  const [error, setError] = useState('');
+  const [joinToken, setJoinToken] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!orgName.trim()) {
-      setError('Organization name is required.');
+    if (orgName.trim().length < 2) {
+      setFormError('Organization name must be at least 2 characters.');
       return;
     }
-    const created = createOrganization(orgName, orgType, orgDesc);
-    setMode(null);
-    setOrgName('');
-    setOrgDesc('');
-    setError('');
-    navigate(`/org/${created.id}`);
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const created = await api.organizations.create({
+        name: orgName.trim(),
+        org_type: orgType,
+        description: orgDesc.trim(),
+      });
+      await refreshOrganizations();
+      setMode(null);
+      setOrgName('');
+      setOrgDesc('');
+      navigate(`/org/${created.id}`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to create organization.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleJoin = (e: React.FormEvent) => {
+  const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const matched = joinOrganization(joinCode);
-    if (!matched) {
-      setError('No demo organization matched that code. Try "ACM", "ARS", or "CSE".');
+    if (!joinToken.trim()) {
+      setFormError('Please enter your invitation token.');
       return;
     }
-    setMode(null);
-    setJoinCode('');
-    setError('');
-    navigate(`/org/${matched.id}`);
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const joined = await api.organizations.acceptInvitation(joinToken.trim());
+      await refreshOrganizations();
+      setMode(null);
+      setJoinToken('');
+      navigate(`/org/${joined.id}`);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Invalid or expired invitation token.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="ambient-canvas min-h-[100dvh] text-[var(--ink)]">
-      {/* Top Bar */}
       <header className="liquid-glass sticky top-0 z-30 border-b border-[var(--line)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" aria-label="Magic Approvals home">
@@ -72,8 +101,8 @@ export function OrganizationHubPage() {
             </Link>
             <button
               type="button"
-              onClick={() => {
-                logout();
+              onClick={async () => {
+                await logout();
                 navigate('/login');
               }}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--danger)]"
@@ -86,11 +115,10 @@ export function OrganizationHubPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 space-y-8">
-        {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-[var(--ink-muted)]">
-              Signed in as {user.name} · {user.department}
+              Signed in as {user?.full_name} · {user?.department}
             </p>
             <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-tight text-[var(--ink)]">
               Organization Hub
@@ -105,18 +133,18 @@ export function OrganizationHubPage() {
               type="button"
               onClick={() => {
                 setMode('join');
-                setError('');
+                setFormError('');
               }}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
             >
               <SignIn size={16} />
-              <span>Join Organization</span>
+              <span>Accept Invite</span>
             </button>
             <button
               type="button"
               onClick={() => {
                 setMode('create');
-                setError('');
+                setFormError('');
               }}
               className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
             >
@@ -126,54 +154,79 @@ export function OrganizationHubPage() {
           </div>
         </div>
 
-        {/* Organizations Grid */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {organizations.map((org) => (
-            <Link
-              key={org.id}
-              to={`/org/${org.id}`}
-              className="group flex flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] hover:border-[var(--brand)]/45 hover:shadow-[var(--shadow-elevated)] transition-all"
-            >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]">
-                    {org.shortCode}
-                  </span>
-                  <span className="rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                    {org.currentUserRole}
-                  </span>
+        {orgsLoading ? (
+          <CardGridSkeleton count={3} />
+        ) : orgsError ? (
+          <ErrorState
+            title="Could not load organizations"
+            message={orgsError}
+            onRetry={() => void refreshOrganizations()}
+          />
+        ) : organizations.length === 0 ? (
+          <EmptyState
+            icon={<Buildings size={22} />}
+            title="No organizations yet"
+            description="Create your first organization workspace or accept an invitation token from an administrator."
+            action={
+              <button
+                type="button"
+                onClick={() => setMode('create')}
+                className="h-9 rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)]"
+              >
+                Create Organization
+              </button>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {organizations.map((org) => (
+              <Link
+                key={org.id}
+                to={`/org/${org.id}`}
+                className="group flex flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] hover:border-[var(--brand)]/45 hover:shadow-[var(--shadow-elevated)] transition-all"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]">
+                      {org.short_code}
+                    </span>
+                    <span className="rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
+                      {org.current_user_role}
+                    </span>
+                  </div>
+
+                  <div>
+                    <h2 className="text-base font-semibold text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">
+                      {org.name}
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--ink-muted)]">
+                      {org.org_type} · {org.institution}
+                    </p>
+                  </div>
+
+                  {org.description && (
+                    <p className="text-xs leading-relaxed text-[var(--ink-secondary)] line-clamp-2">
+                      {org.description}
+                    </p>
+                  )}
                 </div>
 
-                <div>
-                  <h2 className="text-base font-semibold text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">
-                    {org.name}
-                  </h2>
-                  <p className="mt-1 text-xs text-[var(--ink-muted)]">
-                    {org.type} · {org.institution}
-                  </p>
+                <div className="mt-5 flex items-center justify-between border-t border-[var(--line)] pt-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] tabular-nums">
+                    <Users size={14} />
+                    <span>{org.member_count} members</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-[var(--brand)]">
+                    <span>Open</span>
+                    <ArrowRight size={13} />
+                  </span>
                 </div>
-
-                <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  {org.recentActivity}
-                </p>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between border-t border-[var(--line)] pt-3 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] tabular-nums">
-                  <Users size={14} />
-                  <span>{org.memberCount} members</span>
-                </span>
-                <span className="inline-flex items-center gap-1 font-medium text-[var(--brand)]">
-                  <span>Open</span>
-                  <ArrowRight size={13} />
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </main>
 
-      {/* Create / Join Modal */}
       {mode && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs"
@@ -187,7 +240,7 @@ export function OrganizationHubPage() {
                 <h2 className="text-base font-semibold text-[var(--ink)]">
                   {mode === 'create'
                     ? 'Create Organization Workspace'
-                    : 'Join Existing Organization'}
+                    : 'Accept Organization Invitation'}
                 </h2>
               </div>
               <button
@@ -200,9 +253,9 @@ export function OrganizationHubPage() {
               </button>
             </div>
 
-            {error && (
-              <div className="mt-3 rounded-lg bg-[var(--danger-soft)] px-3 py-2 text-xs text-[var(--danger)]">
-                {error}
+            {formError && (
+              <div className="mt-3">
+                <InlineError message={formError} />
               </div>
             )}
 
@@ -218,9 +271,10 @@ export function OrganizationHubPage() {
                   <input
                     id="org-name"
                     type="text"
+                    required
                     value={orgName}
                     onChange={(e) => setOrgName(e.target.value)}
-                    placeholder="e.g., Design & Media Guild"
+                    placeholder="e.g., ACM Student Chapter"
                     className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
@@ -234,9 +288,7 @@ export function OrganizationHubPage() {
                   <select
                     id="org-type"
                     value={orgType}
-                    onChange={(e) =>
-                      setOrgType(e.target.value as Organization['type'])
-                    }
+                    onChange={(e) => setOrgType(e.target.value)}
                     className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
                   >
                     <option value="Student Club">Student Club</option>
@@ -269,9 +321,10 @@ export function OrganizationHubPage() {
                   </button>
                   <button
                     type="submit"
-                    className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-medium text-white"
+                    disabled={submitting}
+                    className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-medium text-white disabled:opacity-60"
                   >
-                    Create Workspace
+                    {submitting ? 'Creating...' : 'Create Workspace'}
                   </button>
                 </div>
               </form>
@@ -279,17 +332,18 @@ export function OrganizationHubPage() {
               <form onSubmit={handleJoin} className="mt-4 space-y-3.5">
                 <div>
                   <label
-                    htmlFor="join-code"
+                    htmlFor="join-token"
                     className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
                   >
-                    Organization Code or Name
+                    Invitation Token
                   </label>
                   <input
-                    id="join-code"
+                    id="join-token"
                     type="text"
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value)}
-                    placeholder="Try ACM, ARS, or CSE"
+                    required
+                    value={joinToken}
+                    onChange={(e) => setJoinToken(e.target.value)}
+                    placeholder="Paste token from invitation email"
                     className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
@@ -303,9 +357,10 @@ export function OrganizationHubPage() {
                   </button>
                   <button
                     type="submit"
-                    className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-medium text-white"
+                    disabled={submitting}
+                    className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-medium text-white disabled:opacity-60"
                   >
-                    Join Workspace
+                    {submitting ? 'Joining...' : 'Join Workspace'}
                   </button>
                 </div>
               </form>

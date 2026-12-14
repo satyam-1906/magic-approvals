@@ -16,11 +16,11 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { useAppState } from '../../context/AppStateContext';
+import { getInitials } from '../../utils/format';
 import { BrandMark } from '../ui/BrandMark';
 
 interface AppShellProps {
   children: ReactNode;
-  title?: string;
 }
 
 export function AppShell({ children }: AppShellProps) {
@@ -33,46 +33,22 @@ export function AppShell({ children }: AppShellProps) {
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
-  const activeOrg =
-    organizations.find((o) => o.id === orgId) ?? organizations[0];
+  const activeOrg = organizations.find((o) => o.id === orgId) ?? organizations[0];
+  const userName = user?.full_name ?? 'Account';
+  const userInitials = getInitials(userName);
 
   const navItems = activeOrg
     ? [
-        {
-          label: 'Overview',
-          to: `/org/${activeOrg.id}`,
-          end: true,
-          Icon: SquaresFour,
-        },
-        {
-          label: 'Approvals',
-          to: `/org/${activeOrg.id}/approvals`,
-          end: false,
-          Icon: FileText,
-        },
-        {
-          label: 'Team',
-          to: `/org/${activeOrg.id}/team`,
-          end: false,
-          Icon: Users,
-        },
-        {
-          label: 'Metrics',
-          to: `/org/${activeOrg.id}/metrics`,
-          end: false,
-          Icon: ChartBar,
-        },
-        {
-          label: 'Org Settings',
-          to: `/org/${activeOrg.id}/settings`,
-          end: false,
-          Icon: Gear,
-        },
+        { label: 'Overview', to: `/org/${activeOrg.id}`, end: true, Icon: SquaresFour },
+        { label: 'Approvals', to: `/org/${activeOrg.id}/approvals`, end: false, Icon: FileText },
+        { label: 'Team', to: `/org/${activeOrg.id}/team`, end: false, Icon: Users },
+        { label: 'Metrics', to: `/org/${activeOrg.id}/metrics`, end: false, Icon: ChartBar },
+        { label: 'Org Settings', to: `/org/${activeOrg.id}/settings`, end: false, Icon: Gear },
       ]
     : [];
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -82,7 +58,6 @@ export function AppShell({ children }: AppShellProps) {
     return (
       <div className="flex h-full flex-col justify-between p-3">
         <div className="space-y-4">
-          {/* Header: Brand + Collapse */}
           <div className="flex items-center justify-between px-1.5 pt-1">
             <Link
               to="/"
@@ -97,7 +72,6 @@ export function AppShell({ children }: AppShellProps) {
                 type="button"
                 onClick={() => setCollapsed((v) => !v)}
                 aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] transition-colors"
               >
                 <SidebarSimple size={18} />
@@ -114,7 +88,6 @@ export function AppShell({ children }: AppShellProps) {
             )}
           </div>
 
-          {/* Organization Switcher */}
           {activeOrg && (
             <div className="relative">
               <button
@@ -131,7 +104,7 @@ export function AppShell({ children }: AppShellProps) {
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[11px] font-semibold text-[var(--brand)]">
-                    {activeOrg.shortCode}
+                    {activeOrg.short_code}
                   </span>
                   {!isCompact && (
                     <div className="min-w-0">
@@ -139,16 +112,13 @@ export function AppShell({ children }: AppShellProps) {
                         {activeOrg.name}
                       </div>
                       <div className="truncate text-[11px] text-[var(--ink-muted)]">
-                        {activeOrg.currentUserRole}
+                        {activeOrg.current_user_role}
                       </div>
                     </div>
                   )}
                 </div>
                 {!isCompact && (
-                  <CaretUpDown
-                    size={14}
-                    className="shrink-0 text-[var(--ink-muted)]"
-                  />
+                  <CaretUpDown size={14} className="shrink-0 text-[var(--ink-muted)]" />
                 )}
               </button>
 
@@ -204,7 +174,6 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           )}
 
-          {/* Primary Nav */}
           <nav aria-label="Organization navigation" className="space-y-1">
             {navItems.map(({ label, to, end, Icon }) => (
               <NavLink
@@ -231,11 +200,7 @@ export function AppShell({ children }: AppShellProps) {
                         className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--brand)]"
                       />
                     )}
-                    <Icon
-                      size={18}
-                      weight={isActive ? 'fill' : 'regular'}
-                      className="shrink-0"
-                    />
+                    <Icon size={18} weight={isActive ? 'fill' : 'regular'} className="shrink-0" />
                     {!isCompact && <span className="truncate">{label}</span>}
                   </>
                 )}
@@ -244,7 +209,6 @@ export function AppShell({ children }: AppShellProps) {
           </nav>
         </div>
 
-        {/* Bottom: Personal Settings + User Profile */}
         <div className="space-y-1.5 border-t border-[var(--line)] pt-3">
           <NavLink
             to="/settings"
@@ -277,19 +241,16 @@ export function AppShell({ children }: AppShellProps) {
                 isCompact ? 'justify-center' : ''
               }`}
             >
-              <span
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
-                style={{ backgroundColor: user.avatarColor }}
-              >
-                {user.initials}
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--brand)] text-xs font-semibold text-white">
+                {userInitials}
               </span>
               {!isCompact && (
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-[var(--ink)]">
-                    {user.name}
+                    {userName}
                   </div>
                   <div className="truncate text-[11px] text-[var(--ink-muted)]">
-                    {user.role}
+                    {user?.department ?? ''}
                   </div>
                 </div>
               )}
@@ -302,14 +263,11 @@ export function AppShell({ children }: AppShellProps) {
               >
                 <div className="px-2 py-1.5">
                   <div className="text-xs font-semibold text-[var(--ink)]">
-                    {user.name}
+                    {userName}
                   </div>
                   <div className="truncate text-[11px] text-[var(--ink-muted)]">
-                    {user.email}
+                    {user?.email}
                   </div>
-                  <span className="mt-1.5 inline-block rounded-md bg-[var(--brand-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--brand)]">
-                    Demo Reviewer Session
-                  </span>
                 </div>
                 <div className="my-1.5 border-t border-[var(--line)]" />
                 <button
@@ -355,7 +313,6 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="ambient-canvas min-h-[100dvh] flex flex-col lg:flex-row text-[var(--ink)]">
-      {/* Mobile Header */}
       <header className="liquid-glass sticky top-0 z-30 flex h-14 items-center justify-between px-4 lg:hidden">
         <div className="flex items-center gap-3">
           <button
@@ -373,12 +330,11 @@ export function AppShell({ children }: AppShellProps) {
             to="/org"
             className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)]"
           >
-            {activeOrg.shortCode}
+            {activeOrg.short_code}
           </Link>
         )}
       </header>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
@@ -391,7 +347,6 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       )}
 
-      {/* Desktop Left Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 sticky top-0 h-[100dvh] p-3 pr-0 transition-[width] duration-200 ${
           collapsed ? 'w-[84px]' : 'w-[256px]'
@@ -402,7 +357,6 @@ export function AppShell({ children }: AppShellProps) {
         </div>
       </aside>
 
-      {/* Main Content Area */}
       <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
         <div className="mx-auto max-w-[1440px]">{children}</div>
       </main>

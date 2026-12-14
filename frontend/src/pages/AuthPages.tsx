@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeSlash, Sparkle } from '@phosphor-icons/react';
+import { Eye, EyeSlash } from '@phosphor-icons/react';
 import { BrandMark } from '../components/ui/BrandMark';
+import { InlineError } from '../components/ui/ErrorState';
 import { useAppState } from '../context/AppStateContext';
-import { api, ApiError, setStoredTokens } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { login, demoLogin } = useAppState();
+  const { setSession } = useAppState();
 
-  const [email, setEmail] = useState('meera.kulkarni@institute.edu.in');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
-  const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,7 +22,7 @@ export function LoginPage() {
       setError('Please enter a valid institutional email address.');
       return;
     }
-    if (password.length < 4) {
+    if (!password) {
       setError('Please enter your password.');
       return;
     }
@@ -30,25 +30,17 @@ export function LoginPage() {
     setError('');
     try {
       const res = await api.auth.login({ email: email.trim(), password });
-      setStoredTokens(res.access_token, res.refresh_token);
-      login(res.user.email, remember);
+      setSession(res.access_token, res.refresh_token, res.user);
       navigate('/org');
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError(
-          'Unable to reach backend API. Verify the server is running or use Demo Mode below.'
-        );
-      }
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Unable to sign in. Please check your connection and try again.'
+      );
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemo = () => {
-    demoLogin();
-    navigate('/org');
   };
 
   return (
@@ -65,15 +57,12 @@ export function LoginPage() {
             Sign in to Magic Approvals
           </h1>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Authenticate against FastAPI /api/v1/auth/login or explore offline demo data.
+            Enter your institutional credentials to access your approval workspaces.
           </p>
 
           {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]"
-            >
-              {error}
+            <div className="mt-4">
+              <InlineError message={error} />
             </div>
           )}
 
@@ -88,11 +77,13 @@ export function LoginPage() {
               <input
                 id="login-email"
                 type="email"
+                required
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
                   if (error) setError('');
                 }}
+                placeholder="name@institute.edu.in"
                 className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
@@ -116,6 +107,7 @@ export function LoginPage() {
                 <input
                   id="login-password"
                   type={showPw ? 'text' : 'password'}
+                  required
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -135,18 +127,6 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
-              <label className="inline-flex items-center gap-2 text-[var(--ink-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  className="h-4 w-4 rounded border-[var(--line-strong)] accent-[var(--brand)]"
-                />
-                <span>Keep session active</span>
-              </label>
-            </div>
-
             <button
               type="submit"
               disabled={loading}
@@ -155,21 +135,6 @@ export function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
-
-          <div className="my-5 flex items-center gap-3 text-[11px] text-[var(--ink-muted)]">
-            <span className="h-px flex-1 bg-[var(--line)]" />
-            <span>or</span>
-            <span className="h-px flex-1 bg-[var(--line)]" />
-          </div>
-
-          <button
-            type="button"
-            onClick={handleDemo}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-subtle)] active:scale-[0.98] transition"
-          >
-            <Sparkle size={15} className="text-[var(--brand)]" />
-            <span>Explore Offline Demo Workspace</span>
-          </button>
 
           <p className="mt-5 text-center text-xs text-[var(--ink-secondary)]">
             New to Magic Approvals?{' '}
@@ -188,11 +153,11 @@ export function LoginPage() {
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { register, demoLogin } = useAppState();
+  const { setSession } = useAppState();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [department, setDepartment] = useState('Computer Science & Engineering');
+  const [department, setDepartment] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -200,8 +165,8 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setError('Please enter your full name.');
+    if (name.trim().length < 2) {
+      setError('Full name must be at least 2 characters.');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
@@ -219,17 +184,16 @@ export function RegisterPage() {
         full_name: name.trim(),
         email: email.trim(),
         password,
-        department,
+        department: department.trim() || 'General',
       });
-      setStoredTokens(res.access_token, res.refresh_token);
-      register(res.user.full_name, res.user.email, res.user.department);
+      setSession(res.access_token, res.refresh_token, res.user);
       navigate('/org');
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError('Unable to reach backend API. Please try again.');
-      }
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Registration failed. Please verify your connection and try again.'
+      );
     } finally {
       setLoading(false);
     }
@@ -249,15 +213,12 @@ export function RegisterPage() {
             Create your account
           </h1>
           <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-            Secured with Argon2id hashing and verifiable email tokens.
+            Register with your institutional email to start managing approvals.
           </p>
 
           {error && (
-            <div
-              role="alert"
-              className="mt-4 rounded-xl border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]"
-            >
-              {error}
+            <div className="mt-4">
+              <InlineError message={error} />
             </div>
           )}
 
@@ -272,9 +233,10 @@ export function RegisterPage() {
               <input
                 id="reg-name"
                 type="text"
+                required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Aarav Deshmukh"
+                placeholder="Your full name"
                 className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
@@ -289,6 +251,7 @@ export function RegisterPage() {
               <input
                 id="reg-email"
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@institute.edu.in"
@@ -308,6 +271,7 @@ export function RegisterPage() {
                 type="text"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
+                placeholder="e.g., Computer Science & Engineering"
                 className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
@@ -323,6 +287,8 @@ export function RegisterPage() {
                 <input
                   id="reg-password"
                   type={showPw ? 'text' : 'password'}
+                  required
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
@@ -347,17 +313,6 @@ export function RegisterPage() {
               {loading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
-
-          <button
-            type="button"
-            onClick={() => {
-              demoLogin();
-              navigate('/org');
-            }}
-            className="mt-3 h-9 w-full rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-          >
-            Skip & Explore Offline Demo
-          </button>
 
           <p className="mt-4 text-center text-xs text-[var(--ink-secondary)]">
             Already have an account?{' '}
@@ -389,7 +344,7 @@ export function ForgotPasswordPage() {
       const res = await api.auth.forgotPassword(email);
       setMessage(res.message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Request failed');
+      setError(err instanceof Error ? err.message : 'Unable to send reset request.');
     } finally {
       setLoading(false);
     }
@@ -416,8 +371,8 @@ export function ForgotPasswordPage() {
             </div>
           )}
           {error && (
-            <div className="mt-4 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
-              {error}
+            <div className="mt-4">
+              <InlineError message={error} />
             </div>
           )}
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -440,7 +395,7 @@ export function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="h-10 w-full rounded-xl bg-[var(--brand)] text-sm font-medium text-white"
+              className="h-10 w-full rounded-xl bg-[var(--brand)] text-sm font-medium text-white disabled:opacity-60"
             >
               {loading ? 'Sending...' : 'Send Reset Link'}
             </button>
@@ -462,15 +417,23 @@ export function ResetPasswordPage() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token) {
+      setError('Missing password reset token in URL.');
+      return;
+    }
+    setLoading(true);
     setError('');
     try {
       const res = await api.auth.resetPassword(token, password);
       setMessage(res.message);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reset failed');
+      setError(err instanceof Error ? err.message : 'Password reset failed.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -488,12 +451,15 @@ export function ResetPasswordPage() {
           </h1>
           {message && (
             <div className="mt-4 rounded-xl bg-[var(--success-soft)] px-3.5 py-2.5 text-xs text-[var(--success)]">
-              {message}
+              {message}{' '}
+              <Link to="/login" className="font-semibold underline">
+                Sign in now
+              </Link>
             </div>
           )}
           {error && (
-            <div className="mt-4 rounded-xl bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs text-[var(--danger)]">
-              {error}
+            <div className="mt-4">
+              <InlineError message={error} />
             </div>
           )}
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -516,9 +482,10 @@ export function ResetPasswordPage() {
             </div>
             <button
               type="submit"
-              className="h-10 w-full rounded-xl bg-[var(--brand)] text-sm font-medium text-white"
+              disabled={loading}
+              className="h-10 w-full rounded-xl bg-[var(--brand)] text-sm font-medium text-white disabled:opacity-60"
             >
-              Update Password
+              {loading ? 'Updating...' : 'Update Password'}
             </button>
           </form>
         </div>
@@ -526,4 +493,3 @@ export function ResetPasswordPage() {
     </div>
   );
 }
-

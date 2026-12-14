@@ -47,6 +47,12 @@ const APPROVAL_STATUS_CONFIG: Record<
     text: 'text-[var(--danger)]',
     Icon: Prohibit,
   },
+  cancelled: {
+    label: 'Cancelled',
+    bg: 'bg-[var(--surface-subtle)] border-[var(--line)]',
+    text: 'text-[var(--ink-muted)]',
+    Icon: Prohibit,
+  },
 };
 
 export function ApprovalStatusBadge({ status }: { status: ApprovalStatus }) {

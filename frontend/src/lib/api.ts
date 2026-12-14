@@ -1,3 +1,17 @@
+import type {
+  ApprovalDetail,
+  ApprovalDocument,
+  ApprovalListItem,
+  CommentItem,
+  Organization,
+  OrganizationMember,
+  OrganizationMetrics,
+  OrganizationSettings,
+  Requirement,
+  SignatureVerification,
+  User,
+} from '../types/models';
+
 const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
   'https://magic-approvals.onrender.com/api/v1';
@@ -51,6 +65,33 @@ async function refreshAccessToken(): Promise<string | null> {
   }
 }
 
+async function parseErrorResponse(res: Response): Promise<string> {
+  let detail = `Request failed (${res.status})`;
+  try {
+    const text = await res.text();
+    if (text) {
+      try {
+        const errBody = JSON.parse(text);
+        if (typeof errBody?.detail === 'string') {
+          detail = errBody.detail;
+        } else if (Array.isArray(errBody?.detail)) {
+          detail = errBody.detail
+            .map((d: { msg?: string; loc?: (string | number)[] }) => {
+              const field = d?.loc?.slice(-1)[0];
+              return field && d?.msg ? `${field}: ${d.msg}` : d?.msg || JSON.stringify(d);
+            })
+            .join('; ');
+        }
+      } catch {
+        detail = text;
+      }
+    }
+  } catch {
+    // ignore unreadable error body
+  }
+  return detail;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -65,7 +106,12 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${access}`);
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch {
+    throw new ApiError(0, 'Network error: unable to reach the Magic Approvals server.');
+  }
 
   if (res.status === 401 && retry) {
     const newAccess = await refreshAccessToken();
@@ -75,33 +121,18 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const text = await res.text();
-      if (text) {
-        try {
-          const errBody = JSON.parse(text);
-          if (typeof errBody?.detail === 'string') {
-            detail = errBody.detail;
-          } else if (Array.isArray(errBody?.detail)) {
-            detail = errBody.detail
-              .map((d: { msg?: string; loc?: string[] }) =>
-                d?.msg ? d.msg : JSON.stringify(d)
-              )
-              .join('; ');
-          }
-        } catch {
-          detail = text;
-        }
-      }
-    } catch {
-      // ignore unreadable error body
-    }
-    throw new ApiError(res.status, detail);
+    throw new ApiError(res.status, await parseErrorResponse(res));
   }
 
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  user: User;
 }
 
 export const api = {
@@ -112,30 +143,18 @@ export const api = {
       password: string;
       department: string;
     }) =>
-      apiRequest<{
-        access_token: string;
-        refresh_token: string;
-        user: {
-          id: string;
-          email: string;
-          full_name: string;
-          department: string;
-          is_email_verified: boolean;
-        };
-      }>('/auth/register', { method: 'POST', body: JSON.stringify(body) }, false),
+      apiRequest<AuthTokenResponse>(
+        '/auth/register',
+        { method: 'POST', body: JSON.stringify(body) },
+        false
+      ),
 
     login: (body: { email: string; password: string }) =>
-      apiRequest<{
-        access_token: string;
-        refresh_token: string;
-        user: {
-          id: string;
-          email: string;
-          full_name: string;
-          department: string;
-          is_email_verified: boolean;
-        };
-      }>('/auth/login', { method: 'POST', body: JSON.stringify(body) }, false),
+      apiRequest<AuthTokenResponse>(
+        '/auth/login',
+        { method: 'POST', body: JSON.stringify(body) },
+        false
+      ),
 
     logout: (refresh_token: string) =>
       apiRequest<{ message: string }>('/auth/logout', {
@@ -162,93 +181,149 @@ export const api = {
       }),
   },
 
+  users: {
+    getMe: () => apiRequest<User>('/users/me'),
+    updateMe: (body: { full_name?: string; department?: string }) =>
+      apiRequest<User>('/users/me', {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+  },
+
   organizations: {
-    list: () => apiRequest<any[]>('/organizations'),
-    create: (body: { name: string; org_type: string; description: string }) =>
-      apiRequest<any>('/organizations', {
+    list: () => apiRequest<Organization[]>('/organizations'),
+    get: (orgId: string) => apiRequest<Organization>(`/organizations/${orgId}`),
+    create: (body: {
+      name: string;
+      org_type: string;
+      description: string;
+      institution?: string;
+    }) =>
+      apiRequest<Organization>('/organizations', {
         method: 'POST',
         body: JSON.stringify(body),
       }),
     update: (orgId: string, body: Record<string, unknown>) =>
-      apiRequest<any>(`/organizations/${orgId}`, {
+      apiRequest<Organization>(`/organizations/${orgId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    getSettings: (orgId: string) =>
+      apiRequest<OrganizationSettings>(`/organizations/${orgId}/settings`),
+    updateSettings: (orgId: string, body: Partial<OrganizationSettings>) =>
+      apiRequest<OrganizationSettings>(`/organizations/${orgId}/settings`, {
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
     listMembers: (orgId: string) =>
-      apiRequest<any[]>(`/organizations/${orgId}/members`),
+      apiRequest<OrganizationMember[]>(`/organizations/${orgId}/members`),
+    removeMember: (orgId: string, memberId: string) =>
+      apiRequest<void>(`/organizations/${orgId}/members/${memberId}`, {
+        method: 'DELETE',
+      }),
     invite: (
       orgId: string,
       body: { email: string; role: string; department: string }
     ) =>
-      apiRequest<any>(`/organizations/${orgId}/invitations`, {
+      apiRequest<unknown>(`/organizations/${orgId}/invitations`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    acceptInvitation: (token: string) =>
+      apiRequest<Organization>(`/organizations/invitations/${token}/accept`, {
+        method: 'POST',
+      }),
     getMetrics: (orgId: string) =>
-      apiRequest<any>(`/organizations/${orgId}/metrics`),
+      apiRequest<OrganizationMetrics>(`/organizations/${orgId}/metrics`),
   },
 
   approvals: {
-    list: (orgId: string, params?: { search?: string; status?: string; sort?: string }) => {
+    list: (
+      orgId: string,
+      params?: { search?: string; status?: string; sort?: string }
+    ) => {
       const qs = new URLSearchParams();
       if (params?.search) qs.set('search', params.search);
-      if (params?.status) qs.set('status', params.status);
+      if (params?.status && params.status !== 'all') qs.set('status', params.status);
       if (params?.sort) qs.set('sort', params.sort);
       const suffix = qs.toString() ? `?${qs.toString()}` : '';
-      return apiRequest<any[]>(`/organizations/${orgId}/approvals${suffix}`);
+      return apiRequest<ApprovalListItem[]>(`/organizations/${orgId}/approvals${suffix}`);
     },
     create: (orgId: string, body: Record<string, unknown>) =>
-      apiRequest<any>(`/organizations/${orgId}/approvals`, {
+      apiRequest<ApprovalDetail>(`/organizations/${orgId}/approvals`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    get: (approvalId: string) => apiRequest<any>(`/approvals/${approvalId}`),
+    get: (approvalId: string) => apiRequest<ApprovalDetail>(`/approvals/${approvalId}`),
+    submit: (approvalId: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/submit`, {
+        method: 'POST',
+      }),
+    resubmit: (approvalId: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/resubmit`, {
+        method: 'POST',
+      }),
     approve: (approvalId: string, comment?: string) =>
-      apiRequest<any>(`/approvals/${approvalId}/approve`, {
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
         method: 'POST',
         body: JSON.stringify({ comment }),
       }),
     reject: (approvalId: string, comment?: string) =>
-      apiRequest<any>(`/approvals/${approvalId}/reject`, {
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/reject`, {
         method: 'POST',
         body: JSON.stringify({ comment }),
       }),
     requestChanges: (approvalId: string, comment?: string) =>
-      apiRequest<any>(`/approvals/${approvalId}/request-changes`, {
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/request-changes`, {
         method: 'POST',
         body: JSON.stringify({ comment }),
       }),
     postComment: (approvalId: string, body: string, parent_id?: string) =>
-      apiRequest<any>(`/approvals/${approvalId}/comments`, {
+      apiRequest<CommentItem>(`/approvals/${approvalId}/comments`, {
         method: 'POST',
         body: JSON.stringify({ body, parent_id }),
+      }),
+    addRequirement: (approvalId: string, body: Record<string, unknown>) =>
+      apiRequest<Requirement>(`/approvals/${approvalId}/requirements`, {
+        method: 'POST',
+        body: JSON.stringify(body),
       }),
     updateRequirement: (
       approvalId: string,
       reqId: string,
       patch: Record<string, unknown>
     ) =>
-      apiRequest<any>(`/approvals/${approvalId}/requirements/${reqId}`, {
+      apiRequest<Requirement>(`/approvals/${approvalId}/requirements/${reqId}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       }),
     uploadDocument: (approvalId: string, file: File) => {
       const fd = new FormData();
       fd.append('file', file);
-      return apiRequest<any>(`/approvals/${approvalId}/documents`, {
+      return apiRequest<ApprovalDocument>(`/approvals/${approvalId}/documents`, {
         method: 'POST',
         body: fd,
       });
     },
+    fetchDocumentBlob: async (approvalId: string, docId: string): Promise<{ blob?: Blob; presignedUrl?: string }> => {
+      const { access } = getStoredTokens();
+      const headers = new Headers();
+      if (access) headers.set('Authorization', `Bearer ${access}`);
+      const res = await fetch(
+        `${API_BASE}/approvals/${approvalId}/documents/${docId}/download`,
+        { headers }
+      );
+      if (!res.ok) {
+        throw new ApiError(res.status, await parseErrorResponse(res));
+      }
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        return { presignedUrl: data.presigned_url };
+      }
+      return { blob: await res.blob() };
+    },
     verifySignature: (signatureId: string) =>
-      apiRequest<{
-        signature_id: string;
-        is_signature_valid: boolean;
-        is_document_hash_matching: boolean;
-        algorithm: string;
-        signed_document_hash: string;
-        current_document_hash: string;
-        disclaimer: string;
-      }>(`/signatures/${signatureId}/verify`),
+      apiRequest<SignatureVerification>(`/signatures/${signatureId}/verify`),
   },
 };
