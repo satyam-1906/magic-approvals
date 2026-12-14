@@ -22,6 +22,8 @@ class Settings(BaseSettings):
 
     API_V1_PREFIX: str = "/api/v1"
     LOG_LEVEL: str = "INFO"
+    KEEPALIVE_ENABLED: bool = True
+    KEEPALIVE_INTERVAL_SECONDS: int = 600
 
     # Security & JWT
     APP_SECRET_KEY: str = "dev-only-app-secret-change-in-production-32chars"

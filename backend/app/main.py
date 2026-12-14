@@ -1,5 +1,9 @@
+import asyncio
 import logging
+import sys
 from contextlib import asynccontextmanager
+
+import httpx
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,14 +25,43 @@ logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL.upper(), logging.I
 logger = logging.getLogger(__name__)
 
 
+async def _keepalive_loop() -> None:
+    """Periodically pings /health every 10 minutes to keep the instance warm."""
+    url = f"{settings.APP_BASE_URL.rstrip('/')}/health"
+    interval = max(60, settings.KEEPALIVE_INTERVAL_SECONDS)
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                resp = await client.get(url)
+                logger.info("Keepalive ping %s -> %s", url, resp.status_code)
+            except Exception as exc:
+                logger.warning("Keepalive ping failed for %s: %s", url, exc)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings.ensure_key_dirs()
     get_signing_keys()
     get_encryption_keys()
     await redis_client.connect()
-    yield
-    await redis_client.close()
+
+    keepalive_task = None
+    if settings.KEEPALIVE_ENABLED and settings.APP_ENV.lower() != "test":
+        keepalive_task = asyncio.create_task(_keepalive_loop())
+        logger.info(
+            "Keepalive task started (interval=%ss, target=%s/health)",
+            settings.KEEPALIVE_INTERVAL_SECONDS,
+            settings.APP_BASE_URL.rstrip("/"),
+        )
+
+    try:
+        yield
+    finally:
+        if keepalive_task is not None:
+            keepalive_task.cancel()
+            await asyncio.gather(keepalive_task, return_exceptions=True)
+        await redis_client.close()
 
 
 app = FastAPI(
