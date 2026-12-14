@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+:root {
+  --canvas: #F5F7FA;
+  --surface: #FFFFFF;
+  --surface-subtle: #F8FAFC;
+  --surface-glass: rgba(255, 255, 255, 0.72);
+  --surface-glass-strong: rgba(255, 255, 255, 0.86);
+
+  --ink: #17212B;
+  --ink-secondary: #526170;
+  --ink-muted: #7C8996;
+
+  --line: #E4EAF0;
+  --line-strong: #D5DEE7;
+
+  --brand: #3457D5;
+  --brand-strong: #2646B8;
+  --brand-soft: #EAF0FF;
+
+  --aqua: #62C9C2;
+  --violet: #9A8CF2;
+
+  --success: #16845B;
+  --success-soft: #E8F6EF;
+  --warning: #A96812;
+  --warning-soft: #FFF4E3;
+  --danger: #C3444D;
+  --danger-soft: #FCECEE;
+  --info: #3567A8;
+  --info-soft: #EAF2FC;
+
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 10px 30px rgba(23, 33, 43, 0.06);
+  --shadow-card: 0 1px 2px rgba(23, 33, 43, 0.04);
+  --shadow-elevated: 0 12px 32px rgba(23, 33, 43, 0.1);
+}
+
+[data-theme="dark"] {
+  --canvas: #0D131B;
+  --surface: #141D28;
+  --surface-subtle: #1B2734;
+  --surface-glass: rgba(20, 29, 40, 0.76);
+  --surface-glass-strong: rgba(27, 39, 52, 0.88);
+
+  --ink: #EDF3F8;
+  --ink-secondary: #AAB7C4;
+  --ink-muted: #7E8E9E;
+
+  --line: #293746;
+  --line-strong: #37485B;
+
+  --brand: #8EA7FF;
+  --brand-strong: #A6BAFF;
+  --brand-soft: rgba(142, 167, 255, 0.14);
+
+  --success: #34B883;
+  --success-soft: rgba(52, 184, 131, 0.14);
+  --warning: #E3A03B;
+  --warning-soft: rgba(227, 160, 59, 0.14);
+  --danger: #EB6E77;
+  --danger-soft: rgba(235, 110, 119, 0.14);
+  --info: #74A7E8;
+  --info-soft: rgba(116, 167, 232, 0.14);
+
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ambient workspace canvas */
+.ambient-canvas {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(58rem 38rem at 6% 0%, rgba(98, 201, 194, 0.1), transparent 60%),
+    radial-gradient(50rem 36rem at 94% 4%, rgba(154, 140, 242, 0.1), transparent 58%);
+}
+
+[data-theme="dark"] .ambient-canvas {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(58rem 38rem at 6% 0%, rgba(98, 201, 194, 0.08), transparent 60%),
+    radial-gradient(50rem 36rem at 94% 4%, rgba(154, 140, 242, 0.08), transparent 58%);
+}
+
+/* Liquid glass surfaces (approximated for web per DESIGN.md & liquid-glass-web) */
+.liquid-glass {
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+    var(--glass-shadow);
+}
+
+[data-theme="dark"] .liquid-glass {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    var(--glass-shadow);
+}
+
+.liquid-glass-strong {
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.65),
+    var(--shadow-elevated);
+}
+
+@supports not (backdrop-filter: blur(12px)) {
+  .liquid-glass,
+  .liquid-glass-strong {
+    background: var(--surface);
+    border-color: var(--line-strong);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass,
+  .liquid-glass-strong {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: var(--line-strong);
+  }
+}
+
+/* Subtle ambient drift for landing hero only */
+@keyframes ambientDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.5%, -1.5%, 0) scale(1.03);
+  }
+}
+
+.landing-ambient-blob {
+  animation: ambientDrift 16s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-ambient-blob {
+    animation: none;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

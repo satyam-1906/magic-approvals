@@ -1,2 +1,5 @@
 .env
 .agents
+node_modules/
+dist/
+.tsbuildinfo
