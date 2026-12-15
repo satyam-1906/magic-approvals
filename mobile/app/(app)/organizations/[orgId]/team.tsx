@@ -66,9 +66,9 @@ export default function OrganizationTeamScreen() {
   });
 
   const canInvite =
-    orgQuery.data?.current_user_permissions?.includes('team:invite') ?? false;
+    orgQuery.data?.current_user_permissions?.includes('team:write') ?? false;
   const canRemove =
-    orgQuery.data?.current_user_permissions?.includes('team:remove') ?? false;
+    orgQuery.data?.current_user_permissions?.includes('team:write') ?? false;
 
   const inviteMutation = useMutation({
     mutationFn: () =>

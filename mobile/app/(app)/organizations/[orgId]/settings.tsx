@@ -185,8 +185,12 @@ export default function OrganizationSettingsScreen() {
   const s = settingsQuery.data;
   const members = membersQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
-  const canEditOrg =
-    orgQuery.data?.current_user_permissions?.includes('org:settings') ?? true;
+  const canEditOrg = Boolean(
+    orgQuery.data?.current_user_permissions?.includes('org:write')
+  );
+  const canDeleteOrg = Boolean(
+    orgQuery.data?.current_user_permissions?.includes('org:delete')
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -288,6 +292,11 @@ export default function OrganizationSettingsScreen() {
         {/* Workflow & Security Controls */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Workflow & Security Controls</Text>
+          {!canEditOrg && (
+            <Text style={styles.rowSub}>
+              Read-only: only organization admins can change organization profile or security settings.
+            </Text>
+          )}
 
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
@@ -297,6 +306,7 @@ export default function OrganizationSettingsScreen() {
               </Text>
             </View>
             <Switch
+              disabled={!canEditOrg}
               value={s.require_digital_signature_on_approve}
               onValueChange={(val) =>
                 updateMutation.mutate({ require_digital_signature_on_approve: val })
@@ -312,6 +322,7 @@ export default function OrganizationSettingsScreen() {
               </Text>
             </View>
             <Switch
+              disabled={!canEditOrg}
               value={s.encrypt_confidential_documents}
               onValueChange={(val) =>
                 updateMutation.mutate({ encrypt_confidential_documents: val })
@@ -327,38 +338,41 @@ export default function OrganizationSettingsScreen() {
               </Text>
             </View>
             <Switch
+              disabled={!canEditOrg}
               value={s.allow_parallel_steps}
               onValueChange={(val) => updateMutation.mutate({ allow_parallel_steps: val })}
             />
           </View>
         </View>
 
-        <View style={styles.dangerCard}>
-          <Text style={styles.dangerTitle}>Danger Zone</Text>
-          <Text style={styles.dangerSub}>
-            Deleting this organization removes all approvals, workflows, and team memberships.
-          </Text>
-          <Pressable
-            style={styles.deleteBtn}
-            disabled={deleteOrgMutation.isPending}
-            onPress={() =>
-              Alert.alert(
-                'Delete Organization',
-                'This permanently deletes the organization and all its data. Continue?',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => deleteOrgMutation.mutate(),
-                  },
-                ]
-              )
-            }
-          >
-            <Text style={styles.deleteBtnText}>Delete Organization</Text>
-          </Pressable>
-        </View>
+        {canDeleteOrg && (
+          <View style={styles.dangerCard}>
+            <Text style={styles.dangerTitle}>Danger Zone</Text>
+            <Text style={styles.dangerSub}>
+              Deleting this organization removes all approvals, workflows, and team memberships.
+            </Text>
+            <Pressable
+              style={styles.deleteBtn}
+              disabled={deleteOrgMutation.isPending}
+              onPress={() =>
+                Alert.alert(
+                  'Delete Organization',
+                  'This permanently deletes the organization and all its data. Continue?',
+                  [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Delete',
+                      style: 'destructive',
+                      onPress: () => deleteOrgMutation.mutate(),
+                    },
+                  ]
+                )
+              }
+            >
+              <Text style={styles.deleteBtnText}>Delete Organization</Text>
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
 
       {/* New Approval Category Modal */}

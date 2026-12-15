@@ -162,12 +162,17 @@ export default function ApprovalDetailScreen() {
 
   const isOwner = user?.id === approval.created_by;
   const currentSteps = approval.steps.filter((s) => s.status === 'current');
-  const isAssignedReviewer = currentSteps.some(
-    (s) => s.reviewer_user_id === user?.id || s.reviewer_name === user?.full_name
+  const isAssignedReviewer = Boolean(
+    user &&
+      currentSteps.some((s) =>
+        s.reviewer_user_id
+          ? s.reviewer_user_id === user.id
+          : s.reviewer_name === user.full_name
+      )
   );
   const canTakeReviewAction =
     (approval.status === 'submitted' || approval.status === 'under_review') &&
-    (isAssignedReviewer || currentSteps.length > 0);
+    isAssignedReviewer;
 
   const summaryEntries = Object.entries(approval.summary_json || {}).filter(
     ([, v]) => v !== null && v !== undefined && String(v).trim() !== ''
@@ -274,6 +279,19 @@ export default function ApprovalDetailScreen() {
                   <Text style={styles.btnPrimaryText}>Resubmit</Text>
                 </Pressable>
               )}
+
+              {!canTakeReviewAction &&
+                (approval.status === 'submitted' || approval.status === 'under_review') &&
+                currentSteps.length > 0 && (
+                  <View style={styles.reviewStageNote}>
+                    <Text style={styles.reviewStageNoteText}>
+                      Current review stage:{' '}
+                      {currentSteps
+                        .map((s) => `${s.reviewer_name} (${s.reviewer_role})`)
+                        .join(', ')}
+                    </Text>
+                  </View>
+                )}
 
               {canTakeReviewAction && (
                 <>
@@ -708,6 +726,15 @@ const styles = StyleSheet.create({
   btnPrimaryText: { color: colors.white, fontWeight: '600', fontSize: 14 },
   btnWarningText: { color: colors.warning, fontWeight: '600', fontSize: 14 },
   btnGhostText: { color: colors.textSecondary, fontWeight: '600', fontSize: 14 },
+  reviewStageNote: {
+    width: '100%',
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    padding: spacing[3],
+  },
+  reviewStageNoteText: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
   btnDangerOutlineText: { color: colors.danger, fontWeight: '600', fontSize: 14 },
   navGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   navTile: {

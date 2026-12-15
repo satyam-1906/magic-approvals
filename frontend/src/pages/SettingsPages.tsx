@@ -240,8 +240,9 @@ export function OrganizationSettingsPage() {
                 id="org-set-name"
                 type="text"
                 value={name}
+                disabled={!isAdmin}
                 onChange={(e) => setName(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -256,8 +257,9 @@ export function OrganizationSettingsPage() {
                 id="org-set-inst"
                 type="text"
                 value={institution}
+                disabled={!isAdmin}
                 onChange={(e) => setInstitution(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -272,8 +274,9 @@ export function OrganizationSettingsPage() {
                 id="org-set-desc"
                 rows={3}
                 value={description}
+                disabled={!isAdmin}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]"
+                className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -290,6 +293,7 @@ export function OrganizationSettingsPage() {
                   </div>
                   <input
                     type="checkbox"
+                    disabled={!isAdmin}
                     checked={orgSettings.require_digital_signature_on_approve}
                     onChange={(e) =>
                       setOrgSettings({
@@ -297,7 +301,7 @@ export function OrganizationSettingsPage() {
                         require_digital_signature_on_approve: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-[var(--brand)]"
+                    className="h-4 w-4 accent-[var(--brand)] disabled:cursor-not-allowed"
                   />
                 </label>
 
@@ -312,6 +316,7 @@ export function OrganizationSettingsPage() {
                   </div>
                   <input
                     type="checkbox"
+                    disabled={!isAdmin}
                     checked={orgSettings.encrypt_confidential_documents}
                     onChange={(e) =>
                       setOrgSettings({
@@ -319,7 +324,7 @@ export function OrganizationSettingsPage() {
                         encrypt_confidential_documents: e.target.checked,
                       })
                     }
-                    className="h-4 w-4 accent-[var(--brand)]"
+                    className="h-4 w-4 accent-[var(--brand)] disabled:cursor-not-allowed"
                   />
                 </label>
               </div>
@@ -336,12 +341,18 @@ export function OrganizationSettingsPage() {
                   Code: {org.short_code}
                 </span>
               )}
-              <button
-                type="submit"
-                className="h-9 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
-              >
-                Save Changes
-              </button>
+              {isAdmin ? (
+                <button
+                  type="submit"
+                  className="h-9 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
+                >
+                  Save Changes
+                </button>
+              ) : (
+                <span className="text-xs text-[var(--ink-muted)]">
+                  Read-only: only organization admins can edit profile or security settings.
+                </span>
+              )}
             </div>
           </form>
 

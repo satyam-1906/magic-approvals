@@ -282,6 +282,15 @@ export function ApprovalDashboardPage() {
     (o) => o.id === (orgId ?? approval.organization_id)
   );
   const isApprovalOwner = Boolean(user && approval.created_by === user.id);
+  const currentReviewSteps = approval.steps.filter((s) => s.status === 'current');
+  const isCurrentReviewer = Boolean(
+    user &&
+      currentReviewSteps.some((s) =>
+        s.reviewer_user_id
+          ? s.reviewer_user_id === user.id
+          : s.reviewer_name === user.full_name
+      )
+  );
   const canDeleteApproval =
     isApprovalOwner &&
     Boolean(activeOrg?.current_user_permissions?.includes('approvals:delete_own'));
@@ -628,7 +637,7 @@ export function ApprovalDashboardPage() {
               </div>
             )}
 
-            {approval.status === 'changes_requested' && (
+            {approval.status === 'changes_requested' && isApprovalOwner && (
               <button
                 type="button"
                 onClick={() => void handleSubmitOrResubmit(true)}
@@ -642,7 +651,8 @@ export function ApprovalDashboardPage() {
             {!isFinalized &&
               approval.status !== 'draft' &&
               approval.status !== 'changes_requested' &&
-              currentStep && (
+              currentStep &&
+              isCurrentReviewer && (
                 <div className="space-y-2 pt-1">
                   <button
                     type="button"
@@ -671,6 +681,20 @@ export function ApprovalDashboardPage() {
                       <span>Reject</span>
                     </button>
                   </div>
+                </div>
+              )}
+
+            {!isFinalized &&
+              approval.status !== 'draft' &&
+              approval.status !== 'changes_requested' &&
+              currentStep &&
+              !isCurrentReviewer && (
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--ink-secondary)]">
+                  Currently awaiting review from{' '}
+                  <span className="font-semibold text-[var(--ink)]">
+                    {currentStep.reviewer_name}
+                  </span>{' '}
+                  ({currentStep.reviewer_role}).
                 </div>
               )}
           </div>
