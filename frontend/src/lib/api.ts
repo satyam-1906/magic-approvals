@@ -49,12 +49,12 @@ export class ApiError extends Error {
 
 async function refreshAccessToken(): Promise<string | null> {
   const { refresh } = getStoredTokens();
-  if (!refresh) return null;
   try {
     const res = await fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: refresh }),
+      body: JSON.stringify(refresh ? { refresh_token: refresh } : {}),
     });
     if (!res.ok) {
       clearStoredTokens();
@@ -111,7 +111,11 @@ export async function apiRequest<T>(
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers,
+    });
   } catch {
     throw new ApiError(0, 'Network error: unable to reach the Magic Approvals server.');
   }
@@ -159,10 +163,10 @@ export const api = {
         false
       ),
 
-    logout: (refresh_token: string) =>
+    logout: (refresh_token?: string | null) =>
       apiRequest<{ message: string }>('/auth/logout', {
         method: 'POST',
-        body: JSON.stringify({ refresh_token }),
+        body: JSON.stringify(refresh_token ? { refresh_token } : {}),
       }),
 
     verifyEmail: (token: string) =>
@@ -350,7 +354,7 @@ export const api = {
       if (access) headers.set('Authorization', `Bearer ${access}`);
       const res = await fetch(
         `${API_BASE}/approvals/${approvalId}/documents/${docId}/download`,
-        { headers }
+        { headers, credentials: 'include' }
       );
       if (!res.ok) {
         throw new ApiError(res.status, await parseErrorResponse(res));

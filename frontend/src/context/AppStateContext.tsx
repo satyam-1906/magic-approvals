@@ -43,9 +43,7 @@ const AppStateContext = createContext<AppContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(() =>
-    Boolean(getStoredTokens().access)
-  );
+  const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(true);
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [orgsLoading, setOrgsLoading] = useState(false);
   const [orgsError, setOrgsError] = useState<string | null>(null);
@@ -78,14 +76,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const { access } = getStoredTokens();
-    if (!access) {
-      setIsLoadingAuth(false);
-      return;
-    }
     let cancelled = false;
     (async () => {
       try {
+        // Verifies JWT from Authorization header or HttpOnly cookie, and auto-refreshes via 30-day refresh cookie
         const me = await api.users.getMe();
         if (!cancelled) {
           setUser(me);
@@ -112,7 +106,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     const { refresh } = getStoredTokens();
     try {
-      if (refresh) await api.auth.logout(refresh);
+      await api.auth.logout(refresh);
     } catch {
       // ignore network error during logout
     } finally {

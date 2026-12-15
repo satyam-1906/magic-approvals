@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_SECRET: str = "dev-only-access-secret-change-in-production-32chars"
     REFRESH_TOKEN_SECRET: str = "dev-only-refresh-secret-change-in-production-32chars"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     PASSWORD_HASH_ALGORITHM: str = "argon2"
 
     # Database

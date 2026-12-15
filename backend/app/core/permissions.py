@@ -1,7 +1,7 @@
 import uuid
 from typing import Dict, Iterable, List
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
 from sqlalchemy import select
@@ -103,16 +103,22 @@ def resolve_effective_permissions(membership: OrganizationMembership) -> set[str
 
 
 async def get_current_user(
+    request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> User:
-    if creds is None or not creds.credentials:
+    raw_token = (
+        creds.credentials
+        if creds is not None and creds.credentials
+        else request.cookies.get("ma_access_token")
+    )
+    if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required",
         )
     try:
-        payload = decode_access_token(creds.credentials)
+        payload = decode_access_token(raw_token)
         user_id = uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         raise HTTPException(

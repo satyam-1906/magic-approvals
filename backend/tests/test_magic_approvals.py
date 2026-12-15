@@ -459,3 +459,49 @@ async def test_approval_categories_and_unique_layer_approvers(client, db_session
     assert len(detail["steps"]) == 2
     assert detail["steps"][0]["reviewer_user_id"] == member_id
     assert detail["steps"][1]["reviewer_user_id"] == admin_id
+
+
+@pytest.mark.asyncio
+async def test_cookie_auto_signin_30_day_and_jwt_verification(client):
+    # 1. Register sets 30-day HttpOnly refresh cookie + access cookie
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Cookie User",
+            "email": "cookie_user@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "IT",
+        },
+    )
+    assert reg.status_code == 201
+    set_cookie_headers = reg.headers.get_list("set-cookie")
+    joined_cookies = "; ".join(set_cookie_headers)
+    assert "ma_access_token=" in joined_cookies
+    assert "ma_refresh_token=" in joined_cookies
+    assert "Max-Age=2592000" in joined_cookies  # 30 days = 30 * 24 * 60 * 60
+
+    # 2. Protected route verifies JWT from HttpOnly cookie without Authorization header
+    me_res = await client.get("/api/v1/users/me")
+    assert me_res.status_code == 200
+    assert me_res.json()["email"] == "cookie_user@institute.edu.in"
+
+    # 3. Refresh endpoint rotates session using only the 30-day HttpOnly cookie
+    ref_res = await client.post("/api/v1/auth/refresh", json={})
+    assert ref_res.status_code == 200
+    assert "ma_refresh_token=" in "; ".join(ref_res.headers.get_list("set-cookie"))
+
+    # 4. Logout revokes session & clears cookies
+    out_res = await client.post("/api/v1/auth/logout", json={})
+    assert out_res.status_code == 200
+
+    # After logout, cookie-based /users/me and /auth/refresh are rejected
+    me_after = await client.get("/api/v1/users/me")
+    assert me_after.status_code == 401
+
+    # 5. Login also sets 30-day HttpOnly cookies
+    login_res = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "cookie_user@institute.edu.in", "password": "StrongPassword123!"},
+    )
+    assert login_res.status_code == 200
+    assert "Max-Age=2592000" in "; ".join(login_res.headers.get_list("set-cookie"))

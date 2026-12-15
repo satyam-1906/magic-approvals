@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +35,56 @@ from app.modules.users.models import AuthToken, User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
+ACCESS_COOKIE_NAME = "ma_access_token"
+REFRESH_COOKIE_NAME = "ma_refresh_token"
+
+
+def _is_https_request(request: Request) -> bool:
+    settings = get_settings()
+    return (
+        request.url.scheme == "https"
+        or request.headers.get("x-forwarded-proto", "").lower() == "https"
+        or settings.APP_BASE_URL.startswith("https://")
+    )
+
+
+def _set_auth_cookies(
+    response: Response,
+    request: Request,
+    access_token: str,
+    refresh_token: str,
+) -> None:
+    settings = get_settings()
+    is_secure = _is_https_request(request)
+    samesite = "none" if is_secure else "lax"
+    refresh_max_age = settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60
+
+    response.set_cookie(
+        key=ACCESS_COOKIE_NAME,
+        value=access_token,
+        httponly=True,
+        secure=is_secure,
+        samesite=samesite,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        secure=is_secure,
+        samesite=samesite,
+        max_age=refresh_max_age,
+        path="/",
+    )
+
+
+def _clear_auth_cookies(response: Response, request: Request) -> None:
+    is_secure = _is_https_request(request)
+    samesite = "none" if is_secure else "lax"
+    response.delete_cookie(ACCESS_COOKIE_NAME, path="/", samesite=samesite, secure=is_secure)
+    response.delete_cookie(REFRESH_COOKIE_NAME, path="/", samesite=samesite, secure=is_secure)
+
 
 async def _rate_limit_auth(request: Request, action: str) -> None:
     settings = get_settings()
@@ -55,6 +105,7 @@ async def _rate_limit_auth(request: Request, action: str) -> None:
 async def register(
     payload: RegisterRequest,
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
     await _rate_limit_auth(request, "register")
@@ -130,6 +181,7 @@ async def register(
     await db.commit()
 
     access_tok = create_access_token(str(user.id), user.email)
+    _set_auth_cookies(response, request, access_tok, refresh_tok)
     return TokenPairResponse(
         access_token=access_tok,
         refresh_token=refresh_tok,
@@ -166,6 +218,7 @@ async def verify_email(payload: VerifyEmailRequest, db: AsyncSession = Depends(g
 async def login(
     payload: LoginRequest,
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
     await _rate_limit_auth(request, "login")
@@ -208,6 +261,7 @@ async def login(
     await db.commit()
 
     access_tok = create_access_token(str(user.id), user.email)
+    _set_auth_cookies(response, request, access_tok, refresh_tok)
     return TokenPairResponse(
         access_token=access_tok,
         refresh_token=refresh_tok,
@@ -217,12 +271,23 @@ async def login(
 
 @router.post("/refresh", response_model=TokenPairResponse)
 async def refresh_tokens(
-    payload: RefreshRequest,
     request: Request,
+    response: Response,
+    payload: RefreshRequest | None = Body(default=None),
     db: AsyncSession = Depends(get_db),
 ):
+    raw_refresh = (
+        payload.refresh_token
+        if payload and payload.refresh_token
+        else request.cookies.get(REFRESH_COOKIE_NAME)
+    )
+    if not raw_refresh:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token missing",
+        )
     try:
-        decoded = decode_refresh_token(payload.refresh_token)
+        decoded = decode_refresh_token(raw_refresh)
         user_id = uuid.UUID(decoded["sub"])
         session_id = uuid.UUID(decoded["sid"])
     except (jwt.PyJWTError, KeyError, ValueError):
@@ -231,7 +296,7 @@ async def refresh_tokens(
             detail="Invalid or expired refresh token",
         )
 
-    tok_hash = hash_token(payload.refresh_token)
+    tok_hash = hash_token(raw_refresh)
     sess_res = await db.execute(
         select(UserSession).where(
             UserSession.id == session_id,
@@ -260,8 +325,10 @@ async def refresh_tokens(
     session.expires_at = new_exp
     await db.commit()
 
+    new_access = create_access_token(str(user.id), user.email)
+    _set_auth_cookies(response, request, new_access, new_refresh)
     return TokenPairResponse(
-        access_token=create_access_token(str(user.id), user.email),
+        access_token=new_access,
         refresh_token=new_refresh,
         user=UserPublic.model_validate(user),
     )
@@ -269,21 +336,30 @@ async def refresh_tokens(
 
 @router.post("/logout")
 async def logout(
-    payload: RefreshRequest,
+    request: Request,
+    response: Response,
+    payload: RefreshRequest | None = Body(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    tok_hash = hash_token(payload.refresh_token)
-    res = await db.execute(
-        select(UserSession).where(
-            UserSession.user_id == current_user.id,
-            UserSession.refresh_token_hash == tok_hash,
-        )
+    raw_refresh = (
+        payload.refresh_token
+        if payload and payload.refresh_token
+        else request.cookies.get(REFRESH_COOKIE_NAME)
     )
-    session = res.scalar_one_or_none()
-    if session is not None:
-        session.revoked_at = datetime.now(timezone.utc)
-        await db.commit()
+    if raw_refresh:
+        tok_hash = hash_token(raw_refresh)
+        res = await db.execute(
+            select(UserSession).where(
+                UserSession.user_id == current_user.id,
+                UserSession.refresh_token_hash == tok_hash,
+            )
+        )
+        session = res.scalar_one_or_none()
+        if session is not None:
+            session.revoked_at = datetime.now(timezone.utc)
+            await db.commit()
+    _clear_auth_cookies(response, request)
     return {"message": "Signed out successfully"}
 
 
