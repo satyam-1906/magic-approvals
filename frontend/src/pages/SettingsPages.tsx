@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Check, Plus, Trash, X } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
@@ -17,6 +17,7 @@ import { getInitials } from '../utils/format';
 
 export function OrganizationSettingsPage() {
   const { orgId } = useParams<{ orgId: string }>();
+  const navigate = useNavigate();
   const { refreshOrganizations } = useAppState();
 
   const [org, setOrg] = useState<Organization | null>(null);
@@ -39,6 +40,12 @@ export function OrganizationSettingsPage() {
   ]);
   const [catError, setCatError] = useState('');
   const [catSaving, setCatSaving] = useState(false);
+
+  // Delete organization modal state
+  const [deleteOrgOpen, setDeleteOrgOpen] = useState(false);
+  const [deleteConfirmName, setDeleteConfirmName] = useState('');
+  const [deletingOrg, setDeletingOrg] = useState(false);
+  const [deleteOrgError, setDeleteOrgError] = useState('');
 
   const loadSettings = useCallback(async () => {
     if (!orgId) return;
@@ -72,6 +79,29 @@ export function OrganizationSettingsPage() {
   }, [loadSettings]);
 
   const isAdmin = Boolean(org?.current_user_permissions?.includes('org:write'));
+  const canDeleteOrg = Boolean(org?.current_user_permissions?.includes('org:delete'));
+
+  const handleDeleteOrganization = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgId || !org) return;
+    if (deleteConfirmName.trim() !== org.name) {
+      setDeleteOrgError(`Type "${org.name}" exactly to confirm deletion.`);
+      return;
+    }
+    setDeletingOrg(true);
+    setDeleteOrgError('');
+    try {
+      await api.organizations.delete(orgId);
+      await refreshOrganizations();
+      navigate('/org');
+    } catch (err) {
+      setDeleteOrgError(
+        err instanceof Error ? err.message : 'Unable to delete organization.'
+      );
+    } finally {
+      setDeletingOrg(false);
+    }
+  };
 
   const handleAddLayer = () => {
     setLayers((prev) => [...prev, { layer_name: '', approver_user_id: '' }]);
@@ -403,8 +433,113 @@ export function OrganizationSettingsPage() {
               </div>
             )}
           </section>
+
+          {canDeleteOrg && (
+            <section className="rounded-2xl border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[var(--danger-soft)]/35 p-6 shadow-[var(--shadow-card)] flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--danger)]">
+                  Delete Organization
+                </h2>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  Permanently delete <strong>{org.name}</strong> along with all approval threads, documents, categories, and team memberships. This action cannot be undone.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteOrgOpen(true);
+                  setDeleteConfirmName('');
+                  setDeleteOrgError('');
+                }}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--danger)] px-4 text-xs font-semibold text-white hover:opacity-90 active:scale-[0.98] transition"
+              >
+                <Trash size={15} weight="bold" />
+                <span>Delete Organization</span>
+              </button>
+            </section>
+          )}
         </div>
       ) : null}
+
+      {/* Delete Organization Confirmation Modal */}
+      {deleteOrgOpen && org && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-org-modal-title"
+        >
+          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6">
+            <div className="flex items-center justify-between">
+              <h2
+                id="delete-org-modal-title"
+                className="text-base font-semibold text-[var(--danger)]"
+              >
+                Delete {org.name}?
+              </h2>
+              <button
+                type="button"
+                onClick={() => setDeleteOrgOpen(false)}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              This will permanently delete the organization and all its approvals, documents, and memberships. Type <strong>{org.name}</strong> below to confirm.
+            </p>
+
+            {deleteOrgError && (
+              <div className="mt-3">
+                <InlineError message={deleteOrgError} />
+              </div>
+            )}
+
+            <form onSubmit={handleDeleteOrganization} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="confirm-org-name"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Organization Name
+                </label>
+                <input
+                  id="confirm-org-name"
+                  type="text"
+                  required
+                  value={deleteConfirmName}
+                  onChange={(e) => {
+                    setDeleteConfirmName(e.target.value);
+                    if (deleteOrgError) setDeleteOrgError('');
+                  }}
+                  placeholder={org.name}
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeleteOrgOpen(false)}
+                  disabled={deletingOrg}
+                  className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--ink)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deletingOrg || deleteConfirmName.trim() !== org.name}
+                  className="h-9 rounded-lg bg-[var(--danger)] px-4 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {deletingOrg ? 'Deleting...' : 'Permanently Delete'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* New Approval Category Modal (Admin Only) */}
       {catModalOpen && (

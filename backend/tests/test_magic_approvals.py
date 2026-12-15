@@ -591,3 +591,105 @@ async def test_approval_owner_only_delete_and_permission(client, db_session):
         headers=member_headers,
     )
     assert get_after.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_org_admin_delete_organization_permission(client, db_session):
+    import uuid
+    from app.core.permissions import PRESET_ACCESS_CATEGORIES
+    from app.modules.organizations.models import OrganizationMembership
+
+    assert "org:delete" in PRESET_ACCESS_CATEGORIES["Admin"]["permissions"]
+    assert "org:delete" not in PRESET_ACCESS_CATEGORIES["Member"]["permissions"]
+    assert "org:delete" not in PRESET_ACCESS_CATEGORIES["Verifier"]["permissions"]
+
+    creator_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Creator",
+            "email": "org_del_creator@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert creator_res.status_code == 201
+    creator_headers = {"Authorization": f"Bearer {creator_res.json()['access_token']}"}
+
+    member_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Regular Member",
+            "email": "org_del_member@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert member_res.status_code == 201
+    member_id = member_res.json()["user"]["id"]
+    member_headers = {"Authorization": f"Bearer {member_res.json()['access_token']}"}
+
+    admin_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Org Admin",
+            "email": "org_del_admin@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "Admin",
+        },
+    )
+    assert admin_res.status_code == 201
+    admin_id = admin_res.json()["user"]["id"]
+    admin_headers = {"Authorization": f"Bearer {admin_res.json()['access_token']}"}
+
+    org_res = await client.post(
+        "/api/v1/organizations",
+        headers=creator_headers,
+        json={"name": "Temporary Club", "org_type": "Student Club"},
+    )
+    assert org_res.status_code == 201
+    org_id = org_res.json()["id"]
+
+    db_session.add(
+        OrganizationMembership(
+            organization_id=uuid.UUID(org_id),
+            user_id=uuid.UUID(member_id),
+            role="Student",
+            access_category="Member",
+            permissions=list(PRESET_ACCESS_CATEGORIES["Member"]["permissions"]),
+            department="CSE",
+            status="Active",
+        )
+    )
+    db_session.add(
+        OrganizationMembership(
+            organization_id=uuid.UUID(org_id),
+            user_id=uuid.UUID(admin_id),
+            role="Secretary",
+            access_category="Admin",
+            permissions=list(PRESET_ACCESS_CATEGORIES["Admin"]["permissions"]),
+            department="Admin",
+            status="Active",
+        )
+    )
+    await db_session.commit()
+
+    # Member cannot delete organization -> 403
+    forb_del = await client.delete(
+        f"/api/v1/organizations/{org_id}",
+        headers=member_headers,
+    )
+    assert forb_del.status_code == 403
+
+    # Admin with org:delete CAN delete organization -> 204
+    ok_del = await client.delete(
+        f"/api/v1/organizations/{org_id}",
+        headers=admin_headers,
+    )
+    assert ok_del.status_code == 204
+
+    # Organization is gone
+    get_after = await client.get(
+        f"/api/v1/organizations/{org_id}",
+        headers=creator_headers,
+    )
+    assert get_after.status_code in (403, 404)

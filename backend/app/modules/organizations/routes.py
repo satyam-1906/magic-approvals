@@ -19,8 +19,10 @@ from app.core.permissions import (
 )
 from app.core.redis import redis_client
 from app.core.security import generate_random_token, hash_token
+from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import upload_public_media
 from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
+from app.modules.approvals.models import ApprovalDocument
 from app.modules.notifications.models import AuditLog
 from app.modules.organizations.models import (
     ApprovalCategory,
@@ -211,6 +213,49 @@ async def update_organization(
     await db.refresh(org)
     await redis_client.delete(f"org:{org_id}:metrics")
     return await _build_org_out(db, org, membership.role)
+
+
+@router.delete("/{org_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_organization(
+    org_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(
+        org_id, current_user, db, required_permission="org:delete"
+    )
+    org = (
+        await db.execute(select(Organization).where(Organization.id == org_id))
+    ).scalar_one_or_none()
+    if org is None:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    docs = (
+        await db.execute(
+            select(ApprovalDocument).where(ApprovalDocument.organization_id == org_id)
+        )
+    ).scalars().all()
+    if docs:
+        storage, _ = get_storage_backend()
+        for doc in docs:
+            try:
+                storage.delete(doc.storage_key)
+            except Exception:
+                pass
+
+    db.add(
+        AuditLog(
+            organization_id=None,
+            actor_user_id=current_user.id,
+            action="organization.deleted",
+            resource_type="organization",
+            resource_id=str(org_id),
+            metadata_json={"name": org.name, "short_code": org.short_code},
+        )
+    )
+    await db.delete(org)
+    await db.commit()
+    await redis_client.delete(f"org:{org_id}:metrics")
 
 
 @router.post("/{org_id}/logo", response_model=OrganizationOut)

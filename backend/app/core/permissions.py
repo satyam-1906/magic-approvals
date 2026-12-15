@@ -21,6 +21,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 PERMISSION_CATALOG: List[Dict[str, str]] = [
     {"key": "org:read", "group": "Organization", "label": "Read organization profile & rules", "mode": "read"},
     {"key": "org:write", "group": "Organization", "label": "Edit organization profile, rules & workflow", "mode": "write"},
+    {"key": "org:delete", "group": "Organization", "label": "Delete organization workspace", "mode": "write"},
     {"key": "team:read", "group": "Team", "label": "View team members & invitations", "mode": "read"},
     {"key": "team:write", "group": "Team", "label": "Invite, edit & remove team members", "mode": "write"},
     {"key": "metrics:read", "group": "Metrics", "label": "View organization analytics & metrics", "mode": "read"},
@@ -44,6 +45,7 @@ PRESET_ACCESS_CATEGORIES: Dict[str, Dict[str, object]] = {
         "permissions": [
             "org:read",
             "org:write",
+            "org:delete",
             "team:read",
             "team:write",
             "metrics:read",

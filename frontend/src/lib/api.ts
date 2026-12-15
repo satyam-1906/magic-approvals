@@ -215,6 +215,10 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
+    delete: (orgId: string) =>
+      apiRequest<void>(`/organizations/${orgId}`, {
+        method: 'DELETE',
+      }),
     getSettings: (orgId: string) =>
       apiRequest<OrganizationSettings>(`/organizations/${orgId}/settings`),
     updateSettings: (orgId: string, body: Partial<OrganizationSettings>) =>
