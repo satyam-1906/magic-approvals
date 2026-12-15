@@ -108,15 +108,25 @@ class AccessCatalogResponse(BaseModel):
 class InvitationOut(BaseModel):
     id: uuid.UUID
     organization_id: uuid.UUID
+    organization_name: Optional[str] = None
+    organization_short_code: Optional[str] = None
+    invited_by_name: Optional[str] = None
     email: EmailStr
     role: str
     access_category: str
     permissions: List[str]
     department: str
+    status: str = "pending"
     expires_at: datetime
     accepted_at: Optional[datetime] = None
+    rejected_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
+
+
+class InvitationRespondRequest(BaseModel):
+    action: str = Field(pattern="^(accept|reject)$")
 
 
 class ApprovalCategoryLayerInput(BaseModel):

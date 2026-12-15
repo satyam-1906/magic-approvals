@@ -7,6 +7,7 @@ import type {
   ApprovalListItem,
   CommentItem,
   Organization,
+  OrganizationInvitation,
   OrganizationMember,
   OrganizationMetrics,
   OrganizationSettings,
@@ -242,6 +243,18 @@ export const api = {
       apiRequest<void>(`/organizations/${orgId}/members/${memberId}`, {
         method: 'DELETE',
       }),
+    listInvitations: (orgId: string) =>
+      apiRequest<OrganizationInvitation[]>(`/organizations/${orgId}/invitations`),
+    listMyInvitations: () =>
+      apiRequest<OrganizationInvitation[]>('/organizations/invitations/me'),
+    respondToInvitation: (invitationId: string, action: 'accept' | 'reject') =>
+      apiRequest<{ status: string; organization: Organization | null }>(
+        `/organizations/invitations/${invitationId}/respond`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ action }),
+        }
+      ),
     invite: (
       orgId: string,
       body: {

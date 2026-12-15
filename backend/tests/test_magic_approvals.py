@@ -693,3 +693,107 @@ async def test_org_admin_delete_organization_permission(client, db_session):
         headers=creator_headers,
     )
     assert get_after.status_code in (403, 404)
+
+
+@pytest.mark.asyncio
+async def test_in_app_invitations_accept_and_reject(client):
+    owner_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Inviter",
+            "email": "inapp_inviter@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert owner_res.status_code == 201
+    owner_headers = {"Authorization": f"Bearer {owner_res.json()['access_token']}"}
+
+    user_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Invitee",
+            "email": "inapp_invitee@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "IT",
+        },
+    )
+    assert user_res.status_code == 201
+    user_headers = {"Authorization": f"Bearer {user_res.json()['access_token']}"}
+
+    org_res = await client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Cultural Council", "org_type": "Student Club"},
+    )
+    assert org_res.status_code == 201
+    org_id = org_res.json()["id"]
+
+    # Send 1st invitation and reject it
+    inv1 = await client.post(
+        f"/api/v1/organizations/{org_id}/invitations",
+        headers=owner_headers,
+        json={
+            "email": "inapp_invitee@institute.edu.in",
+            "role": "Treasurer",
+            "access_category": "Verifier",
+            "department": "Finance",
+        },
+    )
+    assert inv1.status_code == 201
+    assert inv1.json()["status"] == "pending"
+    inv1_id = inv1.json()["id"]
+
+    my_invs = await client.get("/api/v1/organizations/invitations/me", headers=user_headers)
+    assert my_invs.status_code == 200
+    assert len(my_invs.json()) == 1
+
+    rej = await client.post(
+        f"/api/v1/organizations/invitations/{inv1_id}/respond",
+        headers=user_headers,
+        json={"action": "reject"},
+    )
+    assert rej.status_code == 200
+    assert rej.json()["status"] == "rejected"
+
+    # Org still not in invitee's org hub
+    orgs_after_rej = await client.get("/api/v1/organizations", headers=user_headers)
+    assert len(orgs_after_rej.json()) == 0
+
+    # Send 2nd invitation and accept it
+    inv2 = await client.post(
+        f"/api/v1/organizations/{org_id}/invitations",
+        headers=owner_headers,
+        json={
+            "email": "inapp_invitee@institute.edu.in",
+            "role": "Stage Reviewer",
+            "access_category": "Verifier",
+            "department": "IT",
+        },
+    )
+    assert inv2.status_code == 201
+    inv2_id = inv2.json()["id"]
+
+    acc = await client.post(
+        f"/api/v1/organizations/invitations/{inv2_id}/respond",
+        headers=user_headers,
+        json={"action": "accept"},
+    )
+    assert acc.status_code == 200
+    assert acc.json()["status"] == "accepted"
+
+    # Org now visible in invitee's org hub with assigned role & permissions
+    orgs_after_acc = await client.get("/api/v1/organizations", headers=user_headers)
+    assert len(orgs_after_acc.json()) == 1
+    assert orgs_after_acc.json()[0]["id"] == org_id
+    assert orgs_after_acc.json()[0]["current_user_role"] == "Stage Reviewer"
+    assert "approvals:review" in orgs_after_acc.json()[0]["current_user_permissions"]
+
+    # Team invitations list shows both rejected and accepted statuses
+    org_invs = await client.get(
+        f"/api/v1/organizations/{org_id}/invitations", headers=owner_headers
+    )
+    assert org_invs.status_code == 200
+    statuses = [i["status"] for i in org_invs.json()]
+    assert "accepted" in statuses
+    assert "rejected" in statuses

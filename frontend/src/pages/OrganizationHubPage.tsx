@@ -5,7 +5,6 @@ import {
   Buildings,
   Gear,
   Plus,
-  SignIn,
   SignOut,
   Users,
   X,
@@ -13,6 +12,7 @@ import {
 import { BrandMark } from '../components/ui/BrandMark';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
+import { InvitationsDropdown } from '../components/ui/InvitationsDropdown';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
@@ -28,11 +28,10 @@ export function OrganizationHubPage() {
     logout,
   } = useAppState();
 
-  const [mode, setMode] = useState<'create' | 'join' | null>(null);
+  const [mode, setMode] = useState<'create' | null>(null);
   const [orgName, setOrgName] = useState('');
   const [orgType, setOrgType] = useState('Student Club');
   const [orgDesc, setOrgDesc] = useState('');
-  const [joinToken, setJoinToken] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -62,27 +61,6 @@ export function OrganizationHubPage() {
     }
   };
 
-  const handleJoin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!joinToken.trim()) {
-      setFormError('Please enter your invitation token.');
-      return;
-    }
-    setSubmitting(true);
-    setFormError('');
-    try {
-      const joined = await api.organizations.acceptInvitation(joinToken.trim());
-      await refreshOrganizations();
-      setMode(null);
-      setJoinToken('');
-      navigate(`/org/${joined.id}`);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Invalid or expired invitation token.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div className="ambient-canvas min-h-[100dvh] text-[var(--ink)]">
       <header className="liquid-glass sticky top-0 z-30 border-b border-[var(--line)]">
@@ -92,6 +70,7 @@ export function OrganizationHubPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
+            <InvitationsDropdown />
             <Link
               to="/settings"
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
@@ -129,17 +108,6 @@ export function OrganizationHubPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('join');
-                setFormError('');
-              }}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
-            >
-              <SignIn size={16} />
-              <span>Accept Invite</span>
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -238,9 +206,7 @@ export function OrganizationHubPage() {
               <div className="flex items-center gap-2">
                 <Buildings size={18} className="text-[var(--brand)]" />
                 <h2 className="text-base font-semibold text-[var(--ink)]">
-                  {mode === 'create'
-                    ? 'Create Organization Workspace'
-                    : 'Accept Organization Invitation'}
+                  Create Organization Workspace
                 </h2>
               </div>
               <button
@@ -259,8 +225,7 @@ export function OrganizationHubPage() {
               </div>
             )}
 
-            {mode === 'create' ? (
-              <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
+            <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
                 <div>
                   <label
                     htmlFor="org-name"
@@ -328,43 +293,6 @@ export function OrganizationHubPage() {
                   </button>
                 </div>
               </form>
-            ) : (
-              <form onSubmit={handleJoin} className="mt-4 space-y-3.5">
-                <div>
-                  <label
-                    htmlFor="join-token"
-                    className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
-                  >
-                    Invitation Token
-                  </label>
-                  <input
-                    id="join-token"
-                    type="text"
-                    required
-                    value={joinToken}
-                    onChange={(e) => setJoinToken(e.target.value)}
-                    placeholder="Paste token from invitation email"
-                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setMode(null)}
-                    className="h-9 rounded-lg border border-[var(--line)] px-3.5 text-xs font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-medium text-white disabled:opacity-60"
-                  >
-                    {submitting ? 'Joining...' : 'Join Workspace'}
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
         </div>
       )}

@@ -106,6 +106,24 @@ export interface OrganizationMember {
   joined_at: string;
 }
 
+export interface OrganizationInvitation {
+  id: string;
+  organization_id: string;
+  organization_name?: string | null;
+  organization_short_code?: string | null;
+  invited_by_name?: string | null;
+  email: string;
+  role: string;
+  access_category: string;
+  permissions: string[];
+  department: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  expires_at: string;
+  accepted_at?: string | null;
+  rejected_at?: string | null;
+  created_at?: string | null;
+}
+
 export interface WorkflowStep {
   id: string;
   step_order: number;

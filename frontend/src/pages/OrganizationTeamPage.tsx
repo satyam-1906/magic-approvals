@@ -16,6 +16,7 @@ import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
 import type {
   AccessCategory,
+  OrganizationInvitation,
   OrganizationMember,
   PermissionDefinition,
 } from '../types/models';
@@ -27,6 +28,7 @@ export function OrganizationTeamPage() {
   const activeOrg = organizations.find((o) => o.id === orgId);
 
   const [members, setMembers] = useState<OrganizationMember[]>([]);
+  const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
   const [catalog, setCatalog] = useState<PermissionDefinition[]>([]);
   const [categories, setCategories] = useState<AccessCategory[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,13 +55,15 @@ export function OrganizationTeamPage() {
     setLoading(true);
     setError(null);
     try {
-      const [memberList, accessData] = await Promise.all([
+      const [memberList, accessData, invList] = await Promise.all([
         api.organizations.listMembers(orgId),
         api.organizations.getAccessCatalog(orgId),
+        api.organizations.listInvitations(orgId),
       ]);
       setMembers(memberList);
       setCatalog(accessData.catalog);
       setCategories(accessData.categories);
+      setInvitations(invList);
       const defaultCat =
         accessData.categories.find((c) => c.name === 'Member') ??
         accessData.categories[0];
@@ -147,6 +151,8 @@ export function OrganizationTeamPage() {
         const refreshed = await api.organizations.getAccessCatalog(orgId);
         setCategories(refreshed.categories);
       }
+      const updatedInvs = await api.organizations.listInvitations(orgId);
+      setInvitations(updatedInvs);
 
       setInviteOpen(false);
       setInviteNotice(
@@ -300,6 +306,74 @@ export function OrganizationTeamPage() {
               </table>
             </div>
           </div>
+        )}
+
+        {/* Team Invitations Status Table */}
+        {!loading && !error && (
+          <section className="space-y-3 pt-2">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Invitations
+              </h2>
+              <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                In-app invitations sent to users and their current response status.
+              </p>
+            </div>
+            {invitations.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-5 py-6 text-xs text-[var(--ink-muted)]">
+                No invitations have been sent yet.
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-[var(--line)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-secondary)]">
+                      <tr>
+                        <th className="px-5 py-3">Email</th>
+                        <th className="px-4 py-3">Role Title</th>
+                        <th className="px-4 py-3">Access Level</th>
+                        <th className="px-4 py-3">Department</th>
+                        <th className="px-5 py-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--line)]">
+                      {invitations.map((inv) => {
+                        const badgeClass =
+                          inv.status === 'accepted'
+                            ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                            : inv.status === 'rejected'
+                              ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                              : 'bg-[var(--warning-soft)] text-[var(--warning)]';
+                        return (
+                          <tr key={inv.id} className="hover:bg-[var(--surface-subtle)]/60">
+                            <td className="px-5 py-3 text-xs font-medium text-[var(--ink)]">
+                              {inv.email}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-[var(--ink)]">
+                              {inv.role}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-[var(--ink-secondary)]">
+                              {inv.access_category}
+                            </td>
+                            <td className="px-4 py-3 text-xs text-[var(--ink-secondary)]">
+                              {inv.department}
+                            </td>
+                            <td className="px-5 py-3">
+                              <span
+                                className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${badgeClass}`}
+                              >
+                                {inv.status}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
         )}
       </div>
 

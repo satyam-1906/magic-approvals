@@ -21,7 +21,6 @@ from app.core.redis import redis_client
 from app.core.security import generate_random_token, hash_token
 from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import upload_public_media
-from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
 from app.modules.approvals.models import ApprovalDocument
 from app.modules.notifications.models import AuditLog
 from app.modules.organizations.models import (
@@ -39,6 +38,7 @@ from app.modules.organizations.schemas import (
     ApprovalCategoryCreateRequest,
     ApprovalCategoryOut,
     InvitationOut,
+    InvitationRespondRequest,
     InviteMemberRequest,
     MemberOut,
     MemberUpdateRequest,
@@ -165,6 +165,120 @@ async def create_organization(
     await db.commit()
     await db.refresh(org)
     return await _build_org_out(db, org, "Administrator", sorted(ALL_PERMISSION_KEYS))
+
+
+@router.get("/invitations/me", response_model=List[InvitationOut])
+async def list_my_pending_invitations(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Returns all pending in-app invitations addressed to the current user's email."""
+    now = datetime.now(timezone.utc)
+    rows = (
+        await db.execute(
+            select(Invitation, Organization, User.full_name)
+            .join(Organization, Organization.id == Invitation.organization_id)
+            .join(User, User.id == Invitation.invited_by)
+            .where(
+                Invitation.email == current_user.email.lower(),
+                Invitation.status == "pending",
+            )
+            .order_by(Invitation.created_at.desc())
+        )
+    ).all()
+
+    return [
+        InvitationOut(
+            id=inv.id,
+            organization_id=inv.organization_id,
+            organization_name=org.name,
+            organization_short_code=org.short_code,
+            invited_by_name=inviter_name,
+            email=inv.email,
+            role=inv.role,
+            access_category=inv.access_category,
+            permissions=list(inv.permissions),
+            department=inv.department,
+            status=inv.status,
+            expires_at=inv.expires_at,
+            accepted_at=inv.accepted_at,
+            rejected_at=inv.rejected_at,
+            created_at=inv.created_at,
+        )
+        for inv, org, inviter_name in rows
+        if inv.expires_at.replace(tzinfo=timezone.utc) >= now
+    ]
+
+
+@router.post("/invitations/{invitation_id}/respond")
+async def respond_to_invitation(
+    invitation_id: uuid.UUID,
+    payload: InvitationRespondRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(Invitation).where(Invitation.id == invitation_id))
+    inv = res.scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if inv is None:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    if inv.email.lower() != current_user.email.lower():
+        raise HTTPException(
+            status_code=403, detail="This invitation is not addressed to your account"
+        )
+    if inv.status != "pending":
+        raise HTTPException(
+            status_code=400, detail=f"Invitation has already been {inv.status}"
+        )
+    if inv.expires_at.replace(tzinfo=timezone.utc) < now:
+        raise HTTPException(status_code=400, detail="Invitation has expired")
+
+    if payload.action == "reject":
+        inv.status = "rejected"
+        inv.rejected_at = now
+        await db.commit()
+        return {"status": "rejected", "organization": None}
+
+    # Accept: add membership with exact assigned role & permissions
+    existing_mem = (
+        await db.execute(
+            select(OrganizationMembership).where(
+                OrganizationMembership.organization_id == inv.organization_id,
+                OrganizationMembership.user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing_mem is None:
+        db.add(
+            OrganizationMembership(
+                organization_id=inv.organization_id,
+                user_id=current_user.id,
+                role=inv.role,
+                access_category=inv.access_category,
+                permissions=list(inv.permissions),
+                department=inv.department,
+                status="Active",
+            )
+        )
+    else:
+        existing_mem.role = inv.role
+        existing_mem.access_category = inv.access_category
+        existing_mem.permissions = list(inv.permissions)
+        existing_mem.department = inv.department
+        existing_mem.status = "Active"
+
+    inv.status = "accepted"
+    inv.status = "accepted"
+    inv.accepted_at = now
+    await db.commit()
+
+    org = (
+        await db.execute(
+            select(Organization).where(Organization.id == inv.organization_id)
+        )
+    ).scalar_one()
+    org_out = await _build_org_out(db, org, inv.role, list(inv.permissions))
+    return {"status": "accepted", "organization": org_out}
 
 
 @router.get("/{org_id}", response_model=OrganizationOut)
@@ -562,6 +676,23 @@ async def remove_org_member(
     await db.commit()
 
 
+@router.get("/{org_id}/invitations", response_model=List[InvitationOut])
+async def list_org_invitations(
+    org_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="team:read")
+    rows = (
+        await db.execute(
+            select(Invitation)
+            .where(Invitation.organization_id == org_id)
+            .order_by(Invitation.created_at.desc())
+        )
+    ).scalars().all()
+    return [InvitationOut.model_validate(inv) for inv in rows]
+
+
 @router.post("/{org_id}/invitations", response_model=InvitationOut, status_code=status.HTTP_201_CREATED)
 async def invite_member(
     org_id: uuid.UUID,
@@ -636,26 +767,21 @@ async def invite_member(
         department=payload.department.strip() or "General",
         token_hash=hash_token(raw_token),
         invited_by=current_user.id,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+        status="pending",
+        expires_at=datetime.now(timezone.utc) + timedelta(days=30),
     )
     db.add(inv)
-    settings = get_settings()
-    outbox = await enqueue_email(
-        db,
-        recipient_email=inv.email,
-        template_name="org_invitation",
-        subject=f"Invitation to join {org.name} on Magic Approvals",
-        payload={
-            "title": f"You have been invited to {org.name}",
-            "body": f"{current_user.full_name} invited you as {inv.role} ({inv.access_category} access) in {inv.department}.",
-            "action_url": f"{settings.FRONTEND_URL}/org?invite={raw_token}",
-            "action_label": "Accept Invitation",
-        },
+    db.add(
+        AuditLog(
+            organization_id=org_id,
+            actor_user_id=current_user.id,
+            action="invitation.created",
+            resource_type="invitation",
+            metadata_json={"email": inv.email, "role": inv.role, "org": org.name},
+        )
     )
     await db.commit()
     await db.refresh(inv)
-    await dispatch_outbox_item(db, outbox)
-    await db.commit()
     return InvitationOut.model_validate(inv)
 
 
@@ -695,6 +821,7 @@ async def accept_invitation(
                 status="Active",
             )
         )
+    inv.status = "accepted"
     inv.accepted_at = now
     await db.commit()
 
