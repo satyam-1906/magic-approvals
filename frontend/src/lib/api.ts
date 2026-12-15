@@ -298,6 +298,11 @@ export const api = {
         body: JSON.stringify(body),
       }),
     get: (approvalId: string) => apiRequest<ApprovalDetail>(`/approvals/${approvalId}`),
+    update: (approvalId: string, patch: Record<string, unknown>) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
     submit: (approvalId: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/submit`, {
         method: 'POST',

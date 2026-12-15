@@ -4,6 +4,7 @@ import {
   CalendarBlank,
   CaretRight,
   CheckCircle,
+  FloppyDisk,
   PaperPlaneTilt,
   Prohibit,
   ShieldCheck,
@@ -13,7 +14,10 @@ import {
 import { ActivityTimeline } from '../components/approval/ActivityTimeline';
 import { ApprovalProcessStepper } from '../components/approval/ApprovalProcessStepper';
 import { DocumentPreview } from '../components/approval/DocumentPreview';
-import { EventSummarySection } from '../components/approval/EventSummarySection';
+import {
+  EventSummarySection,
+  type DraftFields,
+} from '../components/approval/EventSummarySection';
 import { RequirementsSection } from '../components/approval/RequirementsSection';
 import { AppShell } from '../components/layout/AppShell';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
@@ -48,6 +52,34 @@ export function ApprovalDashboardPage() {
   const [verifications, setVerifications] = useState<
     Record<string, SignatureVerification>
   >({});
+  const [draft, setDraft] = useState<DraftFields>({
+    title: '',
+    event_type: '',
+    event_date: '',
+    venue: '',
+    overview: '',
+    purpose: '',
+    faculty_coordinator: '',
+  });
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+
+  const syncDraftFromApproval = (data: ApprovalDetail) => {
+    const s = data.summary_json as {
+      overview?: string;
+      purpose?: string;
+      faculty_coordinator?: string;
+    };
+    setDraft({
+      title: data.title,
+      event_type: data.event_type,
+      event_date: data.event_date,
+      venue: data.venue,
+      overview: s?.overview ?? '',
+      purpose: s?.purpose ?? '',
+      faculty_coordinator: s?.faculty_coordinator ?? '',
+    });
+  };
 
   const loadApproval = useCallback(async () => {
     if (!approvalId) return;
@@ -56,6 +88,7 @@ export function ApprovalDashboardPage() {
     try {
       const data = await api.approvals.get(approvalId);
       setApproval(data);
+      syncDraftFromApproval(data);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load approval dossier.'
@@ -94,6 +127,65 @@ export function ApprovalDashboardPage() {
         err instanceof Error ? err.message : 'Unable to record decision.'
       );
       setModalDecision(null);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    if (!approval) return;
+    setSavingDraft(true);
+    setActionError(null);
+    try {
+      const updated = await api.approvals.update(approval.id, {
+        title: draft.title.trim() || approval.title,
+        event_type: draft.event_type.trim() || approval.event_type,
+        event_date: draft.event_date.trim() || 'TBD',
+        venue: draft.venue.trim() || 'Not specified',
+        summary_json: {
+          ...approval.summary_json,
+          overview: draft.overview.trim() || 'Not specified',
+          purpose: draft.purpose.trim() || 'Not specified',
+          faculty_coordinator: draft.faculty_coordinator.trim() || 'Not specified',
+        },
+      });
+      setApproval(updated);
+      syncDraftFromApproval(updated);
+      setFeedbackBanner('Draft saved.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to save draft.'
+      );
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handlePublishDraft = async () => {
+    if (!approval) return;
+    setPublishing(true);
+    setActionError(null);
+    try {
+      await api.approvals.update(approval.id, {
+        title: draft.title.trim() || approval.title,
+        event_type: draft.event_type.trim() || approval.event_type,
+        event_date: draft.event_date.trim() || 'TBD',
+        venue: draft.venue.trim() || 'Not specified',
+        summary_json: {
+          ...approval.summary_json,
+          overview: draft.overview.trim() || 'Not specified',
+          purpose: draft.purpose.trim() || 'Not specified',
+          faculty_coordinator: draft.faculty_coordinator.trim() || 'Not specified',
+        },
+      });
+      const published = await api.approvals.submit(approval.id);
+      setApproval(published);
+      syncDraftFromApproval(published);
+      setFeedbackBanner('Approval published into the organization workflow.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to publish approval.'
+      );
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -226,19 +318,47 @@ export function ApprovalDashboardPage() {
                   <span className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--ink-secondary)]">
                     {approval.request_code}
                   </span>
+                  {approval.category_name && (
+                    <span className="rounded-md bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--brand)]">
+                      {approval.category_name}
+                    </span>
+                  )}
                   <span className="rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
                     {approval.event_type}
                   </span>
                   <ApprovalStatusBadge status={approval.status} />
                 </div>
                 <h1 className="text-2xl sm:text-[28px] font-semibold tracking-tight text-[var(--ink)]">
-                  {approval.title}
+                  {approval.status === 'draft' ? draft.title || approval.title : approval.title}
                 </h1>
               </div>
 
-              <span className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
-                Version {approval.current_version}
-              </span>
+              {approval.status === 'draft' ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveDraft()}
+                    disabled={savingDraft || publishing}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60 active:scale-[0.98] transition"
+                  >
+                    <FloppyDisk size={15} weight="bold" />
+                    <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePublishDraft()}
+                    disabled={publishing || savingDraft}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60 active:scale-[0.98] transition"
+                  >
+                    <PaperPlaneTilt size={15} weight="bold" />
+                    <span>{publishing ? 'Publishing...' : 'Publish'}</span>
+                  </button>
+                </div>
+              ) : (
+                <span className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                  Version {approval.current_version}
+                </span>
+              )}
             </div>
 
             <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--line)] pt-4 text-xs sm:grid-cols-4">
@@ -314,7 +434,16 @@ export function ApprovalDashboardPage() {
             <ApprovalProcessStepper steps={approval.steps} />
           </div>
 
-          {activeTab === 'all' && <EventSummarySection approval={approval} />}
+          {activeTab === 'all' && (
+            <EventSummarySection
+              approval={approval}
+              isDraftEditable={approval.status === 'draft'}
+              draft={draft}
+              onDraftChange={(patch) =>
+                setDraft((prev) => ({ ...prev, ...patch }))
+              }
+            />
+          )}
 
           {(activeTab === 'all' || activeTab === 'requirements') && (
             <RequirementsSection
@@ -432,14 +561,26 @@ export function ApprovalDashboardPage() {
             </div>
 
             {approval.status === 'draft' && (
-              <button
-                type="button"
-                onClick={() => void handleSubmitOrResubmit(false)}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
-              >
-                <PaperPlaneTilt size={16} weight="bold" />
-                <span>Submit for Approval</span>
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => void handlePublishDraft()}
+                  disabled={publishing || savingDraft}
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                >
+                  <PaperPlaneTilt size={16} weight="bold" />
+                  <span>{publishing ? 'Publishing...' : 'Publish Approval'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveDraft()}
+                  disabled={savingDraft || publishing}
+                  className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
+                >
+                  <FloppyDisk size={15} />
+                  <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
+                </button>
+              </div>
             )}
 
             {approval.status === 'changes_requested' && (

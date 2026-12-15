@@ -51,7 +51,6 @@ export function ApprovalsListPage() {
   const [newDate, setNewDate] = useState('');
   const [newVenue, setNewVenue] = useState('');
   const [newOverview, setNewOverview] = useState('');
-  const [submitNow, setSubmitNow] = useState(true);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -109,7 +108,7 @@ export function ApprovalsListPage() {
         summary_json: {
           overview: newOverview.trim() || 'Not specified',
         },
-        submit_immediately: submitNow,
+        submit_immediately: false,
       });
       setCreateOpen(false);
       navigate(`/org/${orgId}/approvals/${created.id}`);
@@ -478,16 +477,6 @@ export function ApprovalsListPage() {
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]"
                 />
               </div>
-
-              <label className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={submitNow}
-                  onChange={(e) => setSubmitNow(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--brand)]"
-                />
-                <span>Submit immediately into organization workflow</span>
-              </label>
 
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button

@@ -227,7 +227,8 @@ async def list_org_approvals(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db)
+    membership = await require_org_member(org_id, current_user, db)
+    perms = resolve_effective_permissions(membership)
     org_res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = org_res.scalar_one()
 
@@ -236,6 +237,11 @@ async def list_org_approvals(
         .join(User, User.id == Approval.created_by)
         .where(Approval.organization_id == org_id)
     )
+    # Drafts are private to their author (and org admins) until published
+    if "org:write" not in perms and "approvals:edit_any" not in perms:
+        stmt = stmt.where(
+            or_(Approval.status != "draft", Approval.created_by == current_user.id)
+        )
     if status_filter and status_filter != "all":
         stmt = stmt.where(Approval.status == status_filter)
     if search:
@@ -415,7 +421,18 @@ async def get_approval_detail(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    await require_org_member(apr.organization_id, current_user, db)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    perms = resolve_effective_permissions(membership)
+    if (
+        apr.status == "draft"
+        and apr.created_by != current_user.id
+        and "org:write" not in perms
+        and "approvals:edit_any" not in perms
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This approval is still a draft and has not been published yet.",
+        )
     return await _build_approval_detail(db, apr)
 
 
