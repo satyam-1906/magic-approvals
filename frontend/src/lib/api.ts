@@ -303,6 +303,10 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(patch),
       }),
+    delete: (approvalId: string) =>
+      apiRequest<void>(`/approvals/${approvalId}`, {
+        method: 'DELETE',
+      }),
     submit: (approvalId: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/submit`, {
         method: 'POST',

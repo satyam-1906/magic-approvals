@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   CalendarBlank,
   CaretRight,
@@ -8,6 +8,7 @@ import {
   PaperPlaneTilt,
   Prohibit,
   ShieldCheck,
+  Trash,
   User,
   WarningCircle,
 } from '@phosphor-icons/react';
@@ -24,6 +25,7 @@ import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { DossierSkeleton } from '../components/ui/LoadingSkeleton';
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
+import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
 import type {
   ApprovalDetail,
@@ -38,6 +40,8 @@ export function ApprovalDashboardPage() {
     orgId: string;
     approvalId: string;
   }>();
+  const navigate = useNavigate();
+  const { user, organizations } = useAppState();
 
   const [approval, setApproval] = useState<ApprovalDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,6 +67,8 @@ export function ApprovalDashboardPage() {
   });
   const [savingDraft, setSavingDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const syncDraftFromApproval = (data: ApprovalDetail) => {
     const s = data.summary_json as {
@@ -220,6 +226,23 @@ export function ApprovalDashboardPage() {
     }
   };
 
+  const handleDeleteApproval = async () => {
+    if (!approval) return;
+    setDeleting(true);
+    setActionError(null);
+    try {
+      await api.approvals.delete(approval.id);
+      navigate(`/org/${orgId ?? approval.organization_id}/approvals`);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to delete approval.'
+      );
+      setDeleteConfirmOpen(false);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (loading) {
     return (
       <AppShell>
@@ -254,6 +277,14 @@ export function ApprovalDashboardPage() {
     approval.status === 'approved' ||
     approval.status === 'rejected' ||
     approval.status === 'cancelled';
+
+  const activeOrg = organizations.find(
+    (o) => o.id === (orgId ?? approval.organization_id)
+  );
+  const isApprovalOwner = Boolean(user && approval.created_by === user.id);
+  const canDeleteApproval =
+    isApprovalOwner &&
+    Boolean(activeOrg?.current_user_permissions?.includes('approvals:delete_own'));
 
   const tabs: { id: WorkspaceTab; label: string; count?: number }[] = [
     { id: 'all', label: 'Case File' },
@@ -333,32 +364,46 @@ export function ApprovalDashboardPage() {
                 </h1>
               </div>
 
-              {approval.status === 'draft' ? (
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {approval.status === 'draft' ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveDraft()}
+                      disabled={savingDraft || publishing}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60 active:scale-[0.98] transition"
+                    >
+                      <FloppyDisk size={15} weight="bold" />
+                      <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handlePublishDraft()}
+                      disabled={publishing || savingDraft}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60 active:scale-[0.98] transition"
+                    >
+                      <PaperPlaneTilt size={15} weight="bold" />
+                      <span>{publishing ? 'Publishing...' : 'Publish'}</span>
+                    </button>
+                  </>
+                ) : (
+                  <span className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
+                    Version {approval.current_version}
+                  </span>
+                )}
+
+                {canDeleteApproval && (
                   <button
                     type="button"
-                    onClick={() => void handleSaveDraft()}
-                    disabled={savingDraft || publishing}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60 active:scale-[0.98] transition"
+                    onClick={() => setDeleteConfirmOpen(true)}
+                    disabled={deleting}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-soft)] px-3 text-xs font-semibold text-[var(--danger)] hover:opacity-90 disabled:opacity-60 active:scale-[0.98] transition"
                   >
-                    <FloppyDisk size={15} weight="bold" />
-                    <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
+                    <Trash size={14} weight="bold" />
+                    <span>Delete</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handlePublishDraft()}
-                    disabled={publishing || savingDraft}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60 active:scale-[0.98] transition"
-                  >
-                    <PaperPlaneTilt size={15} weight="bold" />
-                    <span>{publishing ? 'Publishing...' : 'Publish'}</span>
-                  </button>
-                </div>
-              ) : (
-                <span className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
-                  Version {approval.current_version}
-                </span>
-              )}
+                )}
+              </div>
             </div>
 
             <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--line)] pt-4 text-xs sm:grid-cols-4">
@@ -723,6 +768,44 @@ export function ApprovalDashboardPage() {
         onCancel={() => setModalDecision(null)}
         onConfirm={handleConfirmDecision}
       />
+
+      {deleteConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-approval-title"
+        >
+          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6 text-[var(--ink)] space-y-4">
+            <div>
+              <h3 id="delete-approval-title" className="text-base font-semibold">
+                Delete this approval?
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                This will permanently remove <strong>{approval.title}</strong> ({approval.request_code}), including its documents, requirements, and comments. This action cannot be undone.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmOpen(false)}
+                disabled={deleting}
+                className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--ink)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteApproval()}
+                disabled={deleting}
+                className="h-9 rounded-lg bg-[var(--danger)] px-4 text-sm font-medium text-white hover:opacity-90 disabled:opacity-60"
+              >
+                {deleting ? 'Deleting...' : 'Delete Approval'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

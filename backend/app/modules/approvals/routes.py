@@ -52,6 +52,7 @@ from app.modules.approvals.service import (
     record_workflow_decision,
     submit_or_resubmit_approval,
 )
+from app.modules.notifications.models import AuditLog
 from app.modules.organizations.models import (
     ApprovalCategory,
     Organization,
@@ -501,6 +502,56 @@ async def cancel_approval(
     )
     await db.commit()
     return await _build_approval_detail(db, apr)
+
+
+@router.delete("/approvals/{approval_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_approval(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    perms = resolve_effective_permissions(membership)
+
+    if apr.created_by != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the approval owner who created this approval can delete it.",
+        )
+    if "approvals:delete_own" not in perms:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing required permission: approvals:delete_own",
+        )
+
+    docs = (
+        await db.execute(
+            select(ApprovalDocument).where(ApprovalDocument.approval_id == apr.id)
+        )
+    ).scalars().all()
+    if docs:
+        storage, _ = get_storage_backend()
+        for doc in docs:
+            try:
+                storage.delete(doc.storage_key)
+            except Exception:
+                pass
+
+    org_id = apr.organization_id
+    db.add(
+        AuditLog(
+            organization_id=org_id,
+            actor_user_id=current_user.id,
+            action="approval.deleted",
+            resource_type="approval",
+            resource_id=str(apr.id),
+            metadata_json={"request_code": apr.request_code, "title": apr.title},
+        )
+    )
+    await db.delete(apr)
+    await db.commit()
+    await redis_client.delete(f"org:{org_id}:metrics")
 
 
 @router.put("/approvals/{approval_id}/workflow", response_model=List[WorkflowStepOut])

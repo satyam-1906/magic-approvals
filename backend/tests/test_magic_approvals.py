@@ -505,3 +505,89 @@ async def test_cookie_auto_signin_30_day_and_jwt_verification(client):
     )
     assert login_res.status_code == 200
     assert "Max-Age=2592000" in "; ".join(login_res.headers.get_list("set-cookie"))
+
+
+@pytest.mark.asyncio
+async def test_approval_owner_only_delete_and_permission(client, db_session):
+    import uuid
+    from app.core.permissions import PRESET_ACCESS_CATEGORIES
+    from app.modules.organizations.models import OrganizationMembership
+
+    owner_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Org Owner",
+            "email": "del_owner@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert owner_res.status_code == 201
+    org_owner_headers = {"Authorization": f"Bearer {owner_res.json()['access_token']}"}
+
+    member_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Publisher Member",
+            "email": "del_member@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert member_res.status_code == 201
+    member_id = member_res.json()["user"]["id"]
+    member_headers = {"Authorization": f"Bearer {member_res.json()['access_token']}"}
+
+    org_res = await client.post(
+        "/api/v1/organizations",
+        headers=org_owner_headers,
+        json={"name": "Design Society", "org_type": "Student Club"},
+    )
+    assert org_res.status_code == 201
+    org_id = org_res.json()["id"]
+
+    # Member preset includes approvals:delete_own
+    assert "approvals:delete_own" in PRESET_ACCESS_CATEGORIES["Member"]["permissions"]
+
+    db_session.add(
+        OrganizationMembership(
+            organization_id=uuid.UUID(org_id),
+            user_id=uuid.UUID(member_id),
+            role="Event Lead",
+            access_category="Member",
+            permissions=list(PRESET_ACCESS_CATEGORIES["Member"]["permissions"]),
+            department="CSE",
+            status="Active",
+        )
+    )
+    await db_session.commit()
+
+    # Member creates & publishes an approval
+    apr_res = await client.post(
+        f"/api/v1/organizations/{org_id}/approvals",
+        headers=member_headers,
+        json={"title": "Design Expo 2026", "submit_immediately": True},
+    )
+    assert apr_res.status_code == 201
+    apr_id = apr_res.json()["id"]
+
+    # Org owner (NOT the approval owner) cannot delete it -> 403
+    forb_del = await client.delete(
+        f"/api/v1/approvals/{apr_id}",
+        headers=org_owner_headers,
+    )
+    assert forb_del.status_code == 403
+
+    # Approval owner CAN delete it -> 204
+    ok_del = await client.delete(
+        f"/api/v1/approvals/{apr_id}",
+        headers=member_headers,
+    )
+    assert ok_del.status_code == 204
+
+    # Subsequent GET returns 404
+    get_after = await client.get(
+        f"/api/v1/approvals/{apr_id}",
+        headers=member_headers,
+    )
+    assert get_after.status_code == 404
