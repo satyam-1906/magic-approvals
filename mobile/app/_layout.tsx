@@ -1,0 +1,98 @@
+import 'react-native-gesture-handler';
+import React, { useEffect } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { usersApi } from '../src/api/users';
+import { getSecureTokens, useAuthStore } from '../src/store/authStore';
+import { colors, radius, spacing } from '../src/theme/tokens';
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={ebStyles.container}>
+      <Text style={ebStyles.title}>Something went wrong</Text>
+      <Text style={ebStyles.message}>{error.message}</Text>
+      <Pressable style={ebStyles.btn} onPress={retry}>
+        <Text style={ebStyles.btnText}>Reload Screen</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const ebStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xxl,
+    gap: spacing.md,
+  },
+  title: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  message: { fontSize: 13, color: colors.inkSecondary, textAlign: 'center' },
+  btn: {
+    backgroundColor: colors.brand,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+  },
+  btnText: { color: '#FFFFFF', fontWeight: '600', fontSize: 14 },
+});
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 30_000,
+    },
+  },
+});
+
+export default function RootLayout() {
+  const { setUser, clearSession, setRestoring, loadSavedOrgId } = useAuthStore();
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const { accessToken, refreshToken } = await getSecureTokens();
+        if (!accessToken && !refreshToken) {
+          if (mounted) setRestoring(false);
+          return;
+        }
+        await loadSavedOrgId();
+        const me = await usersApi.getMe();
+        if (mounted) {
+          setUser(me);
+        }
+      } catch {
+        if (mounted) {
+          await clearSession();
+        }
+      } finally {
+        if (mounted) setRestoring(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [clearSession, loadSavedOrgId, setRestoring, setUser]);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(app)" />
+          </Stack>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}

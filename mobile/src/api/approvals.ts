@@ -1,0 +1,90 @@
+import type {
+  ApprovalDetail,
+  ApprovalListItem,
+  CommentItem,
+  Requirement,
+} from '../types/models';
+import { apiRequest } from './client';
+
+export const approvalsApi = {
+  list: (
+    orgId: string,
+    params?: { search?: string; status?: string; sort?: string; limit?: number; offset?: number }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.status && params.status !== 'all') qs.set('status', params.status);
+    if (params?.sort) qs.set('sort', params.sort);
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiRequest<ApprovalListItem[]>(`/organizations/${orgId}/approvals${suffix}`);
+  },
+  get: (approvalId: string) => apiRequest<ApprovalDetail>(`/approvals/${approvalId}`),
+  create: (orgId: string, body: Record<string, unknown>) =>
+    apiRequest<ApprovalDetail>(`/organizations/${orgId}/approvals`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  update: (approvalId: string, patch: Record<string, unknown>) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  delete: (approvalId: string) =>
+    apiRequest<void>(`/approvals/${approvalId}`, { method: 'DELETE' }),
+  submit: (approvalId: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/submit`, { method: 'POST' }),
+  resubmit: (approvalId: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/resubmit`, { method: 'POST' }),
+  cancel: (approvalId: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/cancel`, { method: 'POST' }),
+  approve: (approvalId: string, comment?: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ comment }),
+    }),
+  reject: (approvalId: string, comment?: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ comment }),
+    }),
+  requestChanges: (approvalId: string, comment?: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/request-changes`, {
+      method: 'POST',
+      body: JSON.stringify({ comment }),
+    }),
+  reassign: (
+    approvalId: string,
+    body: {
+      step_id: string;
+      reviewer_user_id?: string;
+      reviewer_name: string;
+      reviewer_role?: string;
+      department?: string;
+    }
+  ) =>
+    apiRequest(`/approvals/${approvalId}/reassign`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  addRequirement: (approvalId: string, body: Record<string, unknown>) =>
+    apiRequest<Requirement>(`/approvals/${approvalId}/requirements`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateRequirement: (
+    approvalId: string,
+    reqId: string,
+    patch: Record<string, unknown>
+  ) =>
+    apiRequest<Requirement>(`/approvals/${approvalId}/requirements/${reqId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  postComment: (approvalId: string, body: string, parent_id?: string) =>
+    apiRequest<CommentItem>(`/approvals/${approvalId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body, parent_id }),
+    }),
+};

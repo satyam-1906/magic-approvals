@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Magic Approvals",
+    "slug": "magic-approvals",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "magic-approvals",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": false,
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F5F7FA"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.magicapprovals.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Capture supporting approval documents and images.",
+        "NSPhotoLibraryUsageDescription": "Attach images to approval requests."
+      }
+    },
+    "android": {
+      "package": "com.magicapprovals.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#3457D5"
+      },
+      "permissions": [
+        "android.permission.INTERNET"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#3457D5"
+        }
+      ],
+      "expo-asset",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "07a455af-491e-40f6-bdc3-8fe7c25b8057"
+      }
+    }
+  }
+}
