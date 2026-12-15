@@ -6,7 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.permissions import ORG_ADMIN_ROLES, ORG_REVIEWER_ROLES
+from app.core.permissions import (
+    ORG_ADMIN_ROLES,
+    ORG_REVIEWER_ROLES,
+    resolve_effective_permissions,
+)
 from app.core.redis import redis_client
 from app.core.security import compute_sha256_hex, sign_decision_payload
 from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
@@ -198,13 +202,21 @@ async def record_workflow_decision(
             detail="No active workflow stage is awaiting a decision",
         )
 
+    perms = resolve_effective_permissions(membership)
+
     # Find the matching current step authorized for this actor
     target_step: Optional[ApprovalWorkflowStep] = None
     for s in current_steps:
-        if s.reviewer_user_id == actor.id:
+        is_own_first_step = s.step_order == 1 and approval.created_by == actor.id
+        if is_own_first_step and (
+            "approvals:approve_own_first" in perms or "approvals:review" in perms
+        ):
             target_step = s
             break
-    if target_step is None:
+        if s.reviewer_user_id == actor.id and "approvals:review" in perms:
+            target_step = s
+            break
+    if target_step is None and "approvals:review" in perms:
         for s in current_steps:
             if s.reviewer_user_id is None and (
                 membership.role == s.reviewer_role
@@ -212,13 +224,13 @@ async def record_workflow_decision(
             ):
                 target_step = s
                 break
-    if target_step is None and membership.role in ORG_ADMIN_ROLES and membership.role in ORG_REVIEWER_ROLES:
+    if target_step is None and "approvals:review" in perms:
         target_step = current_steps[0]
 
     if target_step is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not assigned or authorized to decide the current workflow stage",
+            detail="You are not assigned or authorized to review this workflow stage",
         )
 
     # Prevent duplicate decisions for the same step & document version

@@ -74,6 +74,8 @@ class OrganizationMembership(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     role: Mapped[str] = mapped_column(String(64), default="Student Member", nullable=False)
+    access_category: Mapped[str] = mapped_column(String(64), default="Member", nullable=False)
+    permissions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     department: Mapped[str] = mapped_column(String(160), default="General", nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="Active", nullable=False)
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -90,6 +92,8 @@ class Invitation(Base):
     )
     email: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
     role: Mapped[str] = mapped_column(String(64), default="Student Member", nullable=False)
+    access_category: Mapped[str] = mapped_column(String(64), default="Member", nullable=False)
+    permissions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     department: Mapped[str] = mapped_column(String(160), default="General", nullable=False)
     token_hash: Mapped[str] = mapped_column(String(128), unique=True, index=True, nullable=False)
     invited_by: Mapped[uuid.UUID] = mapped_column(
@@ -97,4 +101,49 @@ class Invitation(Base):
     )
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class OrganizationAccessCategory(Base):
+    """Reusable custom access permission categories created by organization admins."""
+
+    __tablename__ = "organization_access_categories"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "name", name="uq_org_access_category_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    permissions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ApprovalCategory(Base):
+    """Admin-defined approval categories with ordered multi-layer approver flows."""
+
+    __tablename__ = "approval_categories"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "name", name="uq_org_approval_category_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    layers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

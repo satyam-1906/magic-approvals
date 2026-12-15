@@ -36,6 +36,10 @@ class Approval(Base):
         UUID(as_uuid=True), ForeignKey("users.id"), index=True, nullable=False
     )
     title: Mapped[str] = mapped_column(String(240), nullable=False)
+    category_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("approval_categories.id", ondelete="SET NULL"), nullable=True
+    )
+    category_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     event_type: Mapped[str] = mapped_column(String(100), default="Institutional Event", nullable=False)
     event_date: Mapped[str] = mapped_column(String(100), default="TBD", nullable=False)
     venue: Mapped[str] = mapped_column(String(200), default="Not specified", nullable=False)

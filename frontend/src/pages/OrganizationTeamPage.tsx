@@ -1,24 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Trash, UserPlus, Users, X } from '@phosphor-icons/react';
+import {
+  Check,
+  SlidersHorizontal,
+  Trash,
+  UserPlus,
+  Users,
+  X,
+} from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
-import type { OrganizationMember } from '../types/models';
+import type {
+  AccessCategory,
+  OrganizationMember,
+  PermissionDefinition,
+} from '../types/models';
 import { getInitials } from '../utils/format';
-
-const ROLES = [
-  'Student Member',
-  'Club President',
-  'Faculty Coordinator',
-  'Department HOD',
-  'Dean Administration',
-  'Finance Officer',
-  'Administrator',
-];
 
 export function OrganizationTeamPage() {
   const { orgId } = useParams<{ orgId: string }>();
@@ -26,28 +27,49 @@ export function OrganizationTeamPage() {
   const activeOrg = organizations.find((o) => o.id === orgId);
 
   const [members, setMembers] = useState<OrganizationMember[]>([]);
+  const [catalog, setCatalog] = useState<PermissionDefinition[]>([]);
+  const [categories, setCategories] = useState<AccessCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [inviteNotice, setInviteNotice] = useState<string | null>(null);
 
+  // Invite modal state
   const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState('Student Member');
+  const [roleName, setRoleName] = useState('');
   const [department, setDepartment] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Member');
+  const [isAdvanced, setIsAdvanced] = useState(false);
+  const [selectedPerms, setSelectedPerms] = useState<string[]>([]);
+  const [saveAsCategory, setSaveAsCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
   const [inviting, setInviting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const loadMembers = useCallback(async () => {
+  const loadTeamData = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await api.organizations.listMembers(orgId);
-      setMembers(data);
+      const [memberList, accessData] = await Promise.all([
+        api.organizations.listMembers(orgId),
+        api.organizations.getAccessCatalog(orgId),
+      ]);
+      setMembers(memberList);
+      setCatalog(accessData.catalog);
+      setCategories(accessData.categories);
+      const defaultCat =
+        accessData.categories.find((c) => c.name === 'Member') ??
+        accessData.categories[0];
+      if (defaultCat) {
+        setSelectedCategory(defaultCat.name);
+        setSelectedPerms(defaultCat.permissions);
+      }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Failed to load organization members.'
+        err instanceof Error ? err.message : 'Failed to load organization team.'
       );
     } finally {
       setLoading(false);
@@ -55,8 +77,36 @@ export function OrganizationTeamPage() {
   }, [orgId]);
 
   useEffect(() => {
-    void loadMembers();
-  }, [loadMembers]);
+    void loadTeamData();
+  }, [loadTeamData]);
+
+  const groupedCatalog = useMemo(() => {
+    const map = new Map<string, PermissionDefinition[]>();
+    for (const item of catalog) {
+      const list = map.get(item.group) ?? [];
+      list.push(item);
+      map.set(item.group, list);
+    }
+    return Array.from(map.entries());
+  }, [catalog]);
+
+  const handleSelectCategory = (cat: AccessCategory) => {
+    setSelectedCategory(cat.name);
+    setSelectedPerms(cat.permissions);
+    setIsAdvanced(false);
+    setSaveAsCategory(false);
+  };
+
+  const handleOpenAdvanced = () => {
+    setIsAdvanced(true);
+    setSelectedCategory('Custom');
+  };
+
+  const togglePerm = (key: string) => {
+    setSelectedPerms((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
 
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,18 +115,55 @@ export function OrganizationTeamPage() {
       setFormError('Please enter a valid institutional email.');
       return;
     }
+    if (roleName.trim().length < 2) {
+      setFormError('Please enter a role name (e.g., Cultural Secretary, Faculty Advisor).');
+      return;
+    }
+    if (selectedPerms.length === 0) {
+      setFormError('Select at least one permission for this member.');
+      return;
+    }
+    if (isAdvanced && saveAsCategory && newCategoryName.trim().length < 2) {
+      setFormError('Enter a name for the new predefined access category.');
+      return;
+    }
+
     setInviting(true);
     setFormError('');
     try {
       await api.organizations.invite(orgId, {
         email: email.trim(),
-        role,
+        role: roleName.trim(),
+        access_category: isAdvanced ? 'Custom' : selectedCategory,
+        permissions: selectedPerms,
         department: department.trim() || 'General',
+        save_as_category: isAdvanced && saveAsCategory,
+        category_name: isAdvanced && saveAsCategory ? newCategoryName.trim() : undefined,
+        category_description:
+          isAdvanced && saveAsCategory ? newCategoryDesc.trim() : undefined,
       });
+
+      if (isAdvanced && saveAsCategory) {
+        const refreshed = await api.organizations.getAccessCatalog(orgId);
+        setCategories(refreshed.categories);
+      }
+
       setInviteOpen(false);
-      setInviteNotice(`Invitation queued for ${email.trim()}.`);
+      setInviteNotice(
+        `Invitation sent to ${email.trim()} as "${roleName.trim()}" (${
+          isAdvanced && saveAsCategory
+            ? newCategoryName.trim()
+            : isAdvanced
+              ? 'Custom'
+              : selectedCategory
+        } access).`
+      );
       setEmail('');
+      setRoleName('');
       setDepartment('');
+      setSaveAsCategory(false);
+      setNewCategoryName('');
+      setNewCategoryDesc('');
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : 'Failed to send invitation.'
@@ -108,7 +195,7 @@ export function OrganizationTeamPage() {
               Organization Team
             </h1>
             <p className="mt-1 text-sm text-[var(--ink-secondary)]">
-              Members and reviewers {activeOrg ? `for ${activeOrg.name}` : ''}
+              Roles, access categories, and permissions {activeOrg ? `for ${activeOrg.name}` : ''}
             </p>
           </div>
 
@@ -138,13 +225,13 @@ export function OrganizationTeamPage() {
           <ErrorState
             title="Unable to load team members"
             message={error}
-            onRetry={() => void loadMembers()}
+            onRetry={() => void loadTeamData()}
           />
         ) : members.length === 0 ? (
           <EmptyState
             icon={<Users size={22} />}
             title="No members found"
-            description="Invite members or reviewers to collaborate in this organization."
+            description="Invite members or verifiers to collaborate in this organization."
           />
         ) : (
           <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
@@ -153,9 +240,9 @@ export function OrganizationTeamPage() {
                 <thead className="border-b border-[var(--line)] bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-secondary)]">
                   <tr>
                     <th className="px-5 py-3">Member</th>
-                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Role Title</th>
+                    <th className="px-4 py-3">Access Level</th>
                     <th className="px-4 py-3">Department</th>
-                    <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Joined</th>
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
@@ -181,13 +268,16 @@ export function OrganizationTeamPage() {
                       <td className="px-4 py-3.5 text-xs font-medium text-[var(--ink)]">
                         {m.role}
                       </td>
+                      <td className="px-4 py-3.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
+                          <span>{m.access_category}</span>
+                          <span className="text-[var(--ink-muted)] tabular-nums">
+                            ({m.permissions.length})
+                          </span>
+                        </span>
+                      </td>
                       <td className="px-4 py-3.5 text-xs text-[var(--ink-secondary)]">
                         {m.department}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className="inline-flex rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--success)]">
-                          {m.status}
-                        </span>
                       </td>
                       <td className="px-4 py-3.5 text-xs tabular-nums text-[var(--ink-muted)]">
                         {new Date(m.joined_at).toLocaleDateString()}
@@ -213,22 +303,32 @@ export function OrganizationTeamPage() {
         )}
       </div>
 
+      {/* Invite Modal */}
       {inviteOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs overflow-y-auto"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="invite-modal-title"
         >
-          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6">
+          <div className="liquid-glass-strong my-8 w-full max-w-2xl rounded-2xl p-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[var(--ink)]">
-                Invite Organization Member
-              </h2>
+              <div>
+                <h2
+                  id="invite-modal-title"
+                  className="text-base font-semibold text-[var(--ink)]"
+                >
+                  Invite Team Member
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                  Name their role and choose a quick access preset or configure granular permissions.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={() => setInviteOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg p-1 text-[var(--ink-muted)]"
+                className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
               >
                 <X size={18} />
               </button>
@@ -240,60 +340,228 @@ export function OrganizationTeamPage() {
               </div>
             )}
 
-            <form onSubmit={handleInvite} className="mt-4 space-y-3.5">
-              <div>
-                <label
-                  htmlFor="inv-email"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Institutional Email
-                </label>
-                <input
-                  id="inv-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="member@institute.edu.in"
-                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-                />
+            <form onSubmit={handleInvite} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="inv-email"
+                    className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                  >
+                    Institutional Email
+                  </label>
+                  <input
+                    id="inv-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="member@institute.edu.in"
+                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="inv-role-name"
+                    className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                  >
+                    Custom Role Name
+                  </label>
+                  <input
+                    id="inv-role-name"
+                    type="text"
+                    required
+                    value={roleName}
+                    onChange={(e) => setRoleName(e.target.value)}
+                    placeholder="e.g., Cultural Secretary"
+                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="inv-dept"
+                    className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                  >
+                    Department
+                  </label>
+                  <input
+                    id="inv-dept"
+                    type="text"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="e.g., Computer Science"
+                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                  />
+                </div>
               </div>
-              <div>
-                <label
-                  htmlFor="inv-role"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Role
-                </label>
-                <select
-                  id="inv-role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-                >
-                  {ROLES.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+
+              {/* Access Category Quick Choices + Advanced */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[var(--ink-secondary)]">
+                    Access Level
+                  </span>
+                  <span className="text-[11px] tabular-nums text-[var(--ink-muted)]">
+                    {selectedPerms.length} permissions selected
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {categories.map((cat) => {
+                    const active = !isAdvanced && selectedCategory === cat.name;
+                    return (
+                      <button
+                        key={cat.name}
+                        type="button"
+                        onClick={() => handleSelectCategory(cat)}
+                        className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                          active
+                            ? 'border-[var(--brand)] bg-[var(--brand-soft)]/55'
+                            : 'border-[var(--line)] bg-[var(--surface)] hover:border-[var(--line-strong)]'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--ink)]">
+                            {cat.name}
+                            {!cat.is_builtin && (
+                              <span className="ml-1.5 rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)]">
+                                Saved
+                              </span>
+                            )}
+                          </span>
+                          {active && (
+                            <Check size={14} weight="bold" className="text-[var(--brand)]" />
+                          )}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                          {cat.description || `${cat.permissions.length} custom permissions`}
+                        </p>
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={handleOpenAdvanced}
+                    className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
+                      isAdvanced
+                        ? 'border-[var(--brand)] bg-[var(--brand-soft)]/55'
+                        : 'border-dashed border-[var(--line-strong)] bg-[var(--surface-subtle)] hover:border-[var(--brand)]/50'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
+                        <SlidersHorizontal size={14} className="text-[var(--brand)]" />
+                        <span>Advanced (Fine-Grained)</span>
+                      </span>
+                      {isAdvanced && (
+                        <Check size={14} weight="bold" className="text-[var(--brand)]" />
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                      Individually select every read and write permission, with an option to save as a new preset.
+                    </p>
+                  </button>
+                </div>
               </div>
-              <div>
-                <label
-                  htmlFor="inv-dept"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Department
-                </label>
-                <input
-                  id="inv-dept"
-                  type="text"
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="e.g., Computer Science & Engineering"
-                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-                />
-              </div>
+
+              {/* Advanced Granular Permission Matrix */}
+              {isAdvanced && (
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {groupedCatalog.map(([group, perms]) => (
+                      <div key={group} className="space-y-2">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                          {group}
+                        </div>
+                        <div className="space-y-1.5">
+                          {perms.map((p) => {
+                            const checked = selectedPerms.includes(p.key);
+                            return (
+                              <label
+                                key={p.key}
+                                className="flex items-start gap-2 text-xs text-[var(--ink)] cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => togglePerm(p.key)}
+                                  className="mt-0.5 h-3.5 w-3.5 accent-[var(--brand)]"
+                                />
+                                <span className="flex-1 leading-snug">
+                                  {p.label}{' '}
+                                  <span
+                                    className={`ml-1 rounded px-1 py-0.2 text-[10px] font-medium ${
+                                      p.mode === 'write'
+                                        ? 'bg-[var(--warning-soft)] text-[var(--warning)]'
+                                        : 'bg-[var(--info-soft)] text-[var(--info)]'
+                                    }`}
+                                  >
+                                    {p.mode}
+                                  </span>
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Save as New Predefined Access Category */}
+                  <div className="border-t border-[var(--line)] pt-3 space-y-2.5">
+                    <label className="flex items-center gap-2 text-xs font-medium text-[var(--ink)] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={saveAsCategory}
+                        onChange={(e) => setSaveAsCategory(e.target.checked)}
+                        className="h-4 w-4 accent-[var(--brand)]"
+                      />
+                      <span>
+                        Save this custom access set as a new predefined access category for future use
+                      </span>
+                    </label>
+
+                    {saveAsCategory && (
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 pl-6">
+                        <div>
+                          <label
+                            htmlFor="new-cat-name"
+                            className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
+                          >
+                            Category Name
+                          </label>
+                          <input
+                            id="new-cat-name"
+                            type="text"
+                            required={saveAsCategory}
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            placeholder="e.g., Faculty Observer"
+                            className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="new-cat-desc"
+                            className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
+                          >
+                            Short Description (optional)
+                          </label>
+                          <input
+                            id="new-cat-desc"
+                            type="text"
+                            value={newCategoryDesc}
+                            onChange={(e) => setNewCategoryDesc(e.target.value)}
+                            placeholder="What this access level can do"
+                            className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"

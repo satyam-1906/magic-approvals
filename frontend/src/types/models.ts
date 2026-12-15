@@ -43,7 +43,25 @@ export interface Organization {
   logo_url?: string | null;
   workflow_template: string[];
   current_user_role: string;
+  current_user_permissions?: string[];
   member_count: number;
+  created_at: string;
+}
+
+export interface ApprovalCategoryLayer {
+  layer_order: number;
+  layer_name: string;
+  approver_user_id: string;
+  approver_name: string;
+  approver_role: string;
+  department: string;
+}
+
+export interface ApprovalCategory {
+  id: string;
+  organization_id: string;
+  name: string;
+  layers: ApprovalCategoryLayer[];
   created_at: string;
 }
 
@@ -55,12 +73,34 @@ export interface OrganizationSettings {
   notification_preferences: Record<string, unknown>;
 }
 
+export interface PermissionDefinition {
+  key: string;
+  group: string;
+  label: string;
+  mode: 'read' | 'write';
+}
+
+export interface AccessCategory {
+  id?: string | null;
+  name: string;
+  description: string;
+  permissions: string[];
+  is_builtin: boolean;
+}
+
+export interface AccessCatalogResponse {
+  catalog: PermissionDefinition[];
+  categories: AccessCategory[];
+}
+
 export interface OrganizationMember {
   id: string;
   user_id: string;
   full_name: string;
   email: string;
   role: string;
+  access_category: string;
+  permissions: string[];
   department: string;
   status: string;
   joined_at: string;
@@ -159,6 +199,7 @@ export interface ApprovalListItem {
   organization_id: string;
   organization_name: string;
   title: string;
+  category_name?: string | null;
   event_type: string;
   event_date: string;
   venue: string;
@@ -177,6 +218,7 @@ export interface ApprovalDetail {
   created_by: string;
   owner_name: string;
   title: string;
+  category_name?: string | null;
   event_type: string;
   event_date: string;
   venue: string;

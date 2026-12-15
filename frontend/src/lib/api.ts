@@ -1,4 +1,7 @@
 import type {
+  AccessCatalogResponse,
+  AccessCategory,
+  ApprovalCategory,
   ApprovalDetail,
   ApprovalDocument,
   ApprovalListItem,
@@ -217,13 +220,32 @@ export const api = {
       }),
     listMembers: (orgId: string) =>
       apiRequest<OrganizationMember[]>(`/organizations/${orgId}/members`),
+    getAccessCatalog: (orgId: string) =>
+      apiRequest<AccessCatalogResponse>(`/organizations/${orgId}/access-categories`),
+    createAccessCategory: (
+      orgId: string,
+      body: { name: string; description: string; permissions: string[] }
+    ) =>
+      apiRequest<AccessCategory>(`/organizations/${orgId}/access-categories`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     removeMember: (orgId: string, memberId: string) =>
       apiRequest<void>(`/organizations/${orgId}/members/${memberId}`, {
         method: 'DELETE',
       }),
     invite: (
       orgId: string,
-      body: { email: string; role: string; department: string }
+      body: {
+        email: string;
+        role: string;
+        access_category: string;
+        permissions?: string[];
+        department: string;
+        save_as_category?: boolean;
+        category_name?: string;
+        category_description?: string;
+      }
     ) =>
       apiRequest<unknown>(`/organizations/${orgId}/invitations`, {
         method: 'POST',
@@ -235,6 +257,23 @@ export const api = {
       }),
     getMetrics: (orgId: string) =>
       apiRequest<OrganizationMetrics>(`/organizations/${orgId}/metrics`),
+    listApprovalCategories: (orgId: string) =>
+      apiRequest<ApprovalCategory[]>(`/organizations/${orgId}/approval-categories`),
+    createApprovalCategory: (
+      orgId: string,
+      body: {
+        name: string;
+        layers: { layer_name: string; approver_user_id: string }[];
+      }
+    ) =>
+      apiRequest<ApprovalCategory>(`/organizations/${orgId}/approval-categories`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    deleteApprovalCategory: (orgId: string, categoryId: string) =>
+      apiRequest<void>(`/organizations/${orgId}/approval-categories/${categoryId}`, {
+        method: 'DELETE',
+      }),
   },
 
   approvals: {

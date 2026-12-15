@@ -14,7 +14,11 @@ import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
-import type { ApprovalListItem, ApprovalStatus } from '../types/models';
+import type {
+  ApprovalCategory,
+  ApprovalListItem,
+  ApprovalStatus,
+} from '../types/models';
 
 const STATUS_FILTERS: { value: 'all' | ApprovalStatus; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -32,6 +36,7 @@ export function ApprovalsListPage() {
   const activeOrg = organizations.find((o) => o.id === orgId);
 
   const [approvals, setApprovals] = useState<ApprovalListItem[]>([]);
+  const [categories, setCategories] = useState<ApprovalCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +45,7 @@ export function ApprovalsListPage() {
   const [sortBy, setSortBy] = useState<'updated_desc' | 'title_asc' | 'status'>('updated_desc');
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [newCategoryId, setNewCategoryId] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState('Technical Symposium');
   const [newDate, setNewDate] = useState('');
@@ -54,12 +60,19 @@ export function ApprovalsListPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.approvals.list(orgId, {
-        search: query.trim() || undefined,
-        status: statusFilter,
-        sort: sortBy,
-      });
+      const [data, catList] = await Promise.all([
+        api.approvals.list(orgId, {
+          search: query.trim() || undefined,
+          status: statusFilter,
+          sort: sortBy,
+        }),
+        api.organizations.listApprovalCategories(orgId),
+      ]);
       setApprovals(data);
+      setCategories(catList);
+      if (catList.length > 0 && !newCategoryId) {
+        setNewCategoryId(catList[0].id);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to load approval requests.'
@@ -76,6 +89,10 @@ export function ApprovalsListPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orgId) return;
+    if (!newCategoryId) {
+      setFormError('Please select an approval category.');
+      return;
+    }
     if (newTitle.trim().length < 3) {
       setFormError('Title must be at least 3 characters.');
       return;
@@ -85,6 +102,7 @@ export function ApprovalsListPage() {
     try {
       const created = await api.approvals.create(orgId, {
         title: newTitle.trim(),
+        category_id: newCategoryId,
         event_type: newType.trim() || 'Institutional Event',
         event_date: newDate.trim() || 'TBD',
         venue: newVenue.trim() || 'Not specified',
@@ -327,6 +345,56 @@ export function ApprovalsListPage() {
             <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
               <div>
                 <label
+                  htmlFor="new-apr-category"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Approval Category (Required)
+                </label>
+                {categories.length === 0 ? (
+                  <div className="rounded-xl border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-[var(--warning-soft)] px-3 py-2.5 text-xs text-[var(--warning)]">
+                    No approval categories have been configured yet. An organization admin must create at least one category in{' '}
+                    <Link
+                      to={`/org/${orgId}/settings`}
+                      className="font-semibold underline"
+                    >
+                      Organization Settings
+                    </Link>
+                    .
+                  </div>
+                ) : (
+                  <>
+                    <select
+                      id="new-apr-category"
+                      required
+                      value={newCategoryId}
+                      onChange={(e) => setNewCategoryId(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+                    >
+                      <option value="">Select a category...</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name} ({cat.layers.length}{' '}
+                          {cat.layers.length === 1 ? 'layer' : 'layers'})
+                        </option>
+                      ))}
+                    </select>
+                    {newCategoryId && (
+                      <div className="mt-2 rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-[11px] text-[var(--ink-secondary)]">
+                        Flow:{' '}
+                        {categories
+                          .find((c) => c.id === newCategoryId)
+                          ?.layers.map(
+                            (l) => `${l.layer_order}. ${l.layer_name} (${l.approver_name})`
+                          )
+                          .join(' → ')}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div>
+                <label
                   htmlFor="new-apr-title"
                   className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
                 >
@@ -431,7 +499,7 @@ export function ApprovalsListPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={creating}
+                  disabled={creating || categories.length === 0}
                   className="h-9 rounded-lg bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
                 >
                   {creating ? 'Creating...' : 'Create Approval'}

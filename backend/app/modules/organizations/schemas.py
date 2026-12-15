@@ -32,6 +32,7 @@ class OrganizationOut(BaseModel):
     logo_url: Optional[str] = None
     workflow_template: List[str]
     current_user_role: str = "Member"
+    current_user_permissions: List[str] = Field(default_factory=list)
     member_count: int = 1
     created_at: datetime
 
@@ -59,6 +60,8 @@ class MemberOut(BaseModel):
     full_name: str
     email: EmailStr
     role: str
+    access_category: str = "Member"
+    permissions: List[str] = Field(default_factory=list)
     department: str
     status: str
     joined_at: datetime
@@ -66,14 +69,40 @@ class MemberOut(BaseModel):
 
 class MemberUpdateRequest(BaseModel):
     role: Optional[str] = Field(default=None, max_length=64)
+    access_category: Optional[str] = Field(default=None, max_length=64)
+    permissions: Optional[List[str]] = None
     department: Optional[str] = Field(default=None, max_length=160)
     status: Optional[str] = Field(default=None, max_length=32)
 
 
 class InviteMemberRequest(BaseModel):
     email: EmailStr
-    role: str = Field(default="Student Member", max_length=64)
+    role: str = Field(min_length=2, max_length=64)
+    access_category: str = Field(default="Member", max_length=64)
+    permissions: Optional[List[str]] = None
     department: str = Field(default="General", max_length=160)
+    save_as_category: bool = False
+    category_name: Optional[str] = Field(default=None, max_length=80)
+    category_description: Optional[str] = Field(default=None, max_length=300)
+
+
+class AccessCategoryCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    description: str = Field(default="", max_length=300)
+    permissions: List[str] = Field(default_factory=list)
+
+
+class AccessCategoryOut(BaseModel):
+    id: Optional[uuid.UUID] = None
+    name: str
+    description: str
+    permissions: List[str]
+    is_builtin: bool = False
+
+
+class AccessCatalogResponse(BaseModel):
+    catalog: List[dict]
+    categories: List[AccessCategoryOut]
 
 
 class InvitationOut(BaseModel):
@@ -81,8 +110,37 @@ class InvitationOut(BaseModel):
     organization_id: uuid.UUID
     email: EmailStr
     role: str
+    access_category: str
+    permissions: List[str]
     department: str
     expires_at: datetime
     accepted_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
+
+
+class ApprovalCategoryLayerInput(BaseModel):
+    layer_name: str = Field(min_length=2, max_length=100)
+    approver_user_id: uuid.UUID
+
+
+class ApprovalCategoryLayerOut(BaseModel):
+    layer_order: int
+    layer_name: str
+    approver_user_id: uuid.UUID
+    approver_name: str
+    approver_role: str
+    department: str
+
+
+class ApprovalCategoryCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    layers: List[ApprovalCategoryLayerInput] = Field(min_length=1)
+
+
+class ApprovalCategoryOut(BaseModel):
+    id: uuid.UUID
+    organization_id: uuid.UUID
+    name: str
+    layers: List[ApprovalCategoryLayerOut]
+    created_at: datetime

@@ -17,6 +17,7 @@ class WorkflowStepInput(BaseModel):
 
 class ApprovalCreateRequest(BaseModel):
     title: str = Field(min_length=3, max_length=240)
+    category_id: Optional[uuid.UUID] = None
     event_type: str = Field(default="Institutional Event", max_length=100)
     event_date: str = Field(default="TBD", max_length=100)
     venue: str = Field(default="Not specified", max_length=200)
@@ -174,6 +175,7 @@ class ApprovalSummaryListItem(BaseModel):
     organization_id: uuid.UUID
     organization_name: str
     title: str
+    category_name: Optional[str] = None
     event_type: str
     event_date: str
     venue: str
@@ -192,6 +194,7 @@ class ApprovalDetailOut(BaseModel):
     created_by: uuid.UUID
     owner_name: str
     title: str
+    category_name: Optional[str] = None
     event_type: str
     event_date: str
     venue: str

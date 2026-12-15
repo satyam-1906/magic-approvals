@@ -10,9 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.permissions import (
-    ORG_ADMIN_ROLES,
+    ALL_PERMISSION_KEYS,
+    PERMISSION_CATALOG,
+    PRESET_ACCESS_CATEGORIES,
     get_current_user,
     require_org_member,
+    resolve_effective_permissions,
 )
 from app.core.redis import redis_client
 from app.core.security import generate_random_token, hash_token
@@ -20,12 +23,19 @@ from app.integrations.cloudinary.service import upload_public_media
 from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
 from app.modules.notifications.models import AuditLog
 from app.modules.organizations.models import (
+    ApprovalCategory,
     Invitation,
     Organization,
+    OrganizationAccessCategory,
     OrganizationMembership,
     OrganizationSettings,
 )
 from app.modules.organizations.schemas import (
+    AccessCatalogResponse,
+    AccessCategoryCreateRequest,
+    AccessCategoryOut,
+    ApprovalCategoryCreateRequest,
+    ApprovalCategoryOut,
     InvitationOut,
     InviteMemberRequest,
     MemberOut,
@@ -41,8 +51,17 @@ from app.modules.users.models import User
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
 
+def _sanitize_permissions(raw_perms: List[str]) -> List[str]:
+    valid = [p for p in raw_perms if p in ALL_PERMISSION_KEYS]
+    # Preserve order while deduplicating
+    return list(dict.fromkeys(valid))
+
+
 async def _build_org_out(
-    db: AsyncSession, org: Organization, role: str
+    db: AsyncSession,
+    org: Organization,
+    role: str,
+    permissions: List[str] | None = None,
 ) -> OrganizationOut:
     count_res = await db.execute(
         select(func.count(OrganizationMembership.id)).where(
@@ -61,6 +80,7 @@ async def _build_org_out(
         logo_url=org.logo_url,
         workflow_template=org.workflow_template,
         current_user_role=role,
+        current_user_permissions=permissions or [],
         member_count=member_count,
         created_at=org.created_at,
     )
@@ -72,7 +92,7 @@ async def list_my_organizations(
     db: AsyncSession = Depends(get_db),
 ):
     res = await db.execute(
-        select(Organization, OrganizationMembership.role)
+        select(Organization, OrganizationMembership)
         .join(
             OrganizationMembership,
             OrganizationMembership.organization_id == Organization.id,
@@ -84,7 +104,12 @@ async def list_my_organizations(
         .order_by(Organization.created_at.desc())
     )
     rows = res.all()
-    return [await _build_org_out(db, org, role) for org, role in rows]
+    return [
+        await _build_org_out(
+            db, org, mem.role, sorted(resolve_effective_permissions(mem))
+        )
+        for org, mem in rows
+    ]
 
 
 @router.post("", response_model=OrganizationOut, status_code=status.HTTP_201_CREATED)
@@ -120,6 +145,8 @@ async def create_organization(
             organization_id=org.id,
             user_id=current_user.id,
             role="Administrator",
+            access_category="Owner",
+            permissions=sorted(ALL_PERMISSION_KEYS),
             department=current_user.department,
             status="Active",
         )
@@ -135,7 +162,7 @@ async def create_organization(
     )
     await db.commit()
     await db.refresh(org)
-    return await _build_org_out(db, org, "Administrator")
+    return await _build_org_out(db, org, "Administrator", sorted(ALL_PERMISSION_KEYS))
 
 
 @router.get("/{org_id}", response_model=OrganizationOut)
@@ -144,12 +171,16 @@ async def get_organization(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    membership = await require_org_member(org_id, current_user, db)
+    membership = await require_org_member(
+        org_id, current_user, db, required_permission="org:read"
+    )
     res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = res.scalar_one_or_none()
     if org is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    return await _build_org_out(db, org, membership.role)
+    return await _build_org_out(
+        db, org, membership.role, sorted(resolve_effective_permissions(membership))
+    )
 
 
 @router.patch("/{org_id}", response_model=OrganizationOut)
@@ -159,7 +190,9 @@ async def update_organization(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    membership = await require_org_member(org_id, current_user, db, ORG_ADMIN_ROLES)
+    membership = await require_org_member(
+        org_id, current_user, db, required_permission="org:write"
+    )
     res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = res.scalar_one_or_none()
     if org is None:
@@ -187,7 +220,9 @@ async def upload_org_logo(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    membership = await require_org_member(org_id, current_user, db, ORG_ADMIN_ROLES)
+    membership = await require_org_member(
+        org_id, current_user, db, required_permission="org:write"
+    )
     res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = res.scalar_one_or_none()
     if org is None:
@@ -208,7 +243,7 @@ async def get_org_settings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db)
+    await require_org_member(org_id, current_user, db, required_permission="org:read")
     res = await db.execute(
         select(OrganizationSettings).where(OrganizationSettings.organization_id == org_id)
     )
@@ -228,7 +263,7 @@ async def update_org_settings(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db, ORG_ADMIN_ROLES)
+    await require_org_member(org_id, current_user, db, required_permission="org:write")
     res = await db.execute(
         select(OrganizationSettings).where(OrganizationSettings.organization_id == org_id)
     )
@@ -244,13 +279,126 @@ async def update_org_settings(
     return OrganizationSettingsOut.model_validate(row)
 
 
+@router.get("/{org_id}/access-categories", response_model=AccessCatalogResponse)
+async def list_access_categories(
+    org_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="team:read")
+
+    builtins = [
+        AccessCategoryOut(
+            id=None,
+            name=str(val["name"]),
+            description=str(val["description"]),
+            permissions=list(val["permissions"]),  # type: ignore[arg-type]
+            is_builtin=True,
+        )
+        for val in PRESET_ACCESS_CATEGORIES.values()
+    ]
+
+    custom_rows = (
+        await db.execute(
+            select(OrganizationAccessCategory)
+            .where(OrganizationAccessCategory.organization_id == org_id)
+            .order_by(OrganizationAccessCategory.created_at.asc())
+        )
+    ).scalars().all()
+
+    customs = [
+        AccessCategoryOut(
+            id=c.id,
+            name=c.name,
+            description=c.description,
+            permissions=list(c.permissions),
+            is_builtin=False,
+        )
+        for c in custom_rows
+    ]
+    return AccessCatalogResponse(catalog=PERMISSION_CATALOG, categories=builtins + customs)
+
+
+@router.post(
+    "/{org_id}/access-categories",
+    response_model=AccessCategoryOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_access_category(
+    org_id: uuid.UUID,
+    payload: AccessCategoryCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
+    clean_name = payload.name.strip()
+    if clean_name in PRESET_ACCESS_CATEGORIES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"'{clean_name}' is a built-in access category name.",
+        )
+
+    existing = await db.execute(
+        select(OrganizationAccessCategory).where(
+            OrganizationAccessCategory.organization_id == org_id,
+            OrganizationAccessCategory.name == clean_name,
+        )
+    )
+    if existing.scalar_one_or_none() is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"An access category named '{clean_name}' already exists.",
+        )
+
+    perms = _sanitize_permissions(payload.permissions)
+    cat = OrganizationAccessCategory(
+        organization_id=org_id,
+        name=clean_name,
+        description=payload.description.strip(),
+        permissions=perms,
+        created_by=current_user.id,
+    )
+    db.add(cat)
+    await db.commit()
+    await db.refresh(cat)
+    return AccessCategoryOut(
+        id=cat.id,
+        name=cat.name,
+        description=cat.description,
+        permissions=list(cat.permissions),
+        is_builtin=False,
+    )
+
+
+@router.delete("/{org_id}/access-categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_access_category(
+    org_id: uuid.UUID,
+    category_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
+    row = (
+        await db.execute(
+            select(OrganizationAccessCategory).where(
+                OrganizationAccessCategory.id == category_id,
+                OrganizationAccessCategory.organization_id == org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Access category not found")
+    await db.delete(row)
+    await db.commit()
+
+
 @router.get("/{org_id}/members", response_model=List[MemberOut])
 async def list_org_members(
     org_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db)
+    await require_org_member(org_id, current_user, db, required_permission="team:read")
     res = await db.execute(
         select(OrganizationMembership, User)
         .join(User, User.id == OrganizationMembership.user_id)
@@ -264,6 +412,8 @@ async def list_org_members(
             full_name=usr.full_name,
             email=usr.email,
             role=mem.role,
+            access_category=mem.access_category,
+            permissions=sorted(resolve_effective_permissions(mem)),
             department=mem.department,
             status=mem.status,
             joined_at=mem.joined_at,
@@ -280,7 +430,7 @@ async def update_org_member(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db, ORG_ADMIN_ROLES)
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
     res = await db.execute(
         select(OrganizationMembership, User)
         .join(User, User.id == OrganizationMembership.user_id)
@@ -295,9 +445,13 @@ async def update_org_member(
     mem, usr = row
 
     if payload.role is not None:
-        mem.role = payload.role
+        mem.role = payload.role.strip()
+    if payload.access_category is not None:
+        mem.access_category = payload.access_category.strip()
+    if payload.permissions is not None:
+        mem.permissions = _sanitize_permissions(payload.permissions)
     if payload.department is not None:
-        mem.department = payload.department
+        mem.department = payload.department.strip()
     if payload.status is not None:
         mem.status = payload.status
 
@@ -308,7 +462,11 @@ async def update_org_member(
             action="member.updated",
             resource_type="membership",
             resource_id=str(mem.id),
-            metadata_json={"role": mem.role, "status": mem.status},
+            metadata_json={
+                "role": mem.role,
+                "access_category": mem.access_category,
+                "status": mem.status,
+            },
         )
     )
     await db.commit()
@@ -318,6 +476,8 @@ async def update_org_member(
         full_name=usr.full_name,
         email=usr.email,
         role=mem.role,
+        access_category=mem.access_category,
+        permissions=sorted(resolve_effective_permissions(mem)),
         department=mem.department,
         status=mem.status,
         joined_at=mem.joined_at,
@@ -331,7 +491,7 @@ async def remove_org_member(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db, ORG_ADMIN_ROLES)
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
     res = await db.execute(
         select(OrganizationMembership).where(
             OrganizationMembership.id == member_id,
@@ -364,16 +524,71 @@ async def invite_member(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    await require_org_member(org_id, current_user, db, ORG_ADMIN_ROLES)
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
     org_res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = org_res.scalar_one()
+
+    category_name = payload.access_category.strip() or "Member"
+    if payload.permissions is not None:
+        resolved_perms = _sanitize_permissions(payload.permissions)
+    elif category_name in PRESET_ACCESS_CATEGORIES:
+        resolved_perms = list(PRESET_ACCESS_CATEGORIES[category_name]["permissions"])  # type: ignore[arg-type]
+    else:
+        custom_cat = (
+            await db.execute(
+                select(OrganizationAccessCategory).where(
+                    OrganizationAccessCategory.organization_id == org_id,
+                    OrganizationAccessCategory.name == category_name,
+                )
+            )
+        ).scalar_one_or_none()
+        if custom_cat is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown access category '{category_name}'.",
+            )
+        resolved_perms = list(custom_cat.permissions)
+
+    if payload.save_as_category:
+        new_cat_name = (payload.category_name or "").strip()
+        if not new_cat_name:
+            raise HTTPException(
+                status_code=400,
+                detail="Please provide a category name when saving as a predefined access category.",
+            )
+        if new_cat_name in PRESET_ACCESS_CATEGORIES:
+            raise HTTPException(
+                status_code=400,
+                detail=f"'{new_cat_name}' is already a built-in access category.",
+            )
+        dup_cat = (
+            await db.execute(
+                select(OrganizationAccessCategory).where(
+                    OrganizationAccessCategory.organization_id == org_id,
+                    OrganizationAccessCategory.name == new_cat_name,
+                )
+            )
+        ).scalar_one_or_none()
+        if dup_cat is None:
+            db.add(
+                OrganizationAccessCategory(
+                    organization_id=org_id,
+                    name=new_cat_name,
+                    description=(payload.category_description or "").strip(),
+                    permissions=resolved_perms,
+                    created_by=current_user.id,
+                )
+            )
+        category_name = new_cat_name
 
     raw_token = generate_random_token()
     inv = Invitation(
         organization_id=org_id,
         email=payload.email.strip().lower(),
-        role=payload.role,
-        department=payload.department,
+        role=payload.role.strip(),
+        access_category=category_name,
+        permissions=resolved_perms,
+        department=payload.department.strip() or "General",
         token_hash=hash_token(raw_token),
         invited_by=current_user.id,
         expires_at=datetime.now(timezone.utc) + timedelta(days=7),
@@ -387,7 +602,7 @@ async def invite_member(
         subject=f"Invitation to join {org.name} on Magic Approvals",
         payload={
             "title": f"You have been invited to {org.name}",
-            "body": f"{current_user.full_name} invited you as {inv.role} ({inv.department}).",
+            "body": f"{current_user.full_name} invited you as {inv.role} ({inv.access_category} access) in {inv.department}.",
             "action_url": f"{settings.FRONTEND_URL}/org?invite={raw_token}",
             "action_label": "Accept Invitation",
         },
@@ -429,6 +644,8 @@ async def accept_invitation(
                 organization_id=inv.organization_id,
                 user_id=current_user.id,
                 role=inv.role,
+                access_category=inv.access_category,
+                permissions=list(inv.permissions),
                 department=inv.department,
                 status="Active",
             )
@@ -440,4 +657,158 @@ async def accept_invitation(
         select(Organization).where(Organization.id == inv.organization_id)
     )
     org = org_res.scalar_one()
-    return await _build_org_out(db, org, inv.role)
+    return await _build_org_out(db, org, inv.role, list(inv.permissions))
+
+
+# ==============================================================================
+# ADMIN-CONFIGURED APPROVAL CATEGORIES (MULTI-LAYER FLOWS)
+# ==============================================================================
+
+@router.get("/{org_id}/approval-categories", response_model=List[ApprovalCategoryOut])
+async def list_approval_categories(
+    org_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="org:read")
+    rows = (
+        await db.execute(
+            select(ApprovalCategory)
+            .where(ApprovalCategory.organization_id == org_id)
+            .order_by(ApprovalCategory.created_at.asc())
+        )
+    ).scalars().all()
+    return [
+        ApprovalCategoryOut(
+            id=c.id,
+            organization_id=c.organization_id,
+            name=c.name,
+            layers=c.layers,
+            created_at=c.created_at,
+        )
+        for c in rows
+    ]
+
+
+@router.post(
+    "/{org_id}/approval-categories",
+    response_model=ApprovalCategoryOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_approval_category(
+    org_id: uuid.UUID,
+    payload: ApprovalCategoryCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="org:write")
+    clean_name = payload.name.strip()
+    if not payload.layers:
+        raise HTTPException(
+            status_code=400, detail="Approval category must have at least one layer."
+        )
+
+    dup = (
+        await db.execute(
+            select(ApprovalCategory).where(
+                ApprovalCategory.organization_id == org_id,
+                ApprovalCategory.name == clean_name,
+            )
+        )
+    ).scalar_one_or_none()
+    if dup is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"An approval category named '{clean_name}' already exists.",
+        )
+
+    approver_ids = [layer.approver_user_id for layer in payload.layers]
+    if len(set(approver_ids)) != len(approver_ids):
+        raise HTTPException(
+            status_code=400,
+            detail="No two approval layers can have the same approver.",
+        )
+
+    member_rows = (
+        await db.execute(
+            select(OrganizationMembership, User)
+            .join(User, User.id == OrganizationMembership.user_id)
+            .where(
+                OrganizationMembership.organization_id == org_id,
+                OrganizationMembership.status == "Active",
+                OrganizationMembership.user_id.in_(approver_ids),
+            )
+        )
+    ).all()
+    member_map = {usr.id: (mem, usr) for mem, usr in member_rows}
+
+    resolved_layers = []
+    for idx, layer in enumerate(payload.layers, start=1):
+        entry = member_map.get(layer.approver_user_id)
+        if entry is None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Selected approver for layer '{layer.layer_name}' is not an active member of this organization.",
+            )
+        mem, usr = entry
+        resolved_layers.append(
+            {
+                "layer_order": idx,
+                "layer_name": layer.layer_name.strip(),
+                "approver_user_id": str(usr.id),
+                "approver_name": usr.full_name,
+                "approver_role": mem.role,
+                "department": mem.department,
+            }
+        )
+
+    cat = ApprovalCategory(
+        organization_id=org_id,
+        name=clean_name,
+        layers=resolved_layers,
+        created_by=current_user.id,
+    )
+    db.add(cat)
+    db.add(
+        AuditLog(
+            organization_id=org_id,
+            actor_user_id=current_user.id,
+            action="approval_category.created",
+            resource_type="approval_category",
+            metadata_json={"name": clean_name, "layers_count": len(resolved_layers)},
+        )
+    )
+    await db.commit()
+    await db.refresh(cat)
+    return ApprovalCategoryOut(
+        id=cat.id,
+        organization_id=cat.organization_id,
+        name=cat.name,
+        layers=cat.layers,
+        created_at=cat.created_at,
+    )
+
+
+@router.delete(
+    "/{org_id}/approval-categories/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_approval_category(
+    org_id: uuid.UUID,
+    category_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="org:write")
+    row = (
+        await db.execute(
+            select(ApprovalCategory).where(
+                ApprovalCategory.id == category_id,
+                ApprovalCategory.organization_id == org_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Approval category not found")
+    await db.delete(row)
+    await db.commit()

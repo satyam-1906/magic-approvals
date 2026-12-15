@@ -2,8 +2,10 @@
 from app.core.database import Base  # noqa: F401
 from app.modules.users.models import AuthToken, User, UserSession  # noqa: F401
 from app.modules.organizations.models import (  # noqa: F401
+    ApprovalCategory,
     Invitation,
     Organization,
+    OrganizationAccessCategory,
     OrganizationMembership,
     OrganizationSettings,
 )

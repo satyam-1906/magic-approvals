@@ -209,3 +209,253 @@ async def test_full_auth_workflow_documents_and_signatures(client):
     assert met_res.status_code == 200
     assert met_res.json()["total_approvals"] == 1
     assert met_res.json()["approved_approvals"] == 1
+
+
+@pytest.mark.asyncio
+async def test_custom_role_presets_and_granular_permissions(client, db_session):
+    # Register Owner and Invitee
+    owner_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Club Owner",
+            "email": "owner_perm@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert owner_res.status_code == 201
+    owner_headers = {"Authorization": f"Bearer {owner_res.json()['access_token']}"}
+
+    invitee_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Invited Admin",
+            "email": "admin_perm@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "Student Affairs",
+        },
+    )
+    assert invitee_res.status_code == 201
+    invitee_headers = {"Authorization": f"Bearer {invitee_res.json()['access_token']}"}
+
+    org_res = await client.post(
+        "/api/v1/organizations",
+        headers=owner_headers,
+        json={"name": "Robotics Guild", "org_type": "Student Club"},
+    )
+    assert org_res.status_code == 201
+    org_id = org_res.json()["id"]
+
+    # Fetch built-in presets (Admin, Verifier, Member)
+    cat_res = await client.get(
+        f"/api/v1/organizations/{org_id}/access-categories",
+        headers=owner_headers,
+    )
+    assert cat_res.status_code == 200
+    names = [c["name"] for c in cat_res.json()["categories"]]
+    assert names[:3] == ["Admin", "Verifier", "Member"]
+
+    # Create a custom access category via Advanced invite
+    inv_res = await client.post(
+        f"/api/v1/organizations/{org_id}/invitations",
+        headers=owner_headers,
+        json={
+            "email": "observer@institute.edu.in",
+            "role": "Faculty Observer",
+            "access_category": "Custom",
+            "permissions": ["org:read", "approvals:read", "comments:read", "comments:write"],
+            "department": "Dean Office",
+            "save_as_category": True,
+            "category_name": "Observer Preset",
+            "category_description": "Read-only + comments",
+        },
+    )
+    assert inv_res.status_code == 201
+
+    cat_res2 = await client.get(
+        f"/api/v1/organizations/{org_id}/access-categories",
+        headers=owner_headers,
+    )
+    assert any(c["name"] == "Observer Preset" and not c["is_builtin"] for c in cat_res2.json()["categories"])
+
+    # Owner creates an approval
+    apr_res = await client.post(
+        f"/api/v1/organizations/{org_id}/approvals",
+        headers=owner_headers,
+        json={"title": "Autonomous Drone Expo"},
+    )
+    assert apr_res.status_code == 201
+    apr_id = apr_res.json()["id"]
+
+    # Invite user with "Admin" preset (cannot directly edit approvals, can edit org & post comments)
+    inv_admin_res = await client.post(
+        f"/api/v1/organizations/{org_id}/invitations",
+        headers=owner_headers,
+        json={
+            "email": "admin_perm@institute.edu.in",
+            "role": "Operations Secretary",
+            "access_category": "Admin",
+            "department": "Student Affairs",
+        },
+    )
+    assert inv_admin_res.status_code == 201
+
+    # Directly activate membership for invitee with Admin permissions to test enforcement
+    from app.modules.organizations.models import Invitation, OrganizationMembership
+    from app.modules.users.models import User
+    from sqlalchemy import select
+    import uuid
+
+    u = (await db_session.execute(select(User).where(User.email == "admin_perm@institute.edu.in"))).scalar_one()
+    inv = (await db_session.execute(select(Invitation).where(Invitation.email == "admin_perm@institute.edu.in"))).scalar_one()
+    db_session.add(
+        OrganizationMembership(
+            organization_id=uuid.UUID(org_id),
+            user_id=u.id,
+            role=inv.role,
+            access_category=inv.access_category,
+            permissions=inv.permissions,
+            department=inv.department,
+            status="Active",
+        )
+    )
+    await db_session.commit()
+
+    # Admin CAN edit org settings
+    org_patch = await client.patch(
+        f"/api/v1/organizations/{org_id}",
+        headers=invitee_headers,
+        json={"description": "Updated by Operations Secretary"},
+    )
+    assert org_patch.status_code == 200
+
+    # Admin CANNOT directly edit an approval (403 Forbidden)
+    apr_patch = await client.patch(
+        f"/api/v1/approvals/{apr_id}",
+        headers=invitee_headers,
+        json={"title": "Hijacked Title"},
+    )
+    assert apr_patch.status_code == 403
+
+    # Admin CAN post comments/remarks to request changes
+    cmt_res = await client.post(
+        f"/api/v1/approvals/{apr_id}/comments",
+        headers=invitee_headers,
+        json={"body": "Please attach the safety clearance sheet."},
+    )
+    assert cmt_res.status_code == 201
+
+
+@pytest.mark.asyncio
+async def test_approval_categories_and_unique_layer_approvers(client, db_session):
+    import uuid
+    from sqlalchemy import select
+    from app.modules.organizations.models import OrganizationMembership
+    from app.modules.users.models import User
+
+    owner_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Org Admin",
+            "email": "cat_admin@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert owner_res.status_code == 201
+    admin_id = owner_res.json()["user"]["id"]
+    admin_headers = {"Authorization": f"Bearer {owner_res.json()['access_token']}"}
+
+    member_res = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "full_name": "Club Member",
+            "email": "cat_member@institute.edu.in",
+            "password": "StrongPassword123!",
+            "department": "CSE",
+        },
+    )
+    assert member_res.status_code == 201
+    member_id = member_res.json()["user"]["id"]
+    member_headers = {"Authorization": f"Bearer {member_res.json()['access_token']}"}
+
+    org_res = await client.post(
+        "/api/v1/organizations",
+        headers=admin_headers,
+        json={"name": "Tech Council", "org_type": "Institute Council"},
+    )
+    assert org_res.status_code == 201
+    org_id = org_res.json()["id"]
+
+    # Add Club Member with Member access preset (no org:write)
+    from app.core.permissions import PRESET_ACCESS_CATEGORIES
+
+    db_session.add(
+        OrganizationMembership(
+            organization_id=uuid.UUID(org_id),
+            user_id=uuid.UUID(member_id),
+            role="Event Lead",
+            access_category="Member",
+            permissions=list(PRESET_ACCESS_CATEGORIES["Member"]["permissions"]),
+            department="CSE",
+            status="Active",
+        )
+    )
+    await db_session.commit()
+
+    # Non-admin cannot create an approval category
+    forb_cat = await client.post(
+        f"/api/v1/organizations/{org_id}/approval-categories",
+        headers=member_headers,
+        json={
+            "name": "Unauthorized Category",
+            "layers": [{"layer_name": "Layer 1", "approver_user_id": admin_id}],
+        },
+    )
+    assert forb_cat.status_code == 403
+
+    # Duplicate approver across layers is rejected
+    dup_cat = await client.post(
+        f"/api/v1/organizations/{org_id}/approval-categories",
+        headers=admin_headers,
+        json={
+            "name": "Bad Category",
+            "layers": [
+                {"layer_name": "Layer 1", "approver_user_id": admin_id},
+                {"layer_name": "Layer 2", "approver_user_id": admin_id},
+            ],
+        },
+    )
+    assert dup_cat.status_code == 400
+
+    # Admin creates a valid 2-layer category
+    good_cat = await client.post(
+        f"/api/v1/organizations/{org_id}/approval-categories",
+        headers=admin_headers,
+        json={
+            "name": "Technical Event",
+            "layers": [
+                {"layer_name": "Lead Review", "approver_user_id": member_id},
+                {"layer_name": "Council Sign-Off", "approver_user_id": admin_id},
+            ],
+        },
+    )
+    assert good_cat.status_code == 201
+    cat_id = good_cat.json()["id"]
+
+    # Member creates an approval using that category
+    apr_res = await client.post(
+        f"/api/v1/organizations/{org_id}/approvals",
+        headers=member_headers,
+        json={
+            "title": "Spring Coding Fest",
+            "category_id": cat_id,
+            "submit_immediately": True,
+        },
+    )
+    assert apr_res.status_code == 201
+    detail = apr_res.json()
+    assert detail["category_name"] == "Technical Event"
+    assert len(detail["steps"]) == 2
+    assert detail["steps"][0]["reviewer_user_id"] == member_id
+    assert detail["steps"][1]["reviewer_user_id"] == admin_id

@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check } from '@phosphor-icons/react';
+import { Check, Plus, Trash, X } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
-import type { Organization, OrganizationSettings } from '../types/models';
+import type {
+  ApprovalCategory,
+  Organization,
+  OrganizationMember,
+  OrganizationSettings,
+} from '../types/models';
 import { getInitials } from '../utils/format';
 
 export function OrganizationSettingsPage() {
@@ -16,6 +21,8 @@ export function OrganizationSettingsPage() {
 
   const [org, setOrg] = useState<Organization | null>(null);
   const [orgSettings, setOrgSettings] = useState<OrganizationSettings | null>(null);
+  const [categories, setCategories] = useState<ApprovalCategory[]>([]);
+  const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [description, setDescription] = useState('');
@@ -24,17 +31,30 @@ export function OrganizationSettingsPage() {
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState(false);
 
+  // New Approval Category modal state
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [catName, setCatName] = useState('');
+  const [layers, setLayers] = useState<{ layer_name: string; approver_user_id: string }[]>([
+    { layer_name: '', approver_user_id: '' },
+  ]);
+  const [catError, setCatError] = useState('');
+  const [catSaving, setCatSaving] = useState(false);
+
   const loadSettings = useCallback(async () => {
     if (!orgId) return;
     setLoading(true);
     setError(null);
     try {
-      const [orgData, settingsData] = await Promise.all([
+      const [orgData, settingsData, catList, memberList] = await Promise.all([
         api.organizations.get(orgId),
         api.organizations.getSettings(orgId),
+        api.organizations.listApprovalCategories(orgId),
+        api.organizations.listMembers(orgId),
       ]);
       setOrg(orgData);
       setOrgSettings(settingsData);
+      setCategories(catList);
+      setMembers(memberList.filter((m) => m.status === 'Active'));
       setName(orgData.name);
       setInstitution(orgData.institution);
       setDescription(orgData.description);
@@ -50,6 +70,79 @@ export function OrganizationSettingsPage() {
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  const isAdmin = Boolean(org?.current_user_permissions?.includes('org:write'));
+
+  const handleAddLayer = () => {
+    setLayers((prev) => [...prev, { layer_name: '', approver_user_id: '' }]);
+  };
+
+  const handleRemoveLayer = (idx: number) => {
+    if (layers.length <= 1) return;
+    setLayers((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgId) return;
+    if (catName.trim().length < 2) {
+      setCatError('Please enter a category name (at least 2 characters).');
+      return;
+    }
+    if (layers.length < 1) {
+      setCatError('At least one approval layer is required.');
+      return;
+    }
+    for (let i = 0; i < layers.length; i++) {
+      if (layers[i].layer_name.trim().length < 2) {
+        setCatError(`Please enter a name for Layer ${i + 1}.`);
+        return;
+      }
+      if (!layers[i].approver_user_id) {
+        setCatError(`Please select an approver for Layer ${i + 1}.`);
+        return;
+      }
+    }
+    const chosenIds = layers.map((l) => l.approver_user_id);
+    if (new Set(chosenIds).size !== chosenIds.length) {
+      setCatError('Each approval layer must have a distinct approver.');
+      return;
+    }
+
+    setCatSaving(true);
+    setCatError('');
+    try {
+      const created = await api.organizations.createApprovalCategory(orgId, {
+        name: catName.trim(),
+        layers: layers.map((l) => ({
+          layer_name: l.layer_name.trim(),
+          approver_user_id: l.approver_user_id,
+        })),
+      });
+      setCategories((prev) => [...prev, created]);
+      setCatModalOpen(false);
+      setCatName('');
+      setLayers([{ layer_name: '', approver_user_id: '' }]);
+    } catch (err) {
+      setCatError(
+        err instanceof Error ? err.message : 'Failed to create approval category.'
+      );
+    } finally {
+      setCatSaving(false);
+    }
+  };
+
+  const handleDeleteCategory = async (categoryId: string) => {
+    if (!orgId) return;
+    try {
+      await api.organizations.deleteApprovalCategory(orgId, categoryId);
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Unable to delete category.'
+      );
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,26 +315,287 @@ export function OrganizationSettingsPage() {
             </div>
           </form>
 
-          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-3">
-            <h2 className="text-base font-semibold text-[var(--ink)]">
-              Default Approval Workflow Chain
-            </h2>
-            <ol className="mt-3 space-y-2">
-              {org.workflow_template.map((stage, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs font-medium text-[var(--ink)]"
+          <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[var(--ink)]">
+                  Approval Categories & Multi-Layer Flows
+                </h2>
+                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                  Members must select one of these categories when creating a new approval.
+                </p>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatModalOpen(true);
+                    setCatError('');
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 text-xs font-medium text-white hover:bg-[var(--brand-strong)]"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[11px] font-semibold tabular-nums text-[var(--brand)]">
-                    {idx + 1}
-                  </span>
-                  <span>{stage}</span>
-                </li>
-              ))}
-            </ol>
+                  <Plus size={14} weight="bold" />
+                  <span>New Category</span>
+                </button>
+              )}
+            </div>
+
+            {!isAdmin && (
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink-secondary)]">
+                Only organization administrators can create or modify approval categories.
+              </div>
+            )}
+
+            {categories.length === 0 ? (
+              <p className="py-4 text-xs text-[var(--ink-muted)]">
+                No approval categories configured yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {categories.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[var(--ink)]">
+                        {cat.name}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] tabular-nums text-[var(--ink-muted)]">
+                          {cat.layers.length} {cat.layers.length === 1 ? 'layer' : 'layers'}
+                        </span>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteCategory(cat.id)}
+                            aria-label={`Delete ${cat.name}`}
+                            className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                          >
+                            <Trash size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <ol className="space-y-1.5">
+                      {cat.layers.map((layer) => (
+                        <li
+                          key={layer.layer_order}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs"
+                        >
+                          <span className="font-medium text-[var(--ink)]">
+                            <span className="mr-2 tabular-nums text-[var(--brand)]">
+                              {layer.layer_order}.
+                            </span>
+                            {layer.layer_name}
+                          </span>
+                          <span className="text-[var(--ink-secondary)]">
+                            {layer.approver_name} ·{' '}
+                            <span className="text-[var(--ink-muted)]">
+                              {layer.approver_role}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       ) : null}
+
+      {/* New Approval Category Modal (Admin Only) */}
+      {catModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-cat-modal-title"
+        >
+          <div className="liquid-glass-strong my-8 w-full max-w-xl rounded-2xl p-6">
+            <div className="flex items-center justify-between">
+              <h2
+                id="new-cat-modal-title"
+                className="text-base font-semibold text-[var(--ink)]"
+              >
+                New Approval Category
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                aria-label="Close modal"
+                className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {catError && (
+              <div className="mt-3">
+                <InlineError message={catError} />
+              </div>
+            )}
+
+            <form onSubmit={handleCreateCategory} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="cat-name-input"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Name of Category
+                </label>
+                <input
+                  id="cat-name-input"
+                  type="text"
+                  required
+                  value={catName}
+                  onChange={(e) => setCatName(e.target.value)}
+                  placeholder="e.g., Technical Event, Financial Grant, Guest Lecture"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-[var(--ink-secondary)]">
+                    Approval Flow (minimum 1 layer)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddLayer}
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                  >
+                    <Plus size={12} weight="bold" />
+                    <span>Add Layer</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {layers.map((layer, idx) => {
+                    const usedByOtherLayers = new Set(
+                      layers
+                        .filter((_, i) => i !== idx)
+                        .map((l) => l.approver_user_id)
+                        .filter(Boolean)
+                    );
+
+                    return (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-[var(--brand)]">
+                            Layer {idx + 1}
+                          </span>
+                          {layers.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveLayer(idx)}
+                              aria-label={`Remove Layer ${idx + 1}`}
+                              className="text-[11px] text-[var(--danger)] hover:underline"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor={`layer-name-${idx}`}
+                              className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
+                            >
+                              Layer Name
+                            </label>
+                            <input
+                              id={`layer-name-${idx}`}
+                              type="text"
+                              required
+                              value={layer.layer_name}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setLayers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, layer_name: val } : item
+                                  )
+                                );
+                              }}
+                              placeholder="e.g., Faculty Review"
+                              className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
+                            />
+                          </div>
+
+                          <div>
+                            <label
+                              htmlFor={`layer-approver-${idx}`}
+                              className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1"
+                            >
+                              Approver
+                            </label>
+                            <select
+                              id={`layer-approver-${idx}`}
+                              required
+                              value={layer.approver_user_id}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setLayers((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, approver_user_id: val }
+                                      : item
+                                  )
+                                );
+                              }}
+                              className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
+                            >
+                              <option value="">Select approver...</option>
+                              {members.map((m) => {
+                                const isUsedElsewhere = usedByOtherLayers.has(
+                                  m.user_id
+                                );
+                                return (
+                                  <option
+                                    key={m.user_id}
+                                    value={m.user_id}
+                                    disabled={isUsedElsewhere}
+                                  >
+                                    {m.full_name} — {m.role}
+                                    {isUsedElsewhere ? ' (assigned)' : ''}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCatModalOpen(false)}
+                  className="h-9 rounded-lg border border-[var(--line)] px-3.5 text-xs font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={catSaving}
+                  className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-medium text-white disabled:opacity-60"
+                >
+                  {catSaving ? 'Saving...' : 'Create Category'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

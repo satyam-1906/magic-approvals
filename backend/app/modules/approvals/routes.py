@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.permissions import ORG_ADMIN_ROLES, get_current_user, require_org_member
+from app.core.permissions import (
+    ORG_ADMIN_ROLES,
+    get_current_user,
+    require_org_member,
+    resolve_effective_permissions,
+)
 from app.core.redis import redis_client
 from app.core.security import (
     compute_sha256_hex,
@@ -47,11 +52,31 @@ from app.modules.approvals.service import (
     record_workflow_decision,
     submit_or_resubmit_approval,
 )
-from app.modules.organizations.models import Organization, OrganizationSettings
+from app.modules.organizations.models import (
+    ApprovalCategory,
+    Organization,
+    OrganizationSettings,
+)
 from app.modules.signatures.models import DigitalSignature
 from app.modules.users.models import User
 
 router = APIRouter(tags=["Approvals"])
+
+
+async def _require_approval_edit_permission(
+    apr: Approval, user: User, db: AsyncSession
+):
+    membership = await require_org_member(apr.organization_id, user, db)
+    perms = resolve_effective_permissions(membership)
+    is_owner = apr.created_by == user.id
+    if is_owner and ("approvals:edit_own" in perms or "approvals:edit_any" in perms):
+        return membership
+    if not is_owner and "approvals:edit_any" in perms:
+        return membership
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You do not have permission to directly edit this approval. Use comments to request changes.",
+    )
 
 
 async def _load_approval_or_404(db: AsyncSession, approval_id: uuid.UUID) -> Approval:
@@ -142,6 +167,7 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
         created_by=apr.created_by,
         owner_name=owner.full_name,
         title=apr.title,
+        category_name=apr.category_name,
         event_type=apr.event_type,
         event_date=apr.event_date,
         venue=apr.venue,
@@ -250,6 +276,7 @@ async def list_org_approvals(
                 organization_id=apr.organization_id,
                 organization_name=org.name,
                 title=apr.title,
+                category_name=apr.category_name,
                 event_type=apr.event_type,
                 event_date=apr.event_date,
                 venue=apr.venue,
@@ -278,9 +305,27 @@ async def create_approval(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    membership = await require_org_member(org_id, current_user, db)
+    membership = await require_org_member(
+        org_id, current_user, db, required_permission="approvals:create"
+    )
     org_res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = org_res.scalar_one()
+
+    selected_category: Optional[ApprovalCategory] = None
+    if payload.category_id is not None:
+        selected_category = (
+            await db.execute(
+                select(ApprovalCategory).where(
+                    ApprovalCategory.id == payload.category_id,
+                    ApprovalCategory.organization_id == org_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if selected_category is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Selected approval category does not exist in this organization.",
+            )
 
     request_code = f"MA-2026-{secrets.randbelow(8999) + 1000}"
     apr = Approval(
@@ -288,6 +333,8 @@ async def create_approval(
         organization_id=org_id,
         created_by=current_user.id,
         title=payload.title.strip(),
+        category_id=selected_category.id if selected_category else None,
+        category_name=selected_category.name if selected_category else None,
         event_type=payload.event_type.strip(),
         event_date=payload.event_date.strip(),
         venue=payload.venue.strip(),
@@ -298,7 +345,20 @@ async def create_approval(
     db.add(apr)
     await db.flush()
 
-    if payload.workflow_steps:
+    if selected_category is not None:
+        for layer in selected_category.layers:
+            db.add(
+                ApprovalWorkflowStep(
+                    approval_id=apr.id,
+                    step_order=int(layer["layer_order"]),
+                    reviewer_user_id=uuid.UUID(layer["approver_user_id"]),
+                    reviewer_name=layer["approver_name"],
+                    reviewer_role=f"{layer['layer_name']} ({layer['approver_role']})",
+                    department=layer.get("department", "General"),
+                    status="pending",
+                )
+            )
+    elif payload.workflow_steps:
         for s in payload.workflow_steps:
             db.add(
                 ApprovalWorkflowStep(
@@ -367,9 +427,7 @@ async def update_approval(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    membership = await require_org_member(apr.organization_id, current_user, db)
-    if apr.created_by != current_user.id and membership.role not in ORG_ADMIN_ROLES:
-        raise HTTPException(status_code=403, detail="Only the owner or an admin can edit this request")
+    await _require_approval_edit_permission(apr, current_user, db)
 
     for k, v in payload.model_dump(exclude_unset=True).items():
         setattr(apr, k, v)
@@ -385,7 +443,7 @@ async def submit_approval(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    membership = await require_org_member(apr.organization_id, current_user, db)
+    membership = await _require_approval_edit_permission(apr, current_user, db)
     await submit_or_resubmit_approval(db, apr, current_user, membership.role, is_resubmit=False)
     return await _build_approval_detail(db, apr)
 
@@ -397,7 +455,7 @@ async def resubmit_approval(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    membership = await require_org_member(apr.organization_id, current_user, db)
+    membership = await _require_approval_edit_permission(apr, current_user, db)
     await submit_or_resubmit_approval(db, apr, current_user, membership.role, is_resubmit=True)
     return await _build_approval_detail(db, apr)
 
@@ -570,7 +628,7 @@ async def add_requirement(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    await require_org_member(apr.organization_id, current_user, db)
+    await _require_approval_edit_permission(apr, current_user, db)
     req = ExtractedRequirement(approval_id=apr.id, **payload.model_dump())
     db.add(req)
     await db.commit()
@@ -587,7 +645,7 @@ async def update_requirement(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    await require_org_member(apr.organization_id, current_user, db)
+    await _require_approval_edit_permission(apr, current_user, db)
     res = await db.execute(
         select(ExtractedRequirement).where(
             ExtractedRequirement.id == req_id,
@@ -621,7 +679,9 @@ async def post_comment(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    membership = await require_org_member(apr.organization_id, current_user, db)
+    membership = await require_org_member(
+        apr.organization_id, current_user, db, required_permission="comments:write"
+    )
     comment = Comment(
         approval_id=apr.id,
         author_id=current_user.id,
@@ -669,7 +729,7 @@ async def upload_approval_document(
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
-    membership = await require_org_member(apr.organization_id, current_user, db)
+    membership = await _require_approval_edit_permission(apr, current_user, db)
 
     raw_bytes = await file.read()
     mime = file.content_type or "application/pdf"
