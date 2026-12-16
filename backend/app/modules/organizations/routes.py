@@ -37,6 +37,7 @@ from app.modules.organizations.schemas import (
     AccessCategoryOut,
     ApprovalCategoryCreateRequest,
     ApprovalCategoryOut,
+    BulkInviteMemberRequest,
     InvitationOut,
     InvitationRespondRequest,
     InviteMemberRequest,
@@ -693,20 +694,19 @@ async def list_org_invitations(
     return [InvitationOut.model_validate(inv) for inv in rows]
 
 
-@router.post("/{org_id}/invitations", response_model=InvitationOut, status_code=status.HTTP_201_CREATED)
-async def invite_member(
+async def _resolve_invite_access(
+    db: AsyncSession,
     org_id: uuid.UUID,
-    payload: InviteMemberRequest,
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    await require_org_member(org_id, current_user, db, required_permission="team:write")
-    org_res = await db.execute(select(Organization).where(Organization.id == org_id))
-    org = org_res.scalar_one()
-
-    category_name = payload.access_category.strip() or "Member"
-    if payload.permissions is not None:
-        resolved_perms = _sanitize_permissions(payload.permissions)
+    current_user: User,
+    access_category: str,
+    permissions: List[str] | None,
+    save_as_category: bool,
+    new_cat_name_raw: str | None,
+    category_description: str | None,
+) -> tuple[str, List[str]]:
+    category_name = access_category.strip() or "Member"
+    if permissions is not None:
+        resolved_perms = _sanitize_permissions(permissions)
     elif category_name in PRESET_ACCESS_CATEGORIES:
         resolved_perms = list(PRESET_ACCESS_CATEGORIES[category_name]["permissions"])  # type: ignore[arg-type]
     else:
@@ -725,8 +725,8 @@ async def invite_member(
             )
         resolved_perms = list(custom_cat.permissions)
 
-    if payload.save_as_category:
-        new_cat_name = (payload.category_name or "").strip()
+    if save_as_category:
+        new_cat_name = (new_cat_name_raw or "").strip()
         if not new_cat_name:
             raise HTTPException(
                 status_code=400,
@@ -750,12 +750,37 @@ async def invite_member(
                 OrganizationAccessCategory(
                     organization_id=org_id,
                     name=new_cat_name,
-                    description=(payload.category_description or "").strip(),
+                    description=(category_description or "").strip(),
                     permissions=resolved_perms,
                     created_by=current_user.id,
                 )
             )
         category_name = new_cat_name
+
+    return category_name, resolved_perms
+
+
+@router.post("/{org_id}/invitations", response_model=InvitationOut, status_code=status.HTTP_201_CREATED)
+async def invite_member(
+    org_id: uuid.UUID,
+    payload: InviteMemberRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
+    org_res = await db.execute(select(Organization).where(Organization.id == org_id))
+    org = org_res.scalar_one()
+
+    category_name, resolved_perms = await _resolve_invite_access(
+        db,
+        org_id,
+        current_user,
+        payload.access_category,
+        payload.permissions,
+        payload.save_as_category,
+        payload.category_name,
+        payload.category_description,
+    )
 
     raw_token = generate_random_token()
     inv = Invitation(
@@ -783,6 +808,71 @@ async def invite_member(
     await db.commit()
     await db.refresh(inv)
     return InvitationOut.model_validate(inv)
+
+
+@router.post(
+    "/{org_id}/invitations/bulk",
+    response_model=List[InvitationOut],
+    status_code=status.HTTP_201_CREATED,
+)
+async def bulk_invite_members(
+    org_id: uuid.UUID,
+    payload: BulkInviteMemberRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await require_org_member(org_id, current_user, db, required_permission="team:write")
+    org = (await db.execute(select(Organization).where(Organization.id == org_id))).scalar_one()
+
+    unique_emails = list(dict.fromkeys(e.strip().lower() for e in payload.emails if e.strip()))
+    if not unique_emails:
+        raise HTTPException(status_code=400, detail="Provide at least one valid email address.")
+
+    category_name, resolved_perms = await _resolve_invite_access(
+        db,
+        org_id,
+        current_user,
+        payload.access_category,
+        payload.permissions,
+        payload.save_as_category,
+        payload.category_name,
+        payload.category_description,
+    )
+
+    created_invites: List[Invitation] = []
+    role_clean = payload.role.strip()
+    dept_clean = payload.department.strip() or "General"
+    expires_at = datetime.now(timezone.utc) + timedelta(days=30)
+
+    for email_addr in unique_emails:
+        inv = Invitation(
+            organization_id=org_id,
+            email=email_addr,
+            role=role_clean,
+            access_category=category_name,
+            permissions=resolved_perms,
+            department=dept_clean,
+            token_hash=hash_token(generate_random_token()),
+            invited_by=current_user.id,
+            status="pending",
+            expires_at=expires_at,
+        )
+        db.add(inv)
+        created_invites.append(inv)
+
+    db.add(
+        AuditLog(
+            organization_id=org_id,
+            actor_user_id=current_user.id,
+            action="invitation.bulk_created",
+            resource_type="invitation",
+            metadata_json={"count": len(created_invites), "role": role_clean, "org": org.name},
+        )
+    )
+    await db.commit()
+    for inv in created_invites:
+        await db.refresh(inv)
+    return [InvitationOut.model_validate(inv) for inv in created_invites]
 
 
 @router.post("/invitations/{token}/accept", response_model=OrganizationOut)

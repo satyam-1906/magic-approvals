@@ -40,6 +40,10 @@ class DecisionRequest(BaseModel):
     comment: Optional[str] = Field(default=None, max_length=2000)
 
 
+class CancelApprovalRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=2000)
+
+
 class VerificationChallengeCreateRequest(BaseModel):
     decision: str = Field(pattern="^(approved|rejected|changes_requested)$")
     comment: Optional[str] = Field(default=None, max_length=2000)

@@ -17,12 +17,14 @@ import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
 import { documentsApi } from '../../../../src/api/documents';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
+import { useAuthStore } from '../../../../src/store/authStore';
 import { colors, radius, spacing } from '../../../../src/theme/tokens';
 import type { ApprovalDocument } from '../../../../src/types/models';
 
 export default function ApprovalDocumentsScreen() {
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const detailQuery = useQuery({
@@ -91,6 +93,9 @@ export default function ApprovalDocumentsScreen() {
   }
 
   const docs = detailQuery.data.documents;
+  const canUpload =
+    user?.id === detailQuery.data.created_by &&
+    !['approved', 'rejected', 'cancelled'].includes(detailQuery.data.status);
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -99,17 +104,19 @@ export default function ApprovalDocumentsScreen() {
         <Text style={styles.headerText}>
           {docs.length} {docs.length === 1 ? 'document' : 'documents'} attached
         </Text>
-        <Pressable
-          style={styles.uploadBtn}
-          disabled={uploadMutation.isPending}
-          onPress={handlePickUpload}
-        >
-          {uploadMutation.isPending ? (
-            <ActivityIndicator color={colors.white} size="small" />
-          ) : (
-            <Text style={styles.uploadBtnText}>+ Upload PDF / Image</Text>
-          )}
-        </Pressable>
+        {canUpload && (
+          <Pressable
+            style={styles.uploadBtn}
+            disabled={uploadMutation.isPending}
+            onPress={handlePickUpload}
+          >
+            {uploadMutation.isPending ? (
+              <ActivityIndicator color={colors.white} size="small" />
+            ) : (
+              <Text style={styles.uploadBtnText}>+ Upload PDF / Image</Text>
+            )}
+          </Pressable>
+        )}
       </View>
 
       <FlatList

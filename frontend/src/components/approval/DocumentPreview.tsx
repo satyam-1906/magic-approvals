@@ -13,12 +13,14 @@ import { InlineError } from '../ui/ErrorState';
 interface DocumentPreviewProps {
   approvalId: string;
   documents: ApprovalDocument[];
+  canUpload?: boolean;
   onUploaded: (doc: ApprovalDocument) => void;
 }
 
 export function DocumentPreview({
   approvalId,
   documents,
+  canUpload = false,
   onUploaded,
 }: DocumentPreviewProps) {
   const [selectedDocId, setSelectedDocId] = useState<string | null>(
@@ -125,17 +127,19 @@ export function DocumentPreview({
               <span>Download</span>
             </a>
           )}
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-xs font-medium text-white hover:bg-[var(--brand-strong)]">
-            <UploadSimple size={14} weight="bold" />
-            <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
-            <input
-              type="file"
-              accept="application/pdf,image/png,image/jpeg"
-              onChange={handleUpload}
-              disabled={uploading}
-              className="sr-only"
-            />
-          </label>
+          {canUpload && (
+            <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 text-xs font-medium text-white hover:bg-[var(--brand-strong)]">
+              <UploadSimple size={14} weight="bold" />
+              <span>{uploading ? 'Uploading...' : 'Upload File'}</span>
+              <input
+                type="file"
+                accept="application/pdf,image/png,image/jpeg"
+                onChange={handleUpload}
+                disabled={uploading}
+                className="sr-only"
+              />
+            </label>
+          )}
         </div>
       </div>
 

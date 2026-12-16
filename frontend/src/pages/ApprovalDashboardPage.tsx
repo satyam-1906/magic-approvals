@@ -72,6 +72,7 @@ export function ApprovalDashboardPage() {
   const [publishing, setPublishing] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
   const syncDraftFromApproval = (data: ApprovalDetail) => {
     const s = data.summary_json as {
@@ -225,6 +226,22 @@ export function ApprovalDashboardPage() {
     }
   };
 
+  const handleCancelApproval = async (reason: string) => {
+    if (!approval) return;
+    setActionError(null);
+    try {
+      const updated = await api.approvals.cancel(approval.id, reason);
+      setApproval(updated);
+      setCancelModalOpen(false);
+      setFeedbackBanner('Approval cancelled by owner. Linked reviewers have been notified.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to cancel approval.'
+      );
+      setCancelModalOpen(false);
+    }
+  };
+
   const handleSubmitOrResubmit = async (isResubmit: boolean) => {
     if (!approval) return;
     setActionError(null);
@@ -321,8 +338,10 @@ export function ApprovalDashboardPage() {
           : s.reviewer_name === user.full_name
       )
   );
+  const canOwnerEdit = isApprovalOwner && !isFinalized;
   const canDeleteApproval =
     isApprovalOwner &&
+    approval.status !== 'approved' &&
     Boolean(activeOrg?.current_user_permissions?.includes('approvals:delete_own'));
 
   const tabs: { id: WorkspaceTab; label: string; count?: number }[] = [
@@ -521,7 +540,7 @@ export function ApprovalDashboardPage() {
           {activeTab === 'all' && (
             <EventSummarySection
               approval={approval}
-              isDraftEditable={approval.status === 'draft'}
+              isDraftEditable={approval.status === 'draft' && isApprovalOwner}
               draft={draft}
               onDraftChange={(patch) =>
                 setDraft((prev) => ({ ...prev, ...patch }))
@@ -532,6 +551,7 @@ export function ApprovalDashboardPage() {
           {(activeTab === 'all' || activeTab === 'requirements') && (
             <RequirementsSection
               requirements={approval.requirements}
+              canEdit={canOwnerEdit}
               onUpdateStatus={async (reqId, status: RequirementStatus) => {
                 const updated = await api.approvals.updateRequirement(
                   approval.id,
@@ -576,6 +596,7 @@ export function ApprovalDashboardPage() {
               <DocumentPreview
                 approvalId={approval.id}
                 documents={approval.documents}
+                canUpload={canOwnerEdit}
                 onUploaded={(doc) => {
                   setApproval((prev) =>
                     prev
@@ -644,7 +665,7 @@ export function ApprovalDashboardPage() {
               ) : null}
             </div>
 
-            {approval.status === 'draft' && (
+            {approval.status === 'draft' && isApprovalOwner && (
               <div className="space-y-2">
                 <button
                   type="button"
@@ -664,6 +685,24 @@ export function ApprovalDashboardPage() {
                   <FloppyDisk size={15} />
                   <span>{savingDraft ? 'Saving...' : 'Save Draft'}</span>
                 </button>
+              </div>
+            )}
+
+            {approval.status === 'approved' && (
+              <div className="space-y-2.5 pt-1">
+                <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+                  This approval is fully approved and locked. No further edits are allowed.
+                </div>
+                {isApprovalOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setCancelModalOpen(true)}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-soft)] px-4 text-sm font-semibold text-[var(--danger)] hover:opacity-90 active:scale-[0.98] transition"
+                  >
+                    <Prohibit size={16} weight="bold" />
+                    <span>Cancel Approval</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -821,6 +860,17 @@ export function ApprovalDashboardPage() {
         requireComment={modalDecision !== 'approved'}
         onCancel={() => setModalDecision(null)}
         onConfirm={handleConfirmDecision}
+      />
+
+      <ConfirmModal
+        open={cancelModalOpen}
+        title="Cancel Approved Request?"
+        description={`This will mark ${approval.request_code} (${approval.title}) as cancelled by owner and notify everyone linked to the approval flow. Please provide a reason.`}
+        confirmLabel="Confirm Cancellation"
+        tone="danger"
+        requireComment={true}
+        onCancel={() => setCancelModalOpen(false)}
+        onConfirm={handleCancelApproval}
       />
 
       {pendingChallenge && (

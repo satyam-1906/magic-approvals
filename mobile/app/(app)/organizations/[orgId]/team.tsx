@@ -70,10 +70,28 @@ export default function OrganizationTeamScreen() {
   const canRemove =
     orgQuery.data?.current_user_permissions?.includes('team:write') ?? false;
 
+  const parseEmails = (raw: string) =>
+    Array.from(
+      new Set(
+        raw
+          .split(/[\s,;]+/)
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+
   const inviteMutation = useMutation({
-    mutationFn: () =>
-      organizationsApi.invite(orgId!, {
-        email: email.trim(),
+    mutationFn: async () => {
+      const emails = parseEmails(email);
+      const invalid = emails.filter((em) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em));
+      if (emails.length === 0 || invalid.length > 0) {
+        throw new Error(
+          invalid.length > 0
+            ? `Invalid email(s): ${invalid.join(', ')}`
+            : 'Enter at least one valid email address.'
+        );
+      }
+      const common = {
         role: role.trim(),
         department: department.trim() || 'General',
         access_category: accessCategory,
@@ -83,8 +101,14 @@ export default function OrganizationTeamScreen() {
           accessCategory === 'advanced' && saveAsCategory ? categoryName.trim() : undefined,
         category_description:
           accessCategory === 'advanced' && saveAsCategory ? categoryDesc.trim() : undefined,
-      }),
-    onSuccess: async () => {
+      };
+      if (emails.length === 1) {
+        return organizationsApi.invite(orgId!, { email: emails[0], ...common });
+      }
+      return organizationsApi.inviteBulk(orgId!, { emails, ...common });
+    },
+    onSuccess: async (_res) => {
+      const count = parseEmails(email).length;
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setInviteOpen(false);
       setEmail('');
@@ -98,12 +122,19 @@ export default function OrganizationTeamScreen() {
       queryClient.invalidateQueries({ queryKey: ['org-invitations', orgId] });
       queryClient.invalidateQueries({ queryKey: ['org-access-catalog', orgId] });
       setTab('invitations');
-      Alert.alert('Invitation Sent', 'The user can accept this invitation from their Invites menu.');
+      Alert.alert(
+        count > 1 ? `${count} Invitations Sent` : 'Invitation Sent',
+        'Invited users can accept directly from their Invites menu.'
+      );
     },
     onError: (err) => {
       Alert.alert(
         'Invitation failed',
-        err instanceof ApiError ? err.message : 'Unable to send invitation.'
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Unable to send invitation.'
       );
     },
   });
@@ -299,10 +330,14 @@ export default function OrganizationTeamScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Invite Team Member</Text>
             <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ gap: spacing[2] }}>
-              <Text style={styles.inputLabel}>Email</Text>
+              <Text style={styles.inputLabel}>
+                Email(s) — comma, space, or new line separated
+                {parseEmails(email).length > 1 ? ` (${parseEmails(email).length})` : ''}
+              </Text>
               <TextInput
-                style={styles.input}
-                placeholder="member@institute.edu"
+                style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+                multiline
+                placeholder="alice@institute.edu, bob@institute.edu"
                 placeholderTextColor={colors.textMuted}
                 autoCapitalize="none"
                 keyboardType="email-address"

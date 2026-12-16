@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +38,7 @@ from app.modules.approvals.schemas import (
     ApprovalDetailOut,
     ApprovalSummaryListItem,
     ApprovalUpdateRequest,
+    CancelApprovalRequest,
     CommentCreateRequest,
     CommentOut,
     DecisionRequest,
@@ -73,15 +74,22 @@ async def _require_approval_edit_permission(
     apr: Approval, user: User, db: AsyncSession
 ):
     membership = await require_org_member(apr.organization_id, user, db)
+    if apr.status in ("approved", "rejected", "cancelled"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This approval is finalized and locked. No further edits are allowed.",
+        )
+    if apr.created_by != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the approval owner can edit this approval or add requirements and documents.",
+        )
     perms = resolve_effective_permissions(membership)
-    is_owner = apr.created_by == user.id
-    if is_owner and ("approvals:edit_own" in perms or "approvals:edit_any" in perms):
-        return membership
-    if not is_owner and "approvals:edit_any" in perms:
+    if "approvals:edit_own" in perms or "approvals:edit_any" in perms:
         return membership
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="You do not have permission to directly edit this approval. Use comments to request changes.",
+        detail="You do not have permission to edit this approval.",
     )
 
 
@@ -486,14 +494,35 @@ async def resubmit_approval(
 @router.post("/approvals/{approval_id}/cancel", response_model=ApprovalDetailOut)
 async def cancel_approval(
     approval_id: uuid.UUID,
+    payload: Optional[CancelApprovalRequest] = Body(default=None),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     apr = await _load_approval_or_404(db, approval_id)
     membership = await require_org_member(apr.organization_id, current_user, db)
-    if apr.created_by != current_user.id and membership.role not in ORG_ADMIN_ROLES:
-        raise HTTPException(status_code=403, detail="Not authorized to cancel this approval")
+    if apr.created_by != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the approval owner can cancel this approval.",
+        )
+    if apr.status == "cancelled":
+        raise HTTPException(status_code=400, detail="Approval is already cancelled.")
+    if apr.status == "rejected":
+        raise HTTPException(status_code=400, detail="Rejected approvals cannot be cancelled.")
+
+    reason_text = payload.reason.strip() if payload and payload.reason else ""
+    if apr.status == "approved" and not reason_text:
+        raise HTTPException(
+            status_code=400,
+            detail="A cancellation reason is required for an approved request.",
+        )
+
     apr.status = "cancelled"
+    log_msg = (
+        f"Cancelled by owner ({current_user.full_name}). Reason: {reason_text}"
+        if reason_text
+        else f"Cancelled by owner ({current_user.full_name})."
+    )
     db.add(
         ActivityLog(
             approval_id=apr.id,
@@ -501,10 +530,43 @@ async def cancel_approval(
             actor_name=current_user.full_name,
             actor_role=membership.role,
             event_type="cancelled",
-            message="Cancelled approval request.",
+            message=log_msg,
             is_formal_decision=True,
         )
     )
+
+    # Notify everyone linked to the approval flow (assigned reviewers & commenters)
+    step_rows = (
+        await db.execute(
+            select(ApprovalWorkflowStep.reviewer_user_id).where(
+                ApprovalWorkflowStep.approval_id == apr.id,
+                ApprovalWorkflowStep.reviewer_user_id.is_not(None),
+            )
+        )
+    ).scalars().all()
+    commenter_rows = (
+        await db.execute(
+            select(Comment.author_id).where(Comment.approval_id == apr.id)
+        )
+    ).scalars().all()
+
+    linked_user_ids = {uid for uid in [*step_rows, *commenter_rows] if uid and uid != current_user.id}
+    notif_body = (
+        f"{apr.request_code} ({apr.title}) was cancelled by {current_user.full_name}. Reason: {reason_text}"
+        if reason_text
+        else f"{apr.request_code} ({apr.title}) was cancelled by {current_user.full_name}."
+    )
+    for uid in linked_user_ids:
+        db.add(
+            Notification(
+                user_id=uid,
+                organization_id=apr.organization_id,
+                title="Approval Cancelled by Owner",
+                body=notif_body,
+                link=f"/org/{apr.organization_id}/approvals/{apr.id}",
+            )
+        )
+
     await db.commit()
     return await _build_approval_detail(db, apr)
 
@@ -518,6 +580,12 @@ async def delete_approval(
     apr = await _load_approval_or_404(db, approval_id)
     membership = await require_org_member(apr.organization_id, current_user, db)
     perms = resolve_effective_permissions(membership)
+
+    if apr.status == "approved":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Approved approvals are locked and cannot be deleted; only cancellation is permitted.",
+        )
 
     if apr.created_by != current_user.id:
         raise HTTPException(

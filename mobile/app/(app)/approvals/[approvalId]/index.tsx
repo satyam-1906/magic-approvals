@@ -43,6 +43,8 @@ export default function ApprovalDetailScreen() {
   const [editEventType, setEditEventType] = useState('');
   const [editEventDate, setEditEventDate] = useState('');
   const [editVenue, setEditVenue] = useState('');
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
 
   const detailQuery = useQuery({
     queryKey: ['approval', approvalId],
@@ -107,11 +109,15 @@ export default function ApprovalDetailScreen() {
     mutationFn: async (action: 'submit' | 'resubmit' | 'cancel' | 'delete') => {
       if (action === 'submit') return approvalsApi.submit(approvalId!);
       if (action === 'resubmit') return approvalsApi.resubmit(approvalId!);
-      if (action === 'cancel') return approvalsApi.cancel(approvalId!);
+      if (action === 'cancel') return approvalsApi.cancel(approvalId!, cancelReason.trim() || undefined);
       return approvalsApi.delete(approvalId!);
     },
     onSuccess: async (_data, action) => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (action === 'cancel') {
+        setCancelOpen(false);
+        setCancelReason('');
+      }
       if (action === 'delete') {
         if (approval?.organization_id) {
           queryClient.invalidateQueries({ queryKey: ['approvals', approval.organization_id] });
@@ -347,25 +353,43 @@ export default function ApprovalDetailScreen() {
                 </>
               )}
 
+              {approval.status === 'approved' && (
+                <>
+                  <View style={styles.reviewStageNote}>
+                    <Text style={styles.reviewStageNoteText}>
+                      This approval is fully approved and locked. No further edits are allowed.
+                    </Text>
+                  </View>
+                  {isOwner && (
+                    <Pressable
+                      style={[styles.actionBtn, styles.btnDangerOutline]}
+                      onPress={() => {
+                        setCancelReason('');
+                        setCancelOpen(true);
+                      }}
+                    >
+                      <Text style={styles.btnDangerOutlineText}>Cancel Approval</Text>
+                    </Pressable>
+                  )}
+                </>
+              )}
+
               {isOwner &&
                 ['draft', 'submitted', 'under_review', 'changes_requested'].includes(
                   approval.status
                 ) && (
                   <Pressable
                     style={[styles.actionBtn, styles.btnGhost]}
-                    onPress={() =>
-                      confirmLifecycle(
-                        'cancel',
-                        'Cancel Approval',
-                        'Cancel this approval request? This stops active review.'
-                      )
-                    }
+                    onPress={() => {
+                      setCancelReason('');
+                      setCancelOpen(true);
+                    }}
                   >
                     <Text style={styles.btnGhostText}>Cancel Request</Text>
                   </Pressable>
                 )}
 
-              {isOwner && (
+              {isOwner && approval.status !== 'approved' && (
                 <Pressable
                   style={[styles.actionBtn, styles.btnDangerOutline]}
                   onPress={() =>
@@ -648,6 +672,53 @@ export default function ApprovalDetailScreen() {
                   <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={styles.btnPrimaryText}>Save</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      {/* Cancel Approval Modal */}
+      <Modal
+        visible={cancelOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCancelOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Cancel Approval?</Text>
+            <Text style={styles.modalDesc}>
+              This will mark {approval.request_code} as cancelled by owner and notify everyone linked to the approval flow.
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              multiline
+              numberOfLines={3}
+              placeholder="Reason for cancellation (required)..."
+              placeholderTextColor={colors.textMuted}
+              value={cancelReason}
+              onChangeText={setCancelReason}
+            />
+            <View style={styles.modalBtns}>
+              <Pressable style={styles.modalCancel} onPress={() => setCancelOpen(false)}>
+                <Text style={styles.modalCancelText}>Back</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.modalConfirm, styles.btnDanger]}
+                disabled={lifecycleMutation.isPending}
+                onPress={() => {
+                  if (!cancelReason.trim()) {
+                    Alert.alert('Reason required', 'Please provide a reason for cancelling.');
+                    return;
+                  }
+                  lifecycleMutation.mutate('cancel');
+                }}
+              >
+                {lifecycleMutation.isPending ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text style={styles.btnPrimaryText}>Confirm Cancel</Text>
                 )}
               </Pressable>
             </View>

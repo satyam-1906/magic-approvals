@@ -18,6 +18,7 @@ import { RequirementStatusBadge } from '../ui/StatusBadge';
 
 interface RequirementsSectionProps {
   requirements: Requirement[];
+  canEdit?: boolean;
   onUpdateStatus: (requirementId: string, status: RequirementStatus) => Promise<void>;
   onAddRequirement: (payload: {
     category: RequirementCategory;
@@ -65,6 +66,7 @@ const STATUS_OPTIONS: { value: RequirementStatus; label: string }[] = [
 
 export function RequirementsSection({
   requirements,
+  canEdit = false,
   onUpdateStatus,
   onAddRequirement,
 }: RequirementsSectionProps) {
@@ -143,18 +145,20 @@ export function RequirementsSection({
             {requirements.filter((r) => r.status === 'satisfied').length} of{' '}
             {requirements.length} satisfied
           </span>
-          <button
-            type="button"
-            onClick={() => setAddingOpen((v) => !v)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
-          >
-            <Plus size={13} weight="bold" />
-            <span>Add Requirement</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setAddingOpen((v) => !v)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+            >
+              <Plus size={13} weight="bold" />
+              <span>Add Requirement</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {addingOpen && (
+      {canEdit && addingOpen && (
         <form
           onSubmit={handleAdd}
           className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 space-y-3"
@@ -356,23 +360,27 @@ export function RequirementsSection({
                             <span className="inline-flex items-center rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
                               {req.source_reference}
                             </span>
-                            <select
-                              aria-label={`Status for ${req.label}`}
-                              value={req.status}
-                              onChange={(e) =>
-                                void onUpdateStatus(
-                                  req.id,
-                                  e.target.value as RequirementStatus
-                                )
-                              }
-                              className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-[var(--ink-secondary)] focus:border-[var(--brand)] focus:outline-none"
-                            >
-                              {STATUS_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
+                            {canEdit ? (
+                              <select
+                                aria-label={`Status for ${req.label}`}
+                                value={req.status}
+                                onChange={(e) =>
+                                  void onUpdateStatus(
+                                    req.id,
+                                    e.target.value as RequirementStatus
+                                  )
+                                }
+                                className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-[var(--ink-secondary)] focus:border-[var(--brand)] focus:outline-none"
+                              >
+                                {STATUS_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <RequirementStatusBadge status={req.status} />
+                            )}
                           </div>
                         </div>
                       ))}

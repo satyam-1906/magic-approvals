@@ -112,11 +112,27 @@ export function OrganizationTeamPage() {
     );
   };
 
+  const parseEmails = (raw: string) =>
+    Array.from(
+      new Set(
+        raw
+          .split(/[\s,;]+/)
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orgId) return;
-    if (!email.trim().includes('@')) {
-      setFormError('Please enter a valid institutional email.');
+    const parsedEmails = parseEmails(email);
+    const invalidEmails = parsedEmails.filter((em) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em));
+    if (parsedEmails.length === 0 || invalidEmails.length > 0) {
+      setFormError(
+        invalidEmails.length > 0
+          ? `Invalid email(s): ${invalidEmails.join(', ')}`
+          : 'Please enter at least one valid institutional email.'
+      );
       return;
     }
     if (roleName.trim().length < 2) {
@@ -135,8 +151,7 @@ export function OrganizationTeamPage() {
     setInviting(true);
     setFormError('');
     try {
-      await api.organizations.invite(orgId, {
-        email: email.trim(),
+      const commonBody = {
         role: roleName.trim(),
         access_category: isAdvanced ? 'Custom' : selectedCategory,
         permissions: selectedPerms,
@@ -145,7 +160,19 @@ export function OrganizationTeamPage() {
         category_name: isAdvanced && saveAsCategory ? newCategoryName.trim() : undefined,
         category_description:
           isAdvanced && saveAsCategory ? newCategoryDesc.trim() : undefined,
-      });
+      };
+
+      if (parsedEmails.length === 1) {
+        await api.organizations.invite(orgId, {
+          email: parsedEmails[0],
+          ...commonBody,
+        });
+      } else {
+        await api.organizations.inviteBulk(orgId, {
+          emails: parsedEmails,
+          ...commonBody,
+        });
+      }
 
       if (isAdvanced && saveAsCategory) {
         const refreshed = await api.organizations.getAccessCatalog(orgId);
@@ -155,14 +182,16 @@ export function OrganizationTeamPage() {
       setInvitations(updatedInvs);
 
       setInviteOpen(false);
+      const accessLabel =
+        isAdvanced && saveAsCategory
+          ? newCategoryName.trim()
+          : isAdvanced
+            ? 'Custom'
+            : selectedCategory;
       setInviteNotice(
-        `Invitation sent to ${email.trim()} as "${roleName.trim()}" (${
-          isAdvanced && saveAsCategory
-            ? newCategoryName.trim()
-            : isAdvanced
-              ? 'Custom'
-              : selectedCategory
-        } access).`
+        parsedEmails.length === 1
+          ? `Invitation sent to ${parsedEmails[0]} as "${roleName.trim()}" (${accessLabel} access).`
+          : `${parsedEmails.length} invitations sent as "${roleName.trim()}" (${accessLabel} access).`
       );
       setEmail('');
       setRoleName('');
@@ -421,17 +450,25 @@ export function OrganizationTeamPage() {
                     htmlFor="inv-email"
                     className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
                   >
-                    Institutional Email
+                    Institutional Email(s)
+                    {parseEmails(email).length > 1 && (
+                      <span className="ml-1.5 text-[11px] font-semibold text-[var(--brand)]">
+                        ({parseEmails(email).length} recipients)
+                      </span>
+                    )}
                   </label>
-                  <input
+                  <textarea
                     id="inv-email"
-                    type="email"
                     required
+                    rows={2}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="member@institute.edu.in"
-                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                    placeholder="alice@institute.edu.in, bob@institute.edu.in"
+                    className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]"
                   />
+                  <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                    Enter one or multiple emails separated by commas, spaces, or new lines.
+                  </p>
                 </div>
                 <div>
                   <label

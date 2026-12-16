@@ -38,8 +38,11 @@ export const approvalsApi = {
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/submit`, { method: 'POST' }),
   resubmit: (approvalId: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/resubmit`, { method: 'POST' }),
-  cancel: (approvalId: string) =>
-    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/cancel`, { method: 'POST' }),
+  cancel: (approvalId: string, reason?: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(reason ? { reason } : {}),
+    }),
   approve: (approvalId: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
       method: 'POST',

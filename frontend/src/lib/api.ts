@@ -273,6 +273,23 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    inviteBulk: (
+      orgId: string,
+      body: {
+        emails: string[];
+        role: string;
+        access_category: string;
+        permissions?: string[];
+        department: string;
+        save_as_category?: boolean;
+        category_name?: string;
+        category_description?: string;
+      }
+    ) =>
+      apiRequest<OrganizationInvitation[]>(`/organizations/${orgId}/invitations/bulk`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     acceptInvitation: (token: string) =>
       apiRequest<Organization>(`/organizations/invitations/${token}/accept`, {
         method: 'POST',
@@ -332,6 +349,11 @@ export const api = {
     resubmit: (approvalId: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/resubmit`, {
         method: 'POST',
+      }),
+    cancel: (approvalId: string, reason: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
       }),
     approve: (approvalId: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {

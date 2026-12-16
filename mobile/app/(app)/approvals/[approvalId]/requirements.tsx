@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
+import { useAuthStore } from '../../../../src/store/authStore';
 import { colors, radius, spacing } from '../../../../src/theme/tokens';
 import type { Requirement, RequirementCategory, RequirementStatus } from '../../../../src/types/models';
 
@@ -35,6 +36,7 @@ const STATUSES: RequirementStatus[] = [
 export default function ApprovalRequirementsScreen() {
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
 
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [addOpen, setAddOpen] = useState(false);
@@ -97,15 +99,20 @@ export default function ApprovalRequirementsScreen() {
   }
 
   const requirements = detailQuery.data.requirements;
+  const canEditRequirements =
+    user?.id === detailQuery.data.created_by &&
+    !['approved', 'rejected', 'cancelled'].includes(detailQuery.data.status);
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <Stack.Screen options={{ title: 'Extracted Requirements' }} />
       <View style={styles.topBar}>
         <Text style={styles.topCount}>{requirements.length} requirements</Text>
-        <Pressable style={styles.addBtn} onPress={() => setAddOpen(true)}>
-          <Text style={styles.addBtnText}>+ Add Requirement</Text>
-        </Pressable>
+        {canEditRequirements && (
+          <Pressable style={styles.addBtn} onPress={() => setAddOpen(true)}>
+            <Text style={styles.addBtnText}>+ Add Requirement</Text>
+          </Pressable>
+        )}
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
@@ -140,7 +147,8 @@ export default function ApprovalRequirementsScreen() {
                       <Pressable
                         key={req.id}
                         style={styles.reqRow}
-                        onPress={() => setEditingReq(req)}
+                        disabled={!canEditRequirements}
+                        onPress={() => canEditRequirements && setEditingReq(req)}
                       >
                         <View style={styles.reqTop}>
                           <Text style={styles.reqLabel}>{req.label}</Text>

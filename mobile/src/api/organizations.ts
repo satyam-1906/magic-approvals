@@ -71,6 +71,23 @@ export const organizationsApi = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  inviteBulk: (
+    orgId: string,
+    body: {
+      emails: string[];
+      role: string;
+      access_category: string;
+      permissions?: string[];
+      department: string;
+      save_as_category?: boolean;
+      category_name?: string;
+      category_description?: string;
+    }
+  ) =>
+    apiRequest<OrganizationInvitation[]>(`/organizations/${orgId}/invitations/bulk`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   listApprovalCategories: (orgId: string) =>
     apiRequest<ApprovalCategory[]>(`/organizations/${orgId}/approval-categories`),
   createApprovalCategory: (

@@ -86,6 +86,17 @@ class InviteMemberRequest(BaseModel):
     category_description: Optional[str] = Field(default=None, max_length=300)
 
 
+class BulkInviteMemberRequest(BaseModel):
+    emails: List[EmailStr] = Field(min_length=1, max_length=50)
+    role: str = Field(min_length=2, max_length=64)
+    access_category: str = Field(default="Member", max_length=64)
+    permissions: Optional[List[str]] = None
+    department: str = Field(default="General", max_length=160)
+    save_as_category: bool = False
+    category_name: Optional[str] = Field(default=None, max_length=80)
+    category_description: Optional[str] = Field(default=None, max_length=300)
+
+
 class AccessCategoryCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     description: str = Field(default="", max_length=300)
