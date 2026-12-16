@@ -35,6 +35,12 @@
       "expo-router",
       "expo-secure-store",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Magic Approvals to verify approval decisions using Face ID."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "color": "#3457D5"

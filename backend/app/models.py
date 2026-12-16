@@ -16,6 +16,7 @@ from app.modules.approvals.models import (  # noqa: F401
     ApprovalDocument,
     ApprovalWorkflowStep,
     Comment,
+    DecisionVerificationChallenge,
     ExtractedRequirement,
 )
 from app.modules.signatures.models import (  # noqa: F401

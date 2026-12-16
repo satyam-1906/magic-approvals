@@ -40,6 +40,15 @@ class DecisionRequest(BaseModel):
     comment: Optional[str] = Field(default=None, max_length=2000)
 
 
+class VerificationChallengeCreateRequest(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected|changes_requested)$")
+    comment: Optional[str] = Field(default=None, max_length=2000)
+
+
+class VerificationChallengeCompleteRequest(BaseModel):
+    verification_method: str = Field(default="biometric_or_passcode", max_length=64)
+
+
 class ReassignReviewerRequest(BaseModel):
     step_id: uuid.UUID
     reviewer_user_id: Optional[uuid.UUID] = None
@@ -211,3 +220,21 @@ class ApprovalDetailOut(BaseModel):
     comments: List[CommentOut]
     activity: List[ActivityOut]
     signatures: List[SignatureOut]
+
+
+class VerificationChallengeOut(BaseModel):
+    id: uuid.UUID
+    approval_id: uuid.UUID
+    approval_title: str
+    request_code: str
+    organization_id: uuid.UUID
+    organization_name: str
+    user_id: uuid.UUID
+    decision: str
+    comment: Optional[str] = None
+    status: str
+    verification_method: Optional[str] = None
+    expires_at: datetime
+    completed_at: Optional[datetime] = None
+    created_at: datetime
+    approval: Optional[ApprovalDetailOut] = None

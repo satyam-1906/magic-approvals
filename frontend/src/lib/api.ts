@@ -14,6 +14,7 @@ import type {
   Requirement,
   SignatureVerification,
   User,
+  VerificationChallenge,
 } from '../types/models';
 
 const API_BASE =
@@ -394,5 +395,20 @@ export const api = {
     },
     verifySignature: (signatureId: string) =>
       apiRequest<SignatureVerification>(`/signatures/${signatureId}/verify`),
+    createVerificationChallenge: (
+      approvalId: string,
+      decision: 'approved' | 'rejected' | 'changes_requested',
+      comment?: string
+    ) =>
+      apiRequest<VerificationChallenge>(`/approvals/${approvalId}/verification-challenges`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, comment }),
+      }),
+    getVerificationChallenge: (challengeId: string) =>
+      apiRequest<VerificationChallenge>(`/approvals/verification-challenges/${challengeId}`),
+    cancelVerificationChallenge: (challengeId: string) =>
+      apiRequest<VerificationChallenge>(`/approvals/verification-challenges/${challengeId}/cancel`, {
+        method: 'POST',
+      }),
   },
 };

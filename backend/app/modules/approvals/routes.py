@@ -1,5 +1,6 @@
 import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
@@ -28,6 +29,7 @@ from app.modules.approvals.models import (
     ApprovalDocument,
     ApprovalWorkflowStep,
     Comment,
+    DecisionVerificationChallenge,
     ExtractedRequirement,
 )
 from app.modules.approvals.schemas import (
@@ -45,6 +47,9 @@ from app.modules.approvals.schemas import (
     RequirementOut,
     RequirementUpdateRequest,
     SignatureOut,
+    VerificationChallengeCompleteRequest,
+    VerificationChallengeCreateRequest,
+    VerificationChallengeOut,
     WorkflowStepInput,
     WorkflowStepOut,
 )
@@ -52,7 +57,7 @@ from app.modules.approvals.service import (
     record_workflow_decision,
     submit_or_resubmit_approval,
 )
-from app.modules.notifications.models import AuditLog
+from app.modules.notifications.models import AuditLog, Notification
 from app.modules.organizations.models import (
     ApprovalCategory,
     Organization,
@@ -904,3 +909,266 @@ async def download_approval_document(
         media_type=doc.mime_type,
         headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
     )
+
+
+async def _build_challenge_out(
+    db: AsyncSession,
+    ch: DecisionVerificationChallenge,
+    approval_detail: Optional[ApprovalDetailOut] = None,
+) -> VerificationChallengeOut:
+    apr = (await db.execute(select(Approval).where(Approval.id == ch.approval_id))).scalar_one_or_none()
+    org = (
+        await db.execute(select(Organization).where(Organization.id == ch.organization_id))
+    ).scalar_one_or_none()
+    return VerificationChallengeOut(
+        id=ch.id,
+        approval_id=ch.approval_id,
+        approval_title=apr.title if apr else "Approval Request",
+        request_code=apr.request_code if apr else "",
+        organization_id=ch.organization_id,
+        organization_name=org.name if org else "Organization",
+        user_id=ch.user_id,
+        decision=ch.decision,
+        comment=ch.comment,
+        status=ch.status,
+        verification_method=ch.verification_method,
+        expires_at=ch.expires_at,
+        completed_at=ch.completed_at,
+        created_at=ch.created_at,
+        approval=approval_detail,
+    )
+
+
+@router.post(
+    "/approvals/{approval_id}/verification-challenges",
+    response_model=VerificationChallengeOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_verification_challenge(
+    approval_id: uuid.UUID,
+    payload: VerificationChallengeCreateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db)
+
+    if apr.status not in ("submitted", "under_review"):
+        raise HTTPException(
+            status_code=400,
+            detail="This approval is not currently awaiting review.",
+        )
+
+    steps_res = await db.execute(
+        select(ApprovalWorkflowStep).where(
+            ApprovalWorkflowStep.approval_id == apr.id,
+            ApprovalWorkflowStep.status == "current",
+        )
+    )
+    current_steps = list(steps_res.scalars().all())
+    is_assigned = any(
+        (s.reviewer_user_id == current_user.id)
+        or (s.reviewer_user_id is None and s.reviewer_name == current_user.full_name)
+        for s in current_steps
+    )
+    if not is_assigned:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the reviewer assigned to the current stage can perform this action.",
+        )
+
+    if payload.decision in ("rejected", "changes_requested") and not (payload.comment or "").strip():
+        raise HTTPException(
+            status_code=400,
+            detail="A comment is required when rejecting or requesting changes.",
+        )
+
+    now = datetime.now(timezone.utc)
+    # Expire any previous pending challenges by this user for this approval
+    prev_res = await db.execute(
+        select(DecisionVerificationChallenge).where(
+            DecisionVerificationChallenge.approval_id == apr.id,
+            DecisionVerificationChallenge.user_id == current_user.id,
+            DecisionVerificationChallenge.status == "pending",
+        )
+    )
+    for prev in prev_res.scalars().all():
+        prev.status = "cancelled"
+
+    ch = DecisionVerificationChallenge(
+        approval_id=apr.id,
+        organization_id=apr.organization_id,
+        user_id=current_user.id,
+        decision=payload.decision,
+        comment=payload.comment.strip() if payload.comment else None,
+        status="pending",
+        expires_at=now + timedelta(minutes=5),
+    )
+    db.add(ch)
+    await db.flush()
+
+    action_label = (
+        "Approve"
+        if payload.decision == "approved"
+        else "Request Changes"
+        if payload.decision == "changes_requested"
+        else "Reject"
+    )
+    db.add(
+        Notification(
+            user_id=current_user.id,
+            organization_id=apr.organization_id,
+            title="Mobile Verification Required",
+            body=f"Verify with biometrics or device passcode on your phone to {action_label} {apr.request_code}: {apr.title}",
+            link=f"/org/{apr.organization_id}/approvals/{apr.id}",
+        )
+    )
+    await db.commit()
+    await db.refresh(ch)
+    return await _build_challenge_out(db, ch)
+
+
+@router.get(
+    "/approvals/verification-challenges/me",
+    response_model=List[VerificationChallengeOut],
+)
+async def list_my_verification_challenges(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    res = await db.execute(
+        select(DecisionVerificationChallenge)
+        .where(
+            DecisionVerificationChallenge.user_id == current_user.id,
+            DecisionVerificationChallenge.status == "pending",
+        )
+        .order_by(DecisionVerificationChallenge.created_at.desc())
+    )
+    rows = list(res.scalars().all())
+    active: List[VerificationChallengeOut] = []
+    dirty = False
+    for ch in rows:
+        exp = ch.expires_at if ch.expires_at.tzinfo else ch.expires_at.replace(tzinfo=timezone.utc)
+        if exp < now:
+            ch.status = "expired"
+            dirty = True
+        else:
+            active.append(await _build_challenge_out(db, ch))
+    if dirty:
+        await db.commit()
+    return active
+
+
+@router.get(
+    "/approvals/verification-challenges/{challenge_id}",
+    response_model=VerificationChallengeOut,
+)
+async def get_verification_challenge(
+    challenge_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(DecisionVerificationChallenge).where(
+            DecisionVerificationChallenge.id == challenge_id,
+            DecisionVerificationChallenge.user_id == current_user.id,
+        )
+    )
+    ch = res.scalar_one_or_none()
+    if ch is None:
+        raise HTTPException(status_code=404, detail="Verification challenge not found")
+
+    now = datetime.now(timezone.utc)
+    exp = ch.expires_at if ch.expires_at.tzinfo else ch.expires_at.replace(tzinfo=timezone.utc)
+    if ch.status == "pending" and exp < now:
+        ch.status = "expired"
+        await db.commit()
+
+    detail = None
+    if ch.status == "completed":
+        apr = await _load_approval_or_404(db, ch.approval_id)
+        detail = await _build_approval_detail(db, apr)
+
+    return await _build_challenge_out(db, ch, detail)
+
+
+@router.post(
+    "/approvals/verification-challenges/{challenge_id}/complete",
+    response_model=VerificationChallengeOut,
+)
+async def complete_verification_challenge(
+    challenge_id: uuid.UUID,
+    payload: VerificationChallengeCompleteRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(DecisionVerificationChallenge).where(
+            DecisionVerificationChallenge.id == challenge_id,
+            DecisionVerificationChallenge.user_id == current_user.id,
+        )
+    )
+    ch = res.scalar_one_or_none()
+    if ch is None:
+        raise HTTPException(status_code=404, detail="Verification challenge not found")
+
+    if ch.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Challenge is already {ch.status}.")
+
+    now = datetime.now(timezone.utc)
+    exp = ch.expires_at if ch.expires_at.tzinfo else ch.expires_at.replace(tzinfo=timezone.utc)
+    if exp < now:
+        ch.status = "expired"
+        await db.commit()
+        raise HTTPException(status_code=400, detail="Verification challenge has expired.")
+
+    apr = await _load_approval_or_404(db, ch.approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+
+    await record_workflow_decision(
+        db, apr, current_user, membership, ch.decision, ch.comment
+    )
+    ch.status = "completed"
+    ch.verification_method = payload.verification_method
+    ch.completed_at = now
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            organization_id=apr.organization_id,
+            action="approval.mobile_verified",
+            resource_type="approval",
+            resource_id=str(apr.id),
+            metadata_json={"challenge_id": str(ch.id), "method": payload.verification_method},
+        )
+    )
+    await db.commit()
+    await db.refresh(ch)
+    detail = await _build_approval_detail(db, apr)
+    return await _build_challenge_out(db, ch, detail)
+
+
+@router.post(
+    "/approvals/verification-challenges/{challenge_id}/cancel",
+    response_model=VerificationChallengeOut,
+)
+async def cancel_verification_challenge(
+    challenge_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(
+        select(DecisionVerificationChallenge).where(
+            DecisionVerificationChallenge.id == challenge_id,
+            DecisionVerificationChallenge.user_id == current_user.id,
+        )
+    )
+    ch = res.scalar_one_or_none()
+    if ch is None:
+        raise HTTPException(status_code=404, detail="Verification challenge not found")
+
+    if ch.status == "pending":
+        ch.status = "cancelled"
+        await db.commit()
+        await db.refresh(ch)
+    return await _build_challenge_out(db, ch)

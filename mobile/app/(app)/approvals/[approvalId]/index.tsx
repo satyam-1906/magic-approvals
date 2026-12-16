@@ -21,9 +21,11 @@ import { organizationsApi } from '../../../../src/api/organizations';
 import { ApprovalStepper } from '../../../../src/components/ApprovalStepper';
 import { ErrorState, LoadingState } from '../../../../src/components/ScreenState';
 import { StatusBadge } from '../../../../src/components/StatusBadge';
+import { VerificationBanner } from '../../../../src/components/VerificationBanner';
 import { useAuthStore } from '../../../../src/store/authStore';
 import { colors, radius, spacing } from '../../../../src/theme/tokens';
 import type { OrganizationMember, WorkflowStep } from '../../../../src/types/models';
+import { verifyDeviceIdentity } from '../../../../src/utils/biometricAuth';
 
 type DecisionAction = 'approve' | 'request-changes' | 'reject';
 
@@ -66,6 +68,18 @@ export default function ApprovalDetailScreen() {
 
   const decisionMutation = useMutation({
     mutationFn: async ({ action, comment }: { action: DecisionAction; comment?: string }) => {
+      const label =
+        action === 'approve'
+          ? 'Approve'
+          : action === 'request-changes'
+            ? 'Request Changes on'
+            : 'Reject';
+      const auth = await verifyDeviceIdentity(
+        `Verify with biometrics or device PIN to ${label} ${approval?.request_code ?? 'approval'}`
+      );
+      if (!auth.verified) {
+        throw new Error(auth.error || 'Device verification cancelled.');
+      }
       if (action === 'approve') return approvalsApi.approve(approvalId!, comment);
       if (action === 'request-changes') return approvalsApi.requestChanges(approvalId!, comment);
       return approvalsApi.reject(approvalId!, comment);
@@ -78,7 +92,14 @@ export default function ApprovalDetailScreen() {
     },
     onError: async (err) => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert('Action failed', err instanceof ApiError ? err.message : 'Unable to complete action.');
+      Alert.alert(
+        'Verification or action failed',
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : 'Unable to complete action.'
+      );
     },
   });
 
@@ -198,6 +219,7 @@ export default function ApprovalDetailScreen() {
           <RefreshControl refreshing={detailQuery.isRefetching} onRefresh={() => detailQuery.refetch()} />
         }
       >
+        <VerificationBanner approvalId={approval.id} />
         {/* Header Overview */}
         <View style={styles.card}>
           <View style={styles.topRow}>

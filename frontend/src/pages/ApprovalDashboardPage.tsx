@@ -31,6 +31,7 @@ import type {
   ApprovalDetail,
   RequirementStatus,
   SignatureVerification,
+  VerificationChallenge,
 } from '../types/models';
 
 type WorkspaceTab = 'all' | 'document' | 'requirements' | 'activity';
@@ -53,6 +54,8 @@ export function ApprovalDashboardPage() {
   const [modalDecision, setModalDecision] = useState<
     'approved' | 'changes_requested' | 'rejected' | null
   >(null);
+  const [pendingChallenge, setPendingChallenge] =
+    useState<VerificationChallenge | null>(null);
   const [verifications, setVerifications] = useState<
     Record<string, SignatureVerification>
   >({});
@@ -112,29 +115,56 @@ export function ApprovalDashboardPage() {
     if (!modalDecision || !approval) return;
     setActionError(null);
     try {
-      const updated =
-        modalDecision === 'approved'
-          ? await api.approvals.approve(approval.id, comment)
-          : modalDecision === 'changes_requested'
-            ? await api.approvals.requestChanges(approval.id, comment)
-            : await api.approvals.reject(approval.id, comment);
-
-      setApproval(updated);
-      setFeedbackBanner(
-        modalDecision === 'approved'
-          ? 'Stage approved and RSA-PSS signature recorded.'
-          : modalDecision === 'changes_requested'
-            ? 'Changes requested and recorded in the audit thread.'
-            : 'Approval request rejected.'
+      const challenge = await api.approvals.createVerificationChallenge(
+        approval.id,
+        modalDecision,
+        comment
       );
       setModalDecision(null);
+      setPendingChallenge(challenge);
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Unable to record decision.'
+        err instanceof Error ? err.message : 'Unable to initiate mobile verification.'
       );
       setModalDecision(null);
     }
   };
+
+  useEffect(() => {
+    if (!pendingChallenge || pendingChallenge.status !== 'pending') return;
+    const timer = window.setInterval(async () => {
+      try {
+        const updated = await api.approvals.getVerificationChallenge(pendingChallenge.id);
+        if (updated.status === 'completed') {
+          window.clearInterval(timer);
+          setPendingChallenge(null);
+          if (updated.approval) {
+            setApproval(updated.approval);
+          } else {
+            void loadApproval();
+          }
+          setFeedbackBanner(
+            updated.decision === 'approved'
+              ? 'Verified on mobile. Stage approved and RSA-PSS signature recorded.'
+              : updated.decision === 'changes_requested'
+                ? 'Verified on mobile. Changes requested and recorded in the audit thread.'
+                : 'Verified on mobile. Approval request rejected.'
+          );
+        } else if (updated.status === 'expired' || updated.status === 'cancelled') {
+          window.clearInterval(timer);
+          setPendingChallenge(null);
+          setActionError(
+            updated.status === 'expired'
+              ? 'Mobile verification timed out. Please try again.'
+              : 'Mobile verification was cancelled.'
+          );
+        }
+      } catch {
+        // transient poll failure; retry next tick
+      }
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [pendingChallenge, loadApproval]);
 
   const handleSaveDraft = async () => {
     if (!approval) return;
@@ -792,6 +822,56 @@ export function ApprovalDashboardPage() {
         onCancel={() => setModalDecision(null)}
         onConfirm={handleConfirmDecision}
       />
+
+      {pendingChallenge && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-verify-title"
+        >
+          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6 text-[var(--ink)] space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
+                <ShieldCheck size={22} weight="bold" />
+              </div>
+              <div>
+                <h3 id="mobile-verify-title" className="text-base font-semibold">
+                  Verify on Magic Approvals Mobile App
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  Open <strong>Magic Approvals</strong> on your phone and verify using biometrics, pattern, or device PIN to{' '}
+                  <strong>
+                    {pendingChallenge.decision === 'approved'
+                      ? 'Approve'
+                      : pendingChallenge.decision === 'changes_requested'
+                        ? 'Request Changes'
+                        : 'Reject'}
+                  </strong>{' '}
+                  ({pendingChallenge.request_code}).
+                </p>
+              </div>
+            </div>
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--ink-secondary)] flex items-center justify-between">
+              <span>Waiting for mobile confirmation...</span>
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--brand)] animate-pulse" />
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const id = pendingChallenge.id;
+                  setPendingChallenge(null);
+                  await api.approvals.cancelVerificationChallenge(id).catch(() => undefined);
+                }}
+                className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--ink)]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {deleteConfirmOpen && (
         <div

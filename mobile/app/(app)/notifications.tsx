@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../src/api/client';
 import { notificationsApi } from '../../src/api/notifications';
 import { EmptyState, ErrorState, LoadingState } from '../../src/components/ScreenState';
+import { VerificationBanner } from '../../src/components/VerificationBanner';
 import { colors, radius, spacing } from '../../src/theme/tokens';
 import type { NotificationItem } from '../../src/types/models';
 
@@ -69,6 +70,7 @@ export default function NotificationsScreen() {
         data={notifQuery.data ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={<VerificationBanner />}
         refreshControl={
           <RefreshControl
             refreshing={notifQuery.isRefetching}

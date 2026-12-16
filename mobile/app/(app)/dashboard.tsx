@@ -15,6 +15,7 @@ import { approvalsApi } from '../../src/api/approvals';
 import { organizationsApi } from '../../src/api/organizations';
 import { BrandMark } from '../../src/components/BrandMark';
 import { InvitationsButton } from '../../src/components/InvitationsModal';
+import { VerificationBanner } from '../../src/components/VerificationBanner';
 import {
   EmptyState,
   ErrorState,
@@ -123,6 +124,7 @@ export default function MobileDashboardScreen() {
         </View>
 
         {/* Active Organization Selector */}
+        <VerificationBanner />
         {activeOrg ? (
           <Pressable
             style={styles.orgBanner}

@@ -283,3 +283,21 @@ export interface OrganizationMetrics {
   avg_approval_hours: number;
   status_breakdown: Record<string, number>;
 }
+
+export interface VerificationChallenge {
+  id: string;
+  approval_id: string;
+  approval_title: string;
+  request_code: string;
+  organization_id: string;
+  organization_name: string;
+  user_id: string;
+  decision: 'approved' | 'rejected' | 'changes_requested';
+  comment?: string | null;
+  status: 'pending' | 'completed' | 'cancelled' | 'expired';
+  verification_method?: string | null;
+  expires_at: string;
+  completed_at?: string | null;
+  created_at: string;
+  approval?: ApprovalDetail | null;
+}

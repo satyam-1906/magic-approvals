@@ -3,6 +3,7 @@ import type {
   ApprovalListItem,
   CommentItem,
   Requirement,
+  VerificationChallenge,
 } from '../types/models';
 import { apiRequest } from './client';
 
@@ -87,4 +88,19 @@ export const approvalsApi = {
       method: 'POST',
       body: JSON.stringify({ body, parent_id }),
     }),
+  listMyVerificationChallenges: () =>
+    apiRequest<VerificationChallenge[]>('/approvals/verification-challenges/me'),
+  completeVerificationChallenge: (challengeId: string, verificationMethod: string) =>
+    apiRequest<VerificationChallenge>(
+      `/approvals/verification-challenges/${challengeId}/complete`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ verification_method: verificationMethod }),
+      }
+    ),
+  cancelVerificationChallenge: (challengeId: string) =>
+    apiRequest<VerificationChallenge>(
+      `/approvals/verification-challenges/${challengeId}/cancel`,
+      { method: 'POST' }
+    ),
 };
