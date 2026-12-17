@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 const logoImg = require('../../assets/logo.png');
-const iconImg = require('../../assets/icon.png');
+const iconImg = require('../../assets/brand-icon.png');
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 
@@ -26,18 +27,30 @@ logging.basicConfig(level=getattr(logging, settings.LOG_LEVEL.upper(), logging.I
 logger = logging.getLogger(__name__)
 
 
+def _resolve_keepalive_url() -> str:
+    base = settings.APP_BASE_URL.rstrip("/")
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if render_url and base.startswith("http://localhost"):
+        base = render_url
+    return f"{base}/health"
+
+
 async def _keepalive_loop() -> None:
-    """Periodically pings /health every 10 minutes to keep the instance warm."""
-    url = f"{settings.APP_BASE_URL.rstrip('/')}/health"
+    """Pings /health once shortly after startup, then every 10 minutes."""
+    url = _resolve_keepalive_url()
     interval = max(60, settings.KEEPALIVE_INTERVAL_SECONDS)
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as client:
+        # Short initial delay so uvicorn has bound its socket before the startup ping
+        await asyncio.sleep(5)
         while True:
-            await asyncio.sleep(interval)
             try:
                 resp = await client.get(url)
                 logger.info("Keepalive ping %s -> %s", url, resp.status_code)
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 logger.warning("Keepalive ping failed for %s: %s", url, exc)
+            await asyncio.sleep(interval)
 
 
 @asynccontextmanager
@@ -53,9 +66,9 @@ async def lifespan(_app: FastAPI):
     if settings.KEEPALIVE_ENABLED and settings.APP_ENV.lower() != "test":
         keepalive_task = asyncio.create_task(_keepalive_loop())
         logger.info(
-            "Keepalive task started (interval=%ss, target=%s/health)",
+            "Keepalive task started (interval=%ss, target=%s)",
             settings.KEEPALIVE_INTERVAL_SECONDS,
-            settings.APP_BASE_URL.rstrip("/"),
+            _resolve_keepalive_url(),
         )
 
     try:
