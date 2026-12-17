@@ -2,15 +2,15 @@ import uuid
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.modules.notifications.models import Notification
-from app.modules.users.models import User
+from app.modules.users.models import DevicePushToken, User
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -63,3 +63,57 @@ async def mark_notification_read(
     await db.commit()
     await db.refresh(row)
     return NotificationOut.model_validate(row)
+
+
+class DeviceTokenRequest(BaseModel):
+    expo_push_token: str = Field(min_length=10, max_length=255)
+    platform: str = Field(default="android", max_length=32)
+
+
+@router.post("/device-token", status_code=status.HTTP_200_OK)
+async def register_device_token(
+    payload: DeviceTokenRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    token_str = payload.expo_push_token.strip()
+    existing = (
+        await db.execute(
+            select(DevicePushToken).where(DevicePushToken.expo_push_token == token_str)
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        db.add(
+            DevicePushToken(
+                user_id=current_user.id,
+                expo_push_token=token_str,
+                platform=payload.platform.strip() or "android",
+                is_active=True,
+            )
+        )
+    else:
+        existing.user_id = current_user.id
+        existing.platform = payload.platform.strip() or existing.platform
+        existing.is_active = True
+    await db.commit()
+    return {"status": "registered"}
+
+
+@router.delete("/device-token", status_code=status.HTTP_200_OK)
+async def unregister_device_token(
+    payload: DeviceTokenRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    existing = (
+        await db.execute(
+            select(DevicePushToken).where(
+                DevicePushToken.expo_push_token == payload.expo_push_token.strip(),
+                DevicePushToken.user_id == current_user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        existing.is_active = False
+        await db.commit()
+    return {"status": "unregistered"}

@@ -59,6 +59,7 @@ from app.modules.approvals.service import (
     submit_or_resubmit_approval,
 )
 from app.modules.notifications.models import AuditLog, Notification
+from app.modules.notifications.push_service import send_expo_push_notification
 from app.modules.organizations.models import (
     ApprovalCategory,
     Organization,
@@ -568,6 +569,15 @@ async def cancel_approval(
         )
 
     await db.commit()
+    if linked_user_ids:
+        await send_expo_push_notification(
+            db,
+            linked_user_ids,
+            "approval_changes",
+            "Approval Cancelled by Owner",
+            notif_body,
+            {"approvalId": str(apr.id), "organizationId": str(apr.organization_id)},
+        )
     return await _build_approval_detail(db, apr)
 
 
@@ -1093,6 +1103,14 @@ async def create_verification_challenge(
     )
     await db.commit()
     await db.refresh(ch)
+    await send_expo_push_notification(
+        db,
+        [current_user.id],
+        "biometric_verification",
+        "Biometric Verification Required",
+        f"Verify with biometrics or device passcode to {action_label} {apr.request_code}: {apr.title}",
+        {"approvalId": str(apr.id), "challengeId": str(ch.id)},
+    )
     return await _build_challenge_out(db, ch)
 
 

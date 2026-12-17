@@ -14,6 +14,7 @@ from app.core.permissions import (
 from app.core.redis import redis_client
 from app.core.security import compute_sha256_hex, sign_decision_payload
 from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
+from app.modules.notifications.push_service import send_expo_push_notification
 from app.modules.approvals.models import (
     ActivityLog,
     Approval,
@@ -170,6 +171,16 @@ async def submit_or_resubmit_approval(
     for item in outbox_items:
         await dispatch_outbox_item(db, item)
     await db.commit()
+    reviewer_ids = [s.reviewer_user_id for s in current_steps if s.reviewer_user_id]
+    if reviewer_ids:
+        await send_expo_push_notification(
+            db,
+            reviewer_ids,
+            "approval_changes" if is_resubmit else "new_approvals",
+            f"{'Resubmitted' if is_resubmit else 'New Approval'}: {approval.title}",
+            f"{actor.full_name} {event_type} {approval.request_code} for your review.",
+            {"approvalId": str(approval.id), "organizationId": str(approval.organization_id)},
+        )
     await redis_client.delete(f"org:{approval.organization_id}:metrics")
     return approval
 
@@ -381,5 +392,14 @@ async def record_workflow_decision(
     if outbox is not None:
         await dispatch_outbox_item(db, outbox)
         await db.commit()
+    if owner is not None and owner.id != actor.id:
+        await send_expo_push_notification(
+            db,
+            [owner.id],
+            "approval_changes",
+            f"{approval.request_code}: {decision.replace('_', ' ').title()}",
+            label,
+            {"approvalId": str(approval.id), "organizationId": str(approval.organization_id)},
+        )
     await redis_client.delete(f"org:{approval.organization_id}:metrics")
     return approval

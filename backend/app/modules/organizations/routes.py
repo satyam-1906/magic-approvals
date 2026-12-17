@@ -23,6 +23,7 @@ from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import upload_public_media
 from app.modules.approvals.models import ApprovalDocument
 from app.modules.notifications.models import AuditLog
+from app.modules.notifications.push_service import send_expo_push_notification
 from app.modules.organizations.models import (
     ApprovalCategory,
     Invitation,
@@ -807,6 +808,18 @@ async def invite_member(
     )
     await db.commit()
     await db.refresh(inv)
+    matched_users = (
+        await db.execute(select(User.id).where(User.email == inv.email))
+    ).scalars().all()
+    if matched_users:
+        await send_expo_push_notification(
+            db,
+            matched_users,
+            "invitations",
+            "New Organization Invitation",
+            f"You were invited to {org.name} as {inv.role}.",
+            {"organizationId": str(org.id)},
+        )
     return InvitationOut.model_validate(inv)
 
 
@@ -872,6 +885,18 @@ async def bulk_invite_members(
     await db.commit()
     for inv in created_invites:
         await db.refresh(inv)
+    matched_users = (
+        await db.execute(select(User.id).where(User.email.in_(unique_emails)))
+    ).scalars().all()
+    if matched_users:
+        await send_expo_push_notification(
+            db,
+            matched_users,
+            "invitations",
+            "New Organization Invitation",
+            f"You were invited to {org.name} as {role_clean}.",
+            {"organizationId": str(org.id)},
+        )
     return [InvitationOut.model_validate(inv) for inv in created_invites]
 
 

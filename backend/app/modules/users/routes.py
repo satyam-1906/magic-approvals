@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.integrations.cloudinary.service import upload_public_media
 from app.modules.auth.schemas import UserPublic
+from app.modules.notifications.push_service import resolve_notification_prefs
 from app.modules.users.models import User
 
 router = APIRouter(prefix="/users", tags=["Users"])
@@ -16,9 +17,43 @@ class UpdateProfileRequest(BaseModel):
     department: str | None = Field(default=None, max_length=160)
 
 
+class NotificationPreferencesOut(BaseModel):
+    invitations: bool = True
+    approval_changes: bool = True
+    new_approvals: bool = True
+    biometric_verification: bool = True
+
+
+class NotificationPreferencesUpdate(BaseModel):
+    invitations: bool | None = None
+    approval_changes: bool | None = None
+    new_approvals: bool | None = None
+    biometric_verification: bool | None = None
+
+
 @router.get("/me", response_model=UserPublic)
 async def get_me(current_user: User = Depends(get_current_user)):
     return UserPublic.model_validate(current_user)
+
+
+@router.get("/me/notification-preferences", response_model=NotificationPreferencesOut)
+async def get_notification_preferences(current_user: User = Depends(get_current_user)):
+    return NotificationPreferencesOut(**resolve_notification_prefs(current_user.notification_preferences))
+
+
+@router.patch("/me/notification-preferences", response_model=NotificationPreferencesOut)
+async def update_notification_preferences(
+    payload: NotificationPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    prefs = resolve_notification_prefs(current_user.notification_preferences)
+    for k, v in payload.model_dump(exclude_none=True).items():
+        prefs[k] = v
+    current_user.notification_preferences = prefs
+    await db.commit()
+    await db.refresh(current_user)
+    return NotificationPreferencesOut(**prefs)
 
 
 @router.patch("/me", response_model=UserPublic)
@@ -36,6 +71,26 @@ async def update_me(
     return UserPublic.model_validate(current_user)
 
 
+@router.get("/me/notification-preferences", response_model=NotificationPreferencesOut)
+async def get_notification_preferences(current_user: User = Depends(get_current_user)):
+    return NotificationPreferencesOut(**resolve_notification_prefs(current_user.notification_preferences))
+
+
+@router.patch("/me/notification-preferences", response_model=NotificationPreferencesOut)
+async def update_notification_preferences(
+    payload: NotificationPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    prefs = resolve_notification_prefs(current_user.notification_preferences)
+    for k, v in payload.model_dump(exclude_none=True).items():
+        prefs[k] = v
+    current_user.notification_preferences = prefs
+    await db.commit()
+    await db.refresh(current_user)
+    return NotificationPreferencesOut(**prefs)
+
+
 @router.post("/me/avatar", response_model=UserPublic)
 async def upload_avatar(
     file: UploadFile = File(...),
@@ -49,3 +104,23 @@ async def upload_avatar(
         await db.commit()
         await db.refresh(current_user)
     return UserPublic.model_validate(current_user)
+
+
+@router.get("/me/notification-preferences", response_model=NotificationPreferencesOut)
+async def get_notification_preferences(current_user: User = Depends(get_current_user)):
+    return NotificationPreferencesOut(**resolve_notification_prefs(current_user.notification_preferences))
+
+
+@router.patch("/me/notification-preferences", response_model=NotificationPreferencesOut)
+async def update_notification_preferences(
+    payload: NotificationPreferencesUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    prefs = resolve_notification_prefs(current_user.notification_preferences)
+    for k, v in payload.model_dump(exclude_none=True).items():
+        prefs[k] = v
+    current_user.notification_preferences = prefs
+    await db.commit()
+    await db.refresh(current_user)
+    return NotificationPreferencesOut(**prefs)

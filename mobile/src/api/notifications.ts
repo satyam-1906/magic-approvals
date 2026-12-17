@@ -7,4 +7,14 @@ export const notificationsApi = {
     apiRequest<NotificationItem>(`/notifications/${notificationId}/read`, {
       method: 'PATCH',
     }),
+  registerDeviceToken: (expo_push_token: string, platform: string) =>
+    apiRequest<{ status: string }>('/notifications/device-token', {
+      method: 'POST',
+      body: JSON.stringify({ expo_push_token, platform }),
+    }),
+  unregisterDeviceToken: (expo_push_token: string, platform: string) =>
+    apiRequest<{ status: string }>('/notifications/device-token', {
+      method: 'DELETE',
+      body: JSON.stringify({ expo_push_token, platform }),
+    }),
 };

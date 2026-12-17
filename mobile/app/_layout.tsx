@@ -2,14 +2,21 @@ import 'react-native-gesture-handler';
 import React, { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { router, Stack, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { usersApi } from '../src/api/users';
+import {
+  configureNotificationHandler,
+  registerForPushNotificationsAsync,
+} from '../src/services/pushNotifications';
 import { getSecureTokens, useAuthStore } from '../src/store/authStore';
 import { useThemeStore } from '../src/store/themeStore';
 import { colors, radius, spacing } from '../src/theme/tokens';
+
+configureNotificationHandler();
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
@@ -53,12 +60,34 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
-  const { setUser, clearSession, setRestoring, loadSavedOrgId } = useAuthStore();
+  const { isAuthenticated, setUser, clearSession, setRestoring, loadSavedOrgId } = useAuthStore();
   const { mode, colors: themeColors, loadSavedTheme } = useThemeStore();
 
   useEffect(() => {
     void loadSavedTheme();
   }, [loadSavedTheme]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      void registerForPushNotificationsAsync();
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as
+        | { approvalId?: string; category?: string }
+        | undefined;
+      if (data?.approvalId) {
+        router.push(`/(app)/approvals/${data.approvalId}`);
+      } else if (data?.category === 'invitations') {
+        router.push('/(app)/organizations');
+      } else {
+        router.push('/(app)/notifications');
+      }
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     let mounted = true;

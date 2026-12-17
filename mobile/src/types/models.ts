@@ -301,3 +301,10 @@ export interface VerificationChallenge {
   created_at: string;
   approval?: ApprovalDetail | null;
 }
+
+export interface NotificationPreferences {
+  invitations: boolean;
+  approval_changes: boolean;
+  new_approvals: boolean;
+  biometric_verification: boolean;
+}
