@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../src/api/auth';
 import { ApiError } from '../../src/api/client';
+import { notificationsApi } from '../../src/api/notifications';
 import { usersApi } from '../../src/api/users';
 import {
   getLastPushStatus,
@@ -172,6 +173,36 @@ export default function PersonalSettingsScreen() {
               </Text>
             </Pressable>
           </View>
+          <Pressable
+            style={{
+              marginBottom: 8,
+              paddingVertical: 9,
+              paddingHorizontal: 12,
+              borderRadius: radius.md,
+              backgroundColor: theme.brandSoft,
+              alignItems: 'center',
+            }}
+            onPress={async () => {
+              try {
+                const res = await notificationsApi.sendTestPush();
+                Alert.alert(
+                  res.status === 'sent' ? 'Test Push Sent' : 'Push Diagnostic',
+                  res.errors?.length
+                    ? res.errors.join('\n')
+                    : res.detail || 'Delivered to Expo Push API. Minimize the app to see background notifications.'
+                );
+              } catch (err) {
+                Alert.alert(
+                  'Test Push Failed',
+                  err instanceof ApiError ? err.message : 'Unable to send test push.'
+                );
+              }
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>
+              Send Test Push Notification
+            </Text>
+          </Pressable>
           {(
             [
               {

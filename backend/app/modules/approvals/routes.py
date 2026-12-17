@@ -853,6 +853,13 @@ async def post_comment(
     )
     await db.commit()
     await db.refresh(comment)
+    await _notify_linked_users_push(
+        db,
+        apr,
+        current_user.id,
+        f"New comment on {apr.request_code}",
+        f"{current_user.full_name}: {comment.body[:100]}",
+    )
     return CommentOut(
         id=comment.id,
         approval_id=comment.approval_id,
@@ -867,6 +874,33 @@ async def post_comment(
 # ==============================================================================
 # DOCUMENTS (AWS S3 + AES-256-GCM ENVELOPE ENCRYPTION)
 # ==============================================================================
+
+async def _notify_linked_users_push(
+    db: AsyncSession,
+    apr: Approval,
+    exclude_user_id: uuid.UUID,
+    title: str,
+    body: str,
+) -> None:
+    step_uids = (
+        await db.execute(
+            select(ApprovalWorkflowStep.reviewer_user_id).where(
+                ApprovalWorkflowStep.approval_id == apr.id,
+                ApprovalWorkflowStep.reviewer_user_id.is_not(None),
+            )
+        )
+    ).scalars().all()
+    targets = {apr.created_by, *[uid for uid in step_uids if uid]} - {exclude_user_id}
+    if targets:
+        await send_expo_push_notification(
+            db,
+            targets,
+            "approval_changes",
+            title,
+            body,
+            {"approvalId": str(apr.id), "organizationId": str(apr.organization_id)},
+        )
+
 
 @router.post(
     "/approvals/{approval_id}/documents",
@@ -943,6 +977,13 @@ async def upload_approval_document(
     )
     await db.commit()
     await db.refresh(doc)
+    await _notify_linked_users_push(
+        db,
+        apr,
+        current_user.id,
+        f"Document uploaded to {apr.request_code}",
+        f"{current_user.full_name} uploaded {doc.filename} (v{doc.version}).",
+    )
     return DocumentOut.model_validate(doc)
 
 

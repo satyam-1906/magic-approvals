@@ -36,7 +36,8 @@ async def send_expo_push_notification(
     title: str,
     body: str,
     data: Optional[Dict[str, Any]] = None,
-) -> None:
+    bypass_preference_check: bool = False,
+) -> Dict[str, Any]:
     """
     Sends push notifications via Expo Push API to active device tokens for users
     who have the given notification category enabled in their preferences.
@@ -44,7 +45,7 @@ async def send_expo_push_notification(
     """
     unique_ids = list({uid for uid in user_ids if uid is not None})
     if not unique_ids:
-        return
+        return {"sent": 0, "errors": [], "tickets": []}
 
     try:
         users = (
@@ -53,10 +54,11 @@ async def send_expo_push_notification(
         eligible_ids = [
             u.id
             for u in users
-            if resolve_notification_prefs(u.notification_preferences).get(category, True)
+            if bypass_preference_check
+            or resolve_notification_prefs(u.notification_preferences).get(category, True)
         ]
         if not eligible_ids:
-            return
+            return {"sent": 0, "errors": [], "tickets": []}
 
         tokens = (
             await db.execute(
@@ -67,12 +69,14 @@ async def send_expo_push_notification(
             )
         ).scalars().all()
         if not tokens:
-            return
+            return {"sent": 0, "errors": [], "tickets": []}
 
         messages: List[Dict[str, Any]] = [
             {
                 "to": t.expo_push_token,
                 "sound": "default",
+                "priority": "high",
+                "channelId": "default",
                 "title": title,
                 "body": body,
                 "data": {"category": category, **(data or {})},
@@ -88,5 +92,24 @@ async def send_expo_push_notification(
             )
             if resp.status_code >= 400:
                 logger.warning("Expo push API returned %s: %s", resp.status_code, resp.text)
+                return {"sent": 0, "errors": [f"HTTP {resp.status_code}: {resp.text}"], "tickets": []}
+
+            payload = resp.json()
+            tickets = payload.get("data", []) if isinstance(payload, dict) else []
+            errors: List[str] = []
+            deactivated = False
+            for idx, ticket in enumerate(tickets):
+                if isinstance(ticket, dict) and ticket.get("status") == "error":
+                    msg = ticket.get("message") or "Unknown Expo push error"
+                    err_code = (ticket.get("details") or {}).get("error")
+                    logger.warning("Expo push ticket error (%s): %s", err_code, msg)
+                    errors.append(f"{err_code or 'error'}: {msg}")
+                    if err_code == "DeviceNotRegistered" and idx < len(tokens):
+                        tokens[idx].is_active = False
+                        deactivated = True
+            if deactivated:
+                await db.commit()
+            return {"sent": len(tokens) - len(errors), "errors": errors, "tickets": tickets}
     except Exception as exc:
         logger.warning("Expo push delivery skipped due to error: %s", exc)
+        return {"sent": 0, "errors": [str(exc)], "tickets": []}
