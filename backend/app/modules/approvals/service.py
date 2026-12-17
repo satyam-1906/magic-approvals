@@ -171,7 +171,7 @@ async def submit_or_resubmit_approval(
     for item in outbox_items:
         await dispatch_outbox_item(db, item)
     await db.commit()
-    reviewer_ids = [s.reviewer_user_id for s in current_steps if s.reviewer_user_id]
+    reviewer_ids = [s.reviewer_user_id for s in steps if s.status == "current" and s.reviewer_user_id]
     if reviewer_ids:
         await send_expo_push_notification(
             db,
