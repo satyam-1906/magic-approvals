@@ -4,6 +4,8 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+from app.modules.approvals.extraction_schemas import DocumentExtractionResult
+
 
 class WorkflowStepInput(BaseModel):
     step_order: int = Field(ge=1)
@@ -142,6 +144,7 @@ class DocumentOut(BaseModel):
     storage_provider: str
     is_encrypted: bool
     created_at: datetime
+    extraction: Optional[DocumentExtractionResult] = None
 
     model_config = {"from_attributes": True}
 

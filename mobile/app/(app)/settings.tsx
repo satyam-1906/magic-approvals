@@ -15,13 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../src/api/auth';
 import { ApiError } from '../../src/api/client';
-import { notificationsApi } from '../../src/api/notifications';
 import { usersApi } from '../../src/api/users';
-import {
-  getLastPushStatus,
-  registerForPushNotificationsAsync,
-  unregisterPushTokenAsync,
-} from '../../src/services/pushNotifications';
+import { unregisterPushTokenAsync } from '../../src/services/pushNotifications';
 import { getSecureTokens, useAuthStore } from '../../src/store/authStore';
 import { useThemeStore } from '../../src/store/themeStore';
 import { radius, spacing } from '../../src/theme/tokens';
@@ -40,8 +35,6 @@ export default function PersonalSettingsScreen() {
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [department, setDepartment] = useState(user?.department ?? '');
   const [signingOut, setSigningOut] = useState(false);
-  const [pushStatus, setPushStatus] = useState(getLastPushStatus);
-  const [checkingPush, setCheckingPush] = useState(false);
 
   const prefsQuery = useQuery({
     queryKey: ['notification-preferences'],
@@ -133,76 +126,6 @@ export default function PersonalSettingsScreen() {
           <Text style={[styles.switchSub, { color: theme.textSecondary, marginBottom: 4 }]}>
             Push notifications are delivered only when the app is in the background or closed.
           </Text>
-          <View
-            style={[
-              styles.readonly,
-              {
-                borderColor: theme.border,
-                backgroundColor: theme.surfaceSubtle,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 8,
-                marginBottom: 6,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 12,
-                color:
-                  pushStatus.status === 'registered'
-                    ? theme.success
-                    : theme.warning,
-              }}
-            >
-              {pushStatus.message}
-            </Text>
-            <Pressable
-              disabled={checkingPush}
-              onPress={async () => {
-                setCheckingPush(true);
-                await registerForPushNotificationsAsync();
-                setPushStatus(getLastPushStatus());
-                setCheckingPush(false);
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>
-                {checkingPush ? 'Checking...' : 'Re-check'}
-              </Text>
-            </Pressable>
-          </View>
-          <Pressable
-            style={{
-              marginBottom: 8,
-              paddingVertical: 9,
-              paddingHorizontal: 12,
-              borderRadius: radius.md,
-              backgroundColor: theme.brandSoft,
-              alignItems: 'center',
-            }}
-            onPress={async () => {
-              try {
-                const res = await notificationsApi.sendTestPush();
-                Alert.alert(
-                  res.status === 'sent' ? 'Test Push Sent' : 'Push Diagnostic',
-                  res.errors?.length
-                    ? res.errors.join('\n')
-                    : res.detail || 'Delivered to Expo Push API. Minimize the app to see background notifications.'
-                );
-              } catch (err) {
-                Alert.alert(
-                  'Test Push Failed',
-                  err instanceof ApiError ? err.message : 'Unable to send test push.'
-                );
-              }
-            }}
-          >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: theme.brand }}>
-              Send Test Push Notification
-            </Text>
-          </Pressable>
           {(
             [
               {

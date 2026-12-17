@@ -62,6 +62,14 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = "Magic Approvals <noreply@example.com>"
 
+    # Gemini VLM Extraction (primary + secondary model rotation)
+    GEMINI_API_KEY: str = ""
+    GEMINI_VLM_MODELS: str = "gemini-3.8-flash-lite,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+
+    # Web Google OAuth
+    OAUTH_WEB_CLIENT_ID: str = ""
+    OAUTH_WEB_CLIENT_SECRET: str = ""
+
     # RSA Signatures & Encryption
     RSA_SIGNING_PRIVATE_KEY_PATH: str = "./keys/signing_private.pem"
     RSA_SIGNING_PUBLIC_KEY_PATH: str = "./keys/signing_public.pem"
@@ -81,6 +89,10 @@ class Settings(BaseSettings):
     @property
     def allowed_file_types_list(self) -> List[str]:
         return [t.strip() for t in self.ALLOWED_FILE_TYPES.split(",") if t.strip()]
+
+    @property
+    def gemini_models_list(self) -> List[str]:
+        return [m.strip() for m in self.GEMINI_VLM_MODELS.split(",") if m.strip()]
 
     @property
     def effective_redis_url(self) -> str:

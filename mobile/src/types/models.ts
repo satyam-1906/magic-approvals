@@ -308,3 +308,33 @@ export interface NotificationPreferences {
   new_approvals: boolean;
   biometric_verification: boolean;
 }
+
+export interface DocumentExtractionResult {
+  event_details: {
+    title?: string | null;
+    event_type?: string | null;
+    event_date?: string | null;
+    venue?: string | null;
+  };
+  summary: {
+    overview?: string | null;
+    purpose?: string | null;
+    organizing_body?: string | null;
+    faculty_coordinator?: string | null;
+    target_audience?: string | null;
+    expected_attendance?: string | null;
+    programme_highlights?: string[];
+  };
+  important_dates: { label: string; date: string }[];
+  requirements: {
+    category: RequirementCategory;
+    label: string;
+    value: string;
+    quantity?: string | null;
+    estimated_cost?: number | null;
+    responsible_department?: string | null;
+    source_reference: string;
+    notes?: string | null;
+  }[];
+  model_used?: string | null;
+}

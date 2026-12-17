@@ -23,6 +23,8 @@ from app.core.security import (
     encrypt_document_envelope,
 )
 from app.integrations.aws_s3.service import get_storage_backend, validate_upload_file
+from app.integrations.gemini.vlm_service import extract_approval_document
+from app.modules.approvals.extraction_schemas import DocumentExtractionResult
 from app.modules.approvals.models import (
     ActivityLog,
     Approval,
@@ -902,6 +904,102 @@ async def _notify_linked_users_push(
         )
 
 
+def _is_unset_value(val: Optional[str], placeholders: tuple[str, ...]) -> bool:
+    if val is None:
+        return True
+    cleaned = str(val).strip()
+    return not cleaned or cleaned in placeholders
+
+
+async def _apply_non_overwriting_extraction(
+    db: AsyncSession,
+    apr: Approval,
+    extraction: DocumentExtractionResult,
+    actor: User,
+    actor_role: str,
+) -> None:
+    ed = extraction.event_details
+    if ed.title and _is_unset_value(apr.title, ("Untitled", "Untitled Approval")):
+        apr.title = ed.title.strip()[:240]
+    if ed.event_type and _is_unset_value(apr.event_type, ("Institutional Event",)):
+        apr.event_type = ed.event_type.strip()[:100]
+    if ed.event_date and _is_unset_value(apr.event_date, ("TBD", "Not specified")):
+        apr.event_date = ed.event_date.strip()[:100]
+    if ed.venue and _is_unset_value(apr.venue, ("Not specified",)):
+        apr.venue = ed.venue.strip()[:200]
+
+    summary = dict(apr.summary_json or {})
+    sum_data = extraction.summary.model_dump()
+    for key, val in sum_data.items():
+        if not val:
+            continue
+        existing = summary.get(key)
+        if existing is None or (isinstance(existing, str) and _is_unset_value(existing, ("Not specified",))) or (isinstance(existing, list) and len(existing) == 0):
+            summary[key] = val
+    apr.summary_json = summary
+
+    if extraction.important_dates and not apr.important_dates:
+        apr.important_dates = [d.model_dump() for d in extraction.important_dates]
+
+    existing_reqs = (
+        await db.execute(
+            select(ExtractedRequirement).where(ExtractedRequirement.approval_id == apr.id)
+        )
+    ).scalars().all()
+    existing_keys = {(r.category, r.label.strip().lower()) for r in existing_reqs}
+
+    added_count = 0
+    for req in extraction.requirements:
+        key = (req.category, req.label.strip().lower())
+        if key in existing_keys:
+            continue
+        existing_keys.add(key)
+        db.add(
+            ExtractedRequirement(
+                approval_id=apr.id,
+                category=req.category,
+                label=req.label.strip()[:200],
+                value=req.value.strip()[:1000],
+                quantity=req.quantity,
+                estimated_cost=req.estimated_cost,
+                responsible_department=req.responsible_department,
+                source_reference=req.source_reference or "Extracted by Gemini VLM",
+                notes=req.notes,
+            )
+        )
+        added_count += 1
+
+    if added_count > 0 or extraction.model_used:
+        db.add(
+            ActivityLog(
+                approval_id=apr.id,
+                actor_id=actor.id,
+                actor_name=actor.full_name,
+                actor_role=actor_role,
+                event_type="extracted",
+                message=(
+                    f"Auto-filled missing details and {added_count} requirements using "
+                    f"{extraction.model_used or 'Gemini VLM'}."
+                ),
+                is_formal_decision=False,
+            )
+        )
+
+
+@router.post("/approvals/extract-document", response_model=DocumentExtractionResult)
+async def extract_document_preview(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    raw_bytes = await file.read()
+    mime = file.content_type or "application/pdf"
+    validate_upload_file(mime, len(raw_bytes))
+    extracted = await extract_approval_document(raw_bytes, mime)
+    if extracted is None:
+        return DocumentExtractionResult()
+    return extracted
+
+
 @router.post(
     "/approvals/{approval_id}/documents",
     response_model=DocumentOut,
@@ -977,6 +1075,14 @@ async def upload_approval_document(
     )
     await db.commit()
     await db.refresh(doc)
+
+    extraction = await extract_approval_document(raw_bytes, mime)
+    if extraction is not None:
+        await _apply_non_overwriting_extraction(
+            db, apr, extraction, current_user, membership.role
+        )
+        await db.commit()
+
     await _notify_linked_users_push(
         db,
         apr,
@@ -984,7 +1090,9 @@ async def upload_approval_document(
         f"Document uploaded to {apr.request_code}",
         f"{current_user.full_name} uploaded {doc.filename} (v{doc.version}).",
     )
-    return DocumentOut.model_validate(doc)
+    out = DocumentOut.model_validate(doc)
+    out.extraction = extraction
+    return out
 
 
 @router.get("/approvals/{approval_id}/documents/{doc_id}/download")

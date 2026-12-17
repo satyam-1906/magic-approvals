@@ -611,6 +611,7 @@ export function ApprovalDashboardPage() {
                         }
                       : prev
                   );
+                  void loadApproval();
                 }}
               />
             </section>

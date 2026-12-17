@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.modules.notifications.models import Notification
-from app.modules.notifications.push_service import send_expo_push_notification
 from app.modules.users.models import DevicePushToken, User
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
@@ -132,36 +131,3 @@ async def unregister_device_token(
         existing.is_active = False
         await db.commit()
     return {"status": "unregistered"}
-
-
-@router.post("/test-push", status_code=status.HTTP_200_OK)
-async def send_test_push(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    tokens = (
-        await db.execute(
-            select(DevicePushToken).where(
-                DevicePushToken.user_id == current_user.id,
-                DevicePushToken.is_active.is_(True),
-            )
-        )
-    ).scalars().all()
-    if not tokens:
-        return {
-            "status": "no_token",
-            "detail": "No active push token registered for this account yet.",
-            "sent": 0,
-            "errors": [],
-        }
-
-    result = await send_expo_push_notification(
-        db,
-        [current_user.id],
-        "approval_changes",
-        "Magic Approvals Test Notification",
-        "Background push notifications are working on your device.",
-        {"category": "approval_changes"},
-        bypass_preference_check=True,
-    )
-    return {"status": "sent" if result["sent"] > 0 else "error", **result}

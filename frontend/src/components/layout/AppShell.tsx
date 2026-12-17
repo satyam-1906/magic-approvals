@@ -16,8 +16,10 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { useAppState } from '../../context/AppStateContext';
+import { api, ApiError } from '../../lib/api';
 import { getInitials } from '../../utils/format';
 import { BrandMark } from '../ui/BrandMark';
+import { InlineError } from '../ui/ErrorState';
 
 interface AppShellProps {
   children: ReactNode;
@@ -26,12 +28,17 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { orgId } = useParams<{ orgId: string }>();
   const navigate = useNavigate();
-  const { user, organizations, logout } = useAppState();
+  const { user, setUser, organizations, logout } = useAppState();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [pwPromptDismissed, setPwPromptDismissed] = useState(false);
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
 
   const activeOrg = organizations.find((o) => o.id === orgId) ?? organizations[0];
   const userName = user?.full_name ?? 'Account';
@@ -360,6 +367,114 @@ export function AppShell({ children }: AppShellProps) {
       <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
         <div className="mx-auto max-w-[1440px]">{children}</div>
       </main>
+
+      {user && user.has_password === false && !pwPromptDismissed && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="oauth-set-pw-title"
+        >
+          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6 text-[var(--ink)] space-y-4">
+            <div>
+              <h2 id="oauth-set-pw-title" className="text-base font-semibold">
+                Set a Password for Direct Sign-In
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                You signed up with Google. Set a password so you can also sign in directly with your email and password anytime.
+              </p>
+            </div>
+
+            {pwError && <InlineError message={pwError} />}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (newPw.length < 8) {
+                  setPwError('Password must be at least 8 characters.');
+                  return;
+                }
+                if (newPw !== confirmPw) {
+                  setPwError('Passwords do not match.');
+                  return;
+                }
+                setPwSaving(true);
+                setPwError('');
+                try {
+                  const updated = await api.users.setPassword(newPw);
+                  setUser(updated);
+                  setNewPw('');
+                  setConfirmPw('');
+                } catch (err) {
+                  setPwError(
+                    err instanceof ApiError ? err.message : 'Unable to set password.'
+                  );
+                } finally {
+                  setPwSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label
+                  htmlFor="oauth-new-pw"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  New Password
+                </label>
+                <input
+                  id="oauth-new-pw"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="oauth-confirm-pw"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Confirm Password
+                </label>
+                <input
+                  id="oauth-confirm-pw"
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPw}
+                  onChange={(e) => setConfirmPw(e.target.value)}
+                  placeholder="Re-enter password"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={pwSaving}
+                  onClick={() => setPwPromptDismissed(true)}
+                  className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)]"
+                >
+                  Skip for now
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                >
+                  {pwSaving && (
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  )}
+                  <span>{pwSaving ? 'Saving...' : 'Set Password'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import type {
   ApprovalCategory,
   ApprovalListItem,
   ApprovalStatus,
+  DocumentExtractionResult,
 } from '../types/models';
 
 const STATUS_FILTERS: { value: 'all' | ApprovalStatus; label: string }[] = [
@@ -52,6 +53,10 @@ export function ApprovalsListPage() {
   const [newDate, setNewDate] = useState('');
   const [newVenue, setNewVenue] = useState('');
   const [newOverview, setNewOverview] = useState('');
+  const [pendingDocFile, setPendingDocFile] = useState<File | null>(null);
+  const [extractingDoc, setExtractingDoc] = useState(false);
+  const [extractNotice, setExtractNotice] = useState('');
+  const [extractedExtras, setExtractedExtras] = useState<DocumentExtractionResult | null>(null);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -86,6 +91,49 @@ export function ApprovalsListPage() {
     void loadApprovals();
   }, [loadApprovals]);
 
+  const handlePickDocumentForAutofill = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPendingDocFile(file);
+    setExtractingDoc(true);
+    setExtractNotice('');
+    setFormError('');
+    try {
+      const res = await api.approvals.extractDocument(file);
+      setExtractedExtras(res);
+      if (!newTitle.trim() && res.event_details.title) {
+        setNewTitle(res.event_details.title);
+      }
+      if (
+        (!newType.trim() || newType === 'Technical Symposium') &&
+        res.event_details.event_type
+      ) {
+        setNewType(res.event_details.event_type);
+      }
+      if (!newDate.trim() && res.event_details.event_date) {
+        setNewDate(res.event_details.event_date);
+      }
+      if (!newVenue.trim() && res.event_details.venue) {
+        setNewVenue(res.event_details.venue);
+      }
+      if (!newOverview.trim() && res.summary.overview) {
+        setNewOverview(res.summary.overview);
+      }
+      const reqCount = res.requirements?.length ?? 0;
+      setExtractNotice(
+        res.model_used
+          ? `Extracted empty fields & ${reqCount} requirements using ${res.model_used}.`
+          : 'Document attached. Fill any remaining details below.'
+      );
+    } catch {
+      setExtractNotice('Document attached (auto-extraction unavailable).');
+    } finally {
+      setExtractingDoc(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orgId) return;
@@ -100,17 +148,31 @@ export function ApprovalsListPage() {
     setCreating(true);
     setFormError('');
     try {
+      const summaryPayload: Record<string, unknown> = {
+        ...(extractedExtras?.summary ?? {}),
+        overview:
+          newOverview.trim() ||
+          extractedExtras?.summary?.overview ||
+          'Not specified',
+      };
       const created = await api.approvals.create(orgId, {
         title: newTitle.trim(),
         category_id: newCategoryId,
         event_type: newType.trim() || 'Institutional Event',
         event_date: newDate.trim() || 'TBD',
         venue: newVenue.trim() || 'Not specified',
-        summary_json: {
-          overview: newOverview.trim() || 'Not specified',
-        },
+        summary_json: summaryPayload,
+        important_dates: extractedExtras?.important_dates ?? [],
         submit_immediately: false,
       });
+      if (pendingDocFile) {
+        await api.approvals.uploadDocument(created.id, pendingDocFile).catch(() => undefined);
+      }
+      if (extractedExtras?.requirements?.length && !pendingDocFile) {
+        for (const req of extractedExtras.requirements) {
+          await api.approvals.addRequirement(created.id, req).catch(() => undefined);
+        }
+      }
       setCreateOpen(false);
       navigate(`/org/${orgId}/approvals/${created.id}`);
     } catch (err) {
@@ -390,6 +452,38 @@ export function ApprovalsListPage() {
                       </div>
                     )}
                   </>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                  Approval Document (Auto-fill Empty Fields)
+                </label>
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--surface-subtle)] px-3 py-2.5 text-xs text-[var(--ink-secondary)] hover:border-[var(--brand)]">
+                  <span className="truncate">
+                    {extractingDoc
+                      ? 'Extracting details with Gemini VLM...'
+                      : pendingDocFile
+                        ? pendingDocFile.name
+                        : 'Upload PDF or Image to auto-extract details & requirements'}
+                  </span>
+                  {extractingDoc ? (
+                    <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[var(--brand)] border-t-transparent" />
+                  ) : (
+                    <span className="shrink-0 font-semibold text-[var(--brand)]">Browse</span>
+                  )}
+                  <input
+                    type="file"
+                    accept="application/pdf,image/png,image/jpeg"
+                    onChange={handlePickDocumentForAutofill}
+                    disabled={extractingDoc}
+                    className="sr-only"
+                  />
+                </label>
+                {extractNotice && (
+                  <p className="mt-1 text-[11px] font-medium text-[var(--brand)]">
+                    {extractNotice}
+                  </p>
                 )}
               </div>
 

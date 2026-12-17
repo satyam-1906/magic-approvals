@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user
+from app.core.security import hash_password
 from app.integrations.cloudinary.service import upload_public_media
 from app.modules.auth.schemas import UserPublic
 from app.modules.notifications.push_service import resolve_notification_prefs
@@ -31,6 +32,10 @@ class NotificationPreferencesUpdate(BaseModel):
     biometric_verification: bool | None = None
 
 
+class SetPasswordRequest(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
 @router.get("/me", response_model=UserPublic)
 async def get_me(current_user: User = Depends(get_current_user)):
     return UserPublic.model_validate(current_user)
@@ -54,6 +59,19 @@ async def update_notification_preferences(
     await db.commit()
     await db.refresh(current_user)
     return NotificationPreferencesOut(**prefs)
+
+
+@router.post("/me/set-password", response_model=UserPublic)
+async def set_password_for_oauth_user(
+    payload: SetPasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.has_password = True
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
 
 
 @router.patch("/me", response_model=UserPublic)
@@ -91,6 +109,19 @@ async def update_notification_preferences(
     return NotificationPreferencesOut(**prefs)
 
 
+@router.post("/me/set-password", response_model=UserPublic)
+async def set_password_for_oauth_user(
+    payload: SetPasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.has_password = True
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
+
+
 @router.post("/me/avatar", response_model=UserPublic)
 async def upload_avatar(
     file: UploadFile = File(...),
@@ -124,3 +155,16 @@ async def update_notification_preferences(
     await db.commit()
     await db.refresh(current_user)
     return NotificationPreferencesOut(**prefs)
+
+
+@router.post("/me/set-password", response_model=UserPublic)
+async def set_password_for_oauth_user(
+    payload: SetPasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.has_password = True
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)

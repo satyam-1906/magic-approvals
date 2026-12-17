@@ -21,9 +21,4 @@ export const notificationsApi = {
       method: 'DELETE',
       body: JSON.stringify({ expo_push_token, platform }),
     }),
-  sendTestPush: () =>
-    apiRequest<{ status: string; detail?: string; sent: number; errors: string[] }>(
-      '/notifications/test-push',
-      { method: 'POST' }
-    ),
 };

@@ -69,6 +69,10 @@ export default function CreateApprovalScreen() {
 
   // Files
   const [files, setFiles] = useState<PickedFile[]>([]);
+  const [extracting, setExtracting] = useState(false);
+  const [extractNote, setExtractNote] = useState<string | null>(null);
+  const [extractedSummary, setExtractedSummary] = useState<Record<string, unknown>>({});
+  const [extractedDates, setExtractedDates] = useState<{ label: string; date: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,6 +92,72 @@ export default function CreateApprovalScreen() {
   const selectedCategory =
     categories?.find((c) => c.id === selectedCatId) ?? categories?.[0] ?? null;
 
+  const runExtractionAutofill = async (picked: PickedFile) => {
+    setExtracting(true);
+    setExtractNote(null);
+    try {
+      const res = await approvalsApi.extractDocument({
+        uri: picked.uri,
+        name: picked.name,
+        mimeType: picked.mimeType,
+      });
+      if (!title.trim() && res.event_details.title) {
+        setTitle(res.event_details.title);
+      }
+      if (
+        (!eventType.trim() || eventType === 'Technical Symposium') &&
+        res.event_details.event_type
+      ) {
+        setEventType(res.event_details.event_type);
+      }
+      if (!eventDate.trim() && res.event_details.event_date) {
+        setEventDate(res.event_details.event_date);
+      }
+      if (!venue.trim() && res.event_details.venue) {
+        setVenue(res.event_details.venue);
+      }
+      if (!overview.trim() && res.summary.overview) {
+        setOverview(res.summary.overview);
+      }
+      if (res.summary) {
+        setExtractedSummary((prev) => ({ ...res.summary, ...prev }));
+      }
+      if (res.important_dates?.length && extractedDates.length === 0) {
+        setExtractedDates(res.important_dates);
+      }
+      if (res.requirements?.length) {
+        setReqs((prev) => {
+          const seen = new Set(prev.map((r) => `${r.category}:${r.label.toLowerCase()}`));
+          const additions: DraftReq[] = [];
+          for (const r of res.requirements) {
+            const k = `${r.category}:${r.label.toLowerCase()}`;
+            if (seen.has(k)) continue;
+            seen.add(k);
+            additions.push({
+              category: r.category,
+              label: r.label,
+              value: r.value,
+              estimated_cost:
+                r.estimated_cost !== null && r.estimated_cost !== undefined
+                  ? String(r.estimated_cost)
+                  : undefined,
+            });
+          }
+          return [...prev, ...additions];
+        });
+      }
+      if (res.model_used) {
+        setExtractNote(
+          `Auto-filled empty fields & ${res.requirements?.length ?? 0} requirements via ${res.model_used}.`
+        );
+      }
+    } catch {
+      // keep user-entered values intact if extraction is unavailable
+    } finally {
+      setExtracting(false);
+    }
+  };
+
   const pickDocument = async () => {
     const res = await DocumentPicker.getDocumentAsync({
       type: ['application/pdf', 'image/png', 'image/jpeg'],
@@ -95,15 +165,14 @@ export default function CreateApprovalScreen() {
     });
     if (!res.canceled && res.assets[0]) {
       const a = res.assets[0];
-      setFiles((prev) => [
-        ...prev,
-        {
-          uri: a.uri,
-          name: a.name,
-          mimeType: a.mimeType || 'application/pdf',
-          size: a.size,
-        },
-      ]);
+      const picked: PickedFile = {
+        uri: a.uri,
+        name: a.name,
+        mimeType: a.mimeType || 'application/pdf',
+        size: a.size,
+      };
+      setFiles((prev) => [...prev, picked]);
+      void runExtractionAutofill(picked);
     }
   };
 
@@ -114,15 +183,14 @@ export default function CreateApprovalScreen() {
     });
     if (!res.canceled && res.assets[0]) {
       const a = res.assets[0];
-      setFiles((prev) => [
-        ...prev,
-        {
-          uri: a.uri,
-          name: a.fileName || `image_${Date.now()}.jpg`,
-          mimeType: a.mimeType || 'image/jpeg',
-          size: a.fileSize,
-        },
-      ]);
+      const picked: PickedFile = {
+        uri: a.uri,
+        name: a.fileName || `image_${Date.now()}.jpg`,
+        mimeType: a.mimeType || 'image/jpeg',
+        size: a.fileSize,
+      };
+      setFiles((prev) => [...prev, picked]);
+      void runExtractionAutofill(picked);
     }
   };
 
@@ -150,8 +218,10 @@ export default function CreateApprovalScreen() {
         event_date: eventDate.trim() || 'TBD',
         venue: venue.trim() || 'Not specified',
         summary_json: {
-          overview: overview.trim() || 'Not specified',
+          ...extractedSummary,
+          overview: overview.trim() || String(extractedSummary.overview || 'Not specified'),
         },
+        important_dates: extractedDates,
         submit_immediately: false,
       });
 
@@ -250,6 +320,26 @@ export default function CreateApprovalScreen() {
                 );
               })
             )}
+
+            <Pressable
+              style={[styles.choiceRow, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }]}
+              disabled={extracting}
+              onPress={pickDocument}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.choiceTitle}>
+                  {extracting ? 'Extracting with Gemini VLM...' : 'Upload Document to Auto-Fill'}
+                </Text>
+                <Text style={styles.choiceSub}>
+                  {extractNote || 'Prefills only empty fields & requirements from PDF/Image.'}
+                </Text>
+              </View>
+              {extracting ? (
+                <ActivityIndicator color={colors.brand} size="small" />
+              ) : (
+                <Ionicons name="sparkles-outline" size={18} color={colors.brand} />
+              )}
+            </Pressable>
 
             <Text style={styles.label}>Title</Text>
             <TextInput

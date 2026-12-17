@@ -6,6 +6,7 @@ import type {
   ApprovalDocument,
   ApprovalListItem,
   CommentItem,
+  DocumentExtractionResult,
   Organization,
   OrganizationInvitation,
   OrganizationMember,
@@ -188,6 +189,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ token, new_password }),
       }),
+
+    googleLoginUrl: () => `${API_BASE}/auth/google/login`,
+
+    exchangeGoogleCode: (code: string) =>
+      apiRequest<AuthTokenResponse>(
+        '/auth/google/exchange',
+        { method: 'POST', body: JSON.stringify({ code }) },
+        false
+      ),
   },
 
   users: {
@@ -196,6 +206,11 @@ export const api = {
       apiRequest<User>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify(body),
+      }),
+    setPassword: (new_password: string) =>
+      apiRequest<User>('/users/me/set-password', {
+        method: 'POST',
+        body: JSON.stringify({ new_password }),
       }),
   },
 
@@ -393,6 +408,14 @@ export const api = {
       const fd = new FormData();
       fd.append('file', file);
       return apiRequest<ApprovalDocument>(`/approvals/${approvalId}/documents`, {
+        method: 'POST',
+        body: fd,
+      });
+    },
+    extractDocument: (file: File) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return apiRequest<DocumentExtractionResult>('/approvals/extract-document', {
         method: 'POST',
         body: fd,
       });

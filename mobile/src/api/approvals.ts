@@ -2,6 +2,7 @@ import type {
   ApprovalDetail,
   ApprovalListItem,
   CommentItem,
+  DocumentExtractionResult,
   Requirement,
   VerificationChallenge,
 } from '../types/models';
@@ -106,4 +107,16 @@ export const approvalsApi = {
       `/approvals/verification-challenges/${challengeId}/cancel`,
       { method: 'POST' }
     ),
+  extractDocument: (file: { uri: string; name: string; mimeType: string }) => {
+    const fd = new FormData();
+    fd.append('file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType || 'application/pdf',
+    } as unknown as Blob);
+    return apiRequest<DocumentExtractionResult>('/approvals/extract-document', {
+      method: 'POST',
+      body: fd,
+    });
+  },
 };

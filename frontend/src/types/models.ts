@@ -30,6 +30,7 @@ export interface User {
   department: string;
   avatar_url?: string | null;
   is_email_verified: boolean;
+  has_password?: boolean;
   created_at?: string;
 }
 
@@ -288,4 +289,34 @@ export interface VerificationChallenge {
   completed_at?: string | null;
   created_at: string;
   approval?: ApprovalDetail | null;
+}
+
+export interface DocumentExtractionResult {
+  event_details: {
+    title?: string | null;
+    event_type?: string | null;
+    event_date?: string | null;
+    venue?: string | null;
+  };
+  summary: {
+    overview?: string | null;
+    purpose?: string | null;
+    organizing_body?: string | null;
+    faculty_coordinator?: string | null;
+    target_audience?: string | null;
+    expected_attendance?: string | null;
+    programme_highlights?: string[];
+  };
+  important_dates: { label: string; date: string }[];
+  requirements: {
+    category: RequirementCategory;
+    label: string;
+    value: string;
+    quantity?: string | null;
+    estimated_cost?: number | null;
+    responsible_department?: string | null;
+    source_reference: string;
+    notes?: string | null;
+  }[];
+  model_used?: string | null;
 }

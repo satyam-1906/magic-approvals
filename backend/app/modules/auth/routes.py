@@ -1,7 +1,10 @@
 import uuid
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
 
+import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 import jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +26,7 @@ from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
 from app.modules.auth.schemas import (
     ForgotPasswordRequest,
     LoginRequest,
+    OAuthExchangeRequest,
     RefreshRequest,
     RegisterRequest,
     ResetPasswordRequest,
@@ -423,6 +427,202 @@ async def reset_password(payload: ResetPasswordRequest, db: AsyncSession = Depen
     user_res = await db.execute(select(User).where(User.id == record.user_id))
     user = user_res.scalar_one()
     user.password_hash = hash_password(payload.new_password)
+    user.has_password = True
     record.used_at = now
     await db.commit()
     return {"message": "Password updated successfully"}
+
+
+def _oauth_callback_url(request: Request) -> str:
+    url = str(request.url_for("google_callback"))
+    if _is_https_request(request) and url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url
+
+
+@router.get("/google/login")
+async def google_login(request: Request):
+    settings = get_settings()
+    if not settings.OAUTH_WEB_CLIENT_ID or not settings.OAUTH_WEB_CLIENT_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google OAuth is not configured on the server.",
+        )
+
+    state = jwt.encode(
+        {
+            "purpose": "google_oauth_state",
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+        },
+        settings.JWT_SECRET_KEY,
+        algorithm=settings.JWT_ALGORITHM,
+    )
+    params = urlencode(
+        {
+            "client_id": settings.OAUTH_WEB_CLIENT_ID,
+            "redirect_uri": _oauth_callback_url(request),
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+            "access_type": "offline",
+            "prompt": "select_account",
+        }
+    )
+    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+
+
+@router.get("/google/callback", name="google_callback")
+async def google_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    db: AsyncSession = Depends(get_db),
+):
+    settings = get_settings()
+    frontend_login = f"{settings.FRONTEND_URL.rstrip('/')}/login"
+
+    if error or not code or not state:
+        return RedirectResponse(f"{frontend_login}?oauth_error=Google+sign-in+was+cancelled.")
+
+    try:
+        decoded = jwt.decode(
+            state,
+            settings.JWT_SECRET_KEY,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+        if decoded.get("purpose") != "google_oauth_state":
+            raise ValueError("Invalid OAuth state")
+    except Exception:
+        return RedirectResponse(f"{frontend_login}?oauth_error=Invalid+or+expired+OAuth+state.")
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        token_resp = await client.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": settings.OAUTH_WEB_CLIENT_ID,
+                "client_secret": settings.OAUTH_WEB_CLIENT_SECRET,
+                "redirect_uri": _oauth_callback_url(request),
+                "grant_type": "authorization_code",
+            },
+        )
+        if token_resp.status_code >= 400:
+            return RedirectResponse(f"{frontend_login}?oauth_error=Google+token+exchange+failed.")
+        token_data = token_resp.json()
+        google_access = token_data.get("access_token")
+        if not google_access:
+            return RedirectResponse(f"{frontend_login}?oauth_error=Missing+Google+access+token.")
+
+        info_resp = await client.get(
+            "https://www.googleapis.com/oauth2/v2/userinfo",
+            headers={"Authorization": f"Bearer {google_access}"},
+        )
+        if info_resp.status_code >= 400:
+            return RedirectResponse(f"{frontend_login}?oauth_error=Unable+to+fetch+Google+profile.")
+        info = info_resp.json()
+
+    email_norm = (info.get("email") or "").strip().lower()
+    if not email_norm:
+        return RedirectResponse(f"{frontend_login}?oauth_error=Google+account+has+no+email.")
+
+    res = await db.execute(select(User).where(User.email == email_norm))
+    user = res.scalar_one_or_none()
+    if user is None:
+        user = User(
+            email=email_norm,
+            full_name=(info.get("name") or email_norm.split("@")[0]).strip()[:160],
+            password_hash=hash_password(generate_random_token(32)),
+            department="General",
+            avatar_url=info.get("picture"),
+            is_email_verified=True,
+            has_password=False,
+        )
+        db.add(user)
+        await db.flush()
+        db.add(
+            AuditLog(
+                actor_user_id=user.id,
+                action="auth.register_google",
+                resource_type="user",
+                resource_id=str(user.id),
+                ip_address=request.client.host if request.client else None,
+            )
+        )
+    else:
+        if not user.is_active:
+            return RedirectResponse(f"{frontend_login}?oauth_error=Account+is+disabled.")
+        user.is_email_verified = True
+        if not user.avatar_url and info.get("picture"):
+            user.avatar_url = info.get("picture")
+        db.add(
+            AuditLog(
+                actor_user_id=user.id,
+                action="auth.login_google",
+                resource_type="user",
+                resource_id=str(user.id),
+                ip_address=request.client.host if request.client else None,
+            )
+        )
+
+    raw_exchange = generate_random_token()
+    db.add(
+        AuthToken(
+            user_id=user.id,
+            purpose="oauth_exchange",
+            token_hash=hash_token(raw_exchange),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        )
+    )
+    await db.commit()
+    return RedirectResponse(f"{frontend_login}?oauth_code={raw_exchange}")
+
+
+@router.post("/google/exchange", response_model=TokenPairResponse)
+async def google_exchange(
+    payload: OAuthExchangeRequest,
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+):
+    tok_hash = hash_token(payload.code)
+    rec = (
+        await db.execute(
+            select(AuthToken).where(
+                AuthToken.token_hash == tok_hash,
+                AuthToken.purpose == "oauth_exchange",
+            )
+        )
+    ).scalar_one_or_none()
+    now = datetime.now(timezone.utc)
+    if rec is None or rec.used_at is not None or rec.expires_at.replace(tzinfo=timezone.utc) < now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OAuth exchange code is invalid or expired.",
+        )
+
+    user = (await db.execute(select(User).where(User.id == rec.user_id))).scalar_one()
+    rec.used_at = now
+
+    session_id = uuid.uuid4()
+    refresh_tok, refresh_exp = create_refresh_token(str(user.id), str(session_id))
+    db.add(
+        UserSession(
+            id=session_id,
+            user_id=user.id,
+            refresh_token_hash=hash_token(refresh_tok),
+            user_agent=request.headers.get("user-agent"),
+            ip_address=request.client.host if request.client else None,
+            expires_at=refresh_exp,
+        )
+    )
+    await db.commit()
+    await db.refresh(user)
+
+    access_tok = create_access_token(str(user.id), user.email)
+    _set_auth_cookies(response, request, access_tok, refresh_tok)
+    return TokenPairResponse(
+        access_token=access_tok,
+        refresh_token=refresh_tok,
+        user=UserPublic.model_validate(user),
+    )

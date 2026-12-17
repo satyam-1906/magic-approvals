@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeSlash } from '@phosphor-icons/react';
 import { BrandMark } from '../components/ui/BrandMark';
@@ -6,8 +6,47 @@ import { InlineError } from '../components/ui/ErrorState';
 import { useAppState } from '../context/AppStateContext';
 import { api, ApiError } from '../lib/api';
 
+function GoogleOAuthButton() {
+  return (
+    <div className="mt-4">
+      <div className="relative flex items-center justify-center my-3">
+        <div className="h-px w-full bg-[var(--line)]" />
+        <span className="bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--ink-muted)] uppercase">
+          or
+        </span>
+        <div className="h-px w-full bg-[var(--line)]" />
+      </div>
+      <a
+        href={api.auth.googleLoginUrl()}
+        className="flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] active:scale-[0.98] transition"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="#4285F4"
+            d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+          />
+          <path
+            fill="#EA4335"
+            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+          />
+        </svg>
+        <span>Continue with Google</span>
+      </a>
+    </div>
+  );
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { setSession } = useAppState();
 
   const [email, setEmail] = useState('');
@@ -15,6 +54,28 @@ export function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const oauthErr = searchParams.get('oauth_error');
+    if (oauthErr) {
+      setError(oauthErr);
+      return;
+    }
+    const code = searchParams.get('oauth_code');
+    if (!code) return;
+    setLoading(true);
+    setError('');
+    api.auth
+      .exchangeGoogleCode(code)
+      .then((res) => {
+        setSession(res.access_token, res.refresh_token, res.user);
+        navigate('/org', { replace: true });
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : 'Google sign-in failed.');
+      })
+      .finally(() => setLoading(false));
+  }, [searchParams, setSession, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +196,8 @@ export function LoginPage() {
               {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
+
+          <GoogleOAuthButton />
 
           <p className="mt-5 text-center text-xs text-[var(--ink-secondary)]">
             New to Magic Approvals?{' '}
@@ -313,6 +376,8 @@ export function RegisterPage() {
               {loading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
+
+          <GoogleOAuthButton />
 
           <p className="mt-4 text-center text-xs text-[var(--ink-secondary)]">
             Already have an account?{' '}

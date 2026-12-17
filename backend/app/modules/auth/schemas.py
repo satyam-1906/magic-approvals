@@ -34,6 +34,10 @@ class ResetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class OAuthExchangeRequest(BaseModel):
+    code: str
+
+
 class UserPublic(BaseModel):
     id: uuid.UUID
     email: EmailStr
@@ -41,6 +45,7 @@ class UserPublic(BaseModel):
     department: str
     avatar_url: Optional[str] = None
     is_email_verified: bool
+    has_password: bool = True
     created_at: datetime
 
     model_config = {"from_attributes": True}
