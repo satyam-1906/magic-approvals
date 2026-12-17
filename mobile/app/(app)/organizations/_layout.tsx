@@ -1,14 +1,15 @@
 import { Stack } from 'expo-router';
-import { colors } from '../../../src/theme/tokens';
+import { useThemeStore } from '../../../src/store/themeStore';
 
 export default function OrganizationsLayout() {
+  const theme = useThemeStore((s) => s.colors);
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.ink,
+        headerStyle: { backgroundColor: theme.surface },
+        headerTintColor: theme.ink,
         headerTitleStyle: { fontWeight: '700' },
-        contentStyle: { backgroundColor: colors.canvas },
+        contentStyle: { backgroundColor: theme.canvas },
       }}
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />

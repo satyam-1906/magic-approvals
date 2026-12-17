@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { usersApi } from '../src/api/users';
 import { getSecureTokens, useAuthStore } from '../src/store/authStore';
+import { useThemeStore } from '../src/store/themeStore';
 import { colors, radius, spacing } from '../src/theme/tokens';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
@@ -53,6 +54,11 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   const { setUser, clearSession, setRestoring, loadSavedOrgId } = useAuthStore();
+  const { mode, colors: themeColors, loadSavedTheme } = useThemeStore();
+
+  useEffect(() => {
+    void loadSavedTheme();
+  }, [loadSavedTheme]);
 
   useEffect(() => {
     let mounted = true;
@@ -82,10 +88,10 @@ export default function RootLayout() {
   }, [clearSession, loadSavedOrgId, setRestoring, setUser]);
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: themeColors.canvas }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
+          <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="index" />
             <Stack.Screen name="(auth)" />

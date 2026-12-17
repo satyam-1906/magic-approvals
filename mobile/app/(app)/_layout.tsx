@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { notificationsApi } from '../../src/api/notifications';
 import { useAuthStore } from '../../src/store/authStore';
-import { colors } from '../../src/theme/tokens';
+import { useThemeStore } from '../../src/store/themeStore';
 
 export default function AppTabsLayout() {
   const { isAuthenticated, isRestoring } = useAuthStore();
+  const theme = useThemeStore((s) => s.colors);
 
   const { data: notifications } = useQuery({
     queryKey: ['notifications'],
@@ -26,11 +27,11 @@ export default function AppTabsLayout() {
       initialRouteName="dashboard"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.inkMuted,
+        tabBarActiveTintColor: theme.brand,
+        tabBarInactiveTintColor: theme.inkMuted,
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          backgroundColor: theme.surface,
+          borderTopColor: theme.border,
           height: 62,
           paddingBottom: 8,
           paddingTop: 6,
