@@ -23,6 +23,7 @@
     },
     "android": {
       "package": "com.magicapprovals.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#F5F7FA"
