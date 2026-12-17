@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -31,6 +33,19 @@ export default function NotificationsScreen() {
     },
   });
 
+  const markAllMutation = useMutation({
+    mutationFn: () => notificationsApi.markAllRead(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (err) => {
+      Alert.alert(
+        'Error',
+        err instanceof ApiError ? err.message : 'Unable to mark all notifications as read.'
+      );
+    },
+  });
+
   const handlePress = (item: NotificationItem) => {
     if (!item.is_read) {
       markReadMutation.mutate(item.id);
@@ -57,13 +72,28 @@ export default function NotificationsScreen() {
     );
   }
 
+  const unreadCount = (notifQuery.data ?? []).filter((n) => !n.is_read).length;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Notifications</Text>
-        <Text style={styles.subtitle}>
-          {(notifQuery.data ?? []).filter((n) => !n.is_read).length} unread
-        </Text>
+        <View>
+          <Text style={styles.title}>Notifications</Text>
+          <Text style={styles.subtitle}>{unreadCount} unread</Text>
+        </View>
+        {unreadCount > 0 && (
+          <Pressable
+            style={styles.markAllBtn}
+            disabled={markAllMutation.isPending}
+            onPress={() => markAllMutation.mutate()}
+          >
+            {markAllMutation.isPending ? (
+              <ActivityIndicator color={colors.brand} size="small" />
+            ) : (
+              <Text style={styles.markAllText}>Mark all read</Text>
+            )}
+          </Pressable>
+        )}
       </View>
 
       <FlatList
@@ -106,12 +136,24 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
     backgroundColor: colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  markAllBtn: {
+    backgroundColor: colors.brandSoft,
+    paddingHorizontal: spacing[3],
+    paddingVertical: 7,
+    borderRadius: radius.md,
+    minWidth: 100,
+    alignItems: 'center',
+  },
+  markAllText: { fontSize: 12, fontWeight: '700', color: colors.brand },
   title: { fontSize: 22, fontWeight: '700', color: colors.textPrimary },
   subtitle: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
   list: { padding: spacing[4], gap: spacing[3] },

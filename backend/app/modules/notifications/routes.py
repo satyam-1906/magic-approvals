@@ -4,7 +4,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -63,6 +63,20 @@ async def mark_notification_read(
     await db.commit()
     await db.refresh(row)
     return NotificationOut.model_validate(row)
+
+
+@router.post("/mark-all-read", status_code=status.HTTP_200_OK)
+async def mark_all_notifications_read(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await db.execute(
+        update(Notification)
+        .where(Notification.user_id == current_user.id, Notification.is_read.is_(False))
+        .values(is_read=True)
+    )
+    await db.commit()
+    return {"status": "ok"}
 
 
 class DeviceTokenRequest(BaseModel):

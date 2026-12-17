@@ -8,6 +8,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
+import { CustomDatePicker } from '../components/ui/CustomDatePicker';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
@@ -433,13 +434,11 @@ export function ApprovalsListPage() {
                   >
                     Proposed Event Date
                   </label>
-                  <input
+                  <CustomDatePicker
                     id="new-apr-date"
-                    type="text"
                     value={newDate}
-                    onChange={(e) => setNewDate(e.target.value)}
-                    placeholder="e.g., 24-25 Jan 2026"
-                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                    onChange={setNewDate}
+                    placeholder="Select event date"
                   />
                 </div>
               </div>
@@ -489,9 +488,12 @@ export function ApprovalsListPage() {
                 <button
                   type="submit"
                   disabled={creating || categories.length === 0}
-                  className="h-9 rounded-lg bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
                 >
-                  {creating ? 'Creating...' : 'Create Approval'}
+                  {creating && (
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  )}
+                  <span>{creating ? 'Creating...' : 'Create Approval'}</span>
                 </button>
               </div>
             </form>

@@ -7,6 +7,10 @@ export const notificationsApi = {
     apiRequest<NotificationItem>(`/notifications/${notificationId}/read`, {
       method: 'PATCH',
     }),
+  markAllRead: () =>
+    apiRequest<{ status: string }>('/notifications/mark-all-read', {
+      method: 'POST',
+    }),
   registerDeviceToken: (expo_push_token: string, platform: string) =>
     apiRequest<{ status: string }>('/notifications/device-token', {
       method: 'POST',

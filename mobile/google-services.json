@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "513781594906",
+    "project_id": "magic-approvals",
+    "storage_bucket": "magic-approvals.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:513781594906:android:8a7a9c881abdb59a0fcaa3",
+        "android_client_info": {
+          "package_name": "com.magicapprovals.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMfWpTewqDIEAJhYO-aEyy1btSUPTbCtw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

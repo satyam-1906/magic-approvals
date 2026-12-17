@@ -11,7 +11,7 @@ interface ConfirmModalProps {
   commentLabel?: string;
   commentPlaceholder?: string;
   onCancel: () => void;
-  onConfirm: (comment: string) => void;
+  onConfirm: (comment: string) => Promise<void> | void;
 }
 
 export function ConfirmModal({
@@ -28,29 +28,36 @@ export function ConfirmModal({
 }: ConfirmModalProps) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setComment('');
       setError('');
+      setSubmitting(false);
       return;
     }
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape' && !submitting) onCancel();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onCancel]);
+  }, [open, onCancel, submitting]);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (requireComment && !comment.trim()) {
       setError('Please provide a brief reason before confirming this decision.');
       return;
     }
-    onConfirm(comment);
+    setSubmitting(true);
+    try {
+      await onConfirm(comment);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const confirmBtnClass =
@@ -119,15 +126,20 @@ export function ConfirmModal({
             <button
               type="button"
               onClick={onCancel}
-              className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] active:scale-[0.98] transition"
+              disabled={submitting}
+              className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] active:scale-[0.98] transition disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className={`h-9 rounded-lg px-4 text-sm font-medium active:scale-[0.98] transition ${confirmBtnClass}`}
+              disabled={submitting}
+              className={`inline-flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium active:scale-[0.98] transition disabled:opacity-65 ${confirmBtnClass}`}
             >
-              {confirmLabel}
+              {submitting && (
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              )}
+              <span>{submitting ? 'Processing...' : confirmLabel}</span>
             </button>
           </div>
         </form>

@@ -28,7 +28,8 @@
         "backgroundColor": "#F5F7FA"
       },
       "permissions": [
-        "android.permission.INTERNET"
+        "android.permission.INTERNET",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "plugins": [

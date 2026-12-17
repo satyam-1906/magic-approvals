@@ -369,7 +369,11 @@ export default function OrganizationSettingsScreen() {
                 )
               }
             >
-              <Text style={styles.deleteBtnText}>Delete Organization</Text>
+              {deleteOrgMutation.isPending ? (
+                <ActivityIndicator color={colors.danger} />
+              ) : (
+                <Text style={styles.deleteBtnText}>Delete Organization</Text>
+              )}
             </Pressable>
           </View>
         )}

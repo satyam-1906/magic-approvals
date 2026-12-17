@@ -31,6 +31,7 @@ export function OrganizationSettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   // New Approval Category modal state
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -177,6 +178,7 @@ export function OrganizationSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orgId) return;
+    setSavingSettings(true);
     setSaveError('');
     try {
       await api.organizations.update(orgId, { name, institution, description });
@@ -195,6 +197,8 @@ export function OrganizationSettingsPage() {
       setSaveError(
         err instanceof Error ? err.message : 'Unable to save settings.'
       );
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -344,9 +348,13 @@ export function OrganizationSettingsPage() {
               {isAdmin ? (
                 <button
                   type="submit"
-                  className="h-9 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
+                  disabled={savingSettings}
+                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
                 >
-                  Save Changes
+                  {savingSettings && (
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  )}
+                  <span>{savingSettings ? 'Saving...' : 'Save Changes'}</span>
                 </button>
               ) : (
                 <span className="text-xs text-[var(--ink-muted)]">

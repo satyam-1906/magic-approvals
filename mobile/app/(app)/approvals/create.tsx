@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../src/api/approvals';
 import { documentsApi } from '../../../src/api/documents';
 import { organizationsApi } from '../../../src/api/organizations';
+import { CustomDatePicker } from '../../../src/components/CustomDatePicker';
 import { useAuthStore } from '../../../src/store/authStore';
 import { colors, radius, spacing } from '../../../src/theme/tokens';
 import type { RequirementCategory } from '../../../src/types/models';
@@ -267,12 +268,10 @@ export default function CreateApprovalScreen() {
               placeholderTextColor={colors.inkMuted}
             />
             <Text style={styles.label}>Event Date</Text>
-            <TextInput
-              style={styles.input}
+            <CustomDatePicker
               value={eventDate}
-              onChangeText={setEventDate}
-              placeholder="e.g., 24-25 Jan 2026"
-              placeholderTextColor={colors.inkMuted}
+              onChange={setEventDate}
+              placeholder="Select event date"
             />
             <Text style={styles.label}>Venue</Text>
             <TextInput

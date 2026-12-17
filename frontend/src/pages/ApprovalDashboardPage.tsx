@@ -70,6 +70,7 @@ export function ApprovalDashboardPage() {
   });
   const [savingDraft, setSavingDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [resubmitting, setResubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -244,6 +245,7 @@ export function ApprovalDashboardPage() {
 
   const handleSubmitOrResubmit = async (isResubmit: boolean) => {
     if (!approval) return;
+    setResubmitting(true);
     setActionError(null);
     try {
       const updated = isResubmit
@@ -259,6 +261,8 @@ export function ApprovalDashboardPage() {
       setActionError(
         err instanceof Error ? err.message : 'Unable to submit request.'
       );
+    } finally {
+      setResubmitting(false);
     }
   };
 
@@ -709,11 +713,16 @@ export function ApprovalDashboardPage() {
             {approval.status === 'changes_requested' && isApprovalOwner && (
               <button
                 type="button"
+                disabled={resubmitting}
                 onClick={() => void handleSubmitOrResubmit(true)}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)]"
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
               >
-                <PaperPlaneTilt size={16} weight="bold" />
-                <span>Resubmit Request</span>
+                {resubmitting ? (
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  <PaperPlaneTilt size={16} weight="bold" />
+                )}
+                <span>{resubmitting ? 'Resubmitting...' : 'Resubmit Request'}</span>
               </button>
             )}
 
