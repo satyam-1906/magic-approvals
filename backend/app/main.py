@@ -20,6 +20,7 @@ from app.modules.metrics.routes import router as metrics_router
 from app.modules.notifications.routes import router as notifications_router
 from app.modules.organizations.routes import router as organizations_router
 from app.modules.signatures.routes import router as signatures_router
+from app.modules.users.deletion_service import account_deletion_worker_loop
 from app.modules.users.routes import router as users_router
 
 settings = get_settings()
@@ -71,12 +72,19 @@ async def lifespan(_app: FastAPI):
             _resolve_keepalive_url(),
         )
 
+    deletion_worker_task = None
+    if settings.APP_ENV.lower() != "test":
+        deletion_worker_task = asyncio.create_task(account_deletion_worker_loop())
+
     try:
         yield
     finally:
         if keepalive_task is not None:
             keepalive_task.cancel()
             await asyncio.gather(keepalive_task, return_exceptions=True)
+        if deletion_worker_task is not None:
+            deletion_worker_task.cancel()
+            await asyncio.gather(deletion_worker_task, return_exceptions=True)
         await redis_client.close()
 
 

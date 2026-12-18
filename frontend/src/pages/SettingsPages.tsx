@@ -755,13 +755,23 @@ export function OrganizationSettingsPage() {
 }
 
 export function PersonalSettingsPage() {
-  const { user, setUser, personalSettings, updatePersonalSettings } =
+  const navigate = useNavigate();
+  const { user, setUser, logout, personalSettings, updatePersonalSettings } =
     useAppState();
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [department, setDepartment] = useState(user?.department ?? '');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+
+  const [checkingDelete, setCheckingDelete] = useState(false);
+  const [soloAdminOrgs, setSoloAdminOrgs] = useState<
+    Array<{ id: string; name: string; short_code: string }>
+  >([]);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -779,6 +789,55 @@ export function PersonalSettingsPage() {
       setError(err instanceof Error ? err.message : 'Unable to update profile.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleInitiateDeleteAccount = async () => {
+    setCheckingDelete(true);
+    setDeleteError('');
+    setSoloAdminOrgs([]);
+    try {
+      const check = await api.users.checkDeleteAccount();
+      if (!check.can_delete) {
+        setSoloAdminOrgs(check.solo_admin_organizations);
+        return;
+      }
+      if (!check.has_password) {
+        setDeleteError(
+          'Please set a password for your account first before confirming account deletion.'
+        );
+        return;
+      }
+      setDeletePassword('');
+      setShowDeleteModal(true);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Unable to verify account deletion eligibility.'
+      );
+    } finally {
+      setCheckingDelete(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletePassword.trim()) {
+      setDeleteError('Please enter your password to confirm.');
+      return;
+    }
+    setDeletingAccount(true);
+    setDeleteError('');
+    try {
+      await api.users.deleteAccount(deletePassword);
+      setShowDeleteModal(false);
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'Unable to delete account.'
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -912,7 +971,118 @@ export function PersonalSettingsPage() {
             </div>
           </div>
         </section>
+
+        <section className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--danger)]">
+                Delete Account
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)] max-w-xl">
+                Schedule permanent deletion of your account. Organization ownership will be transferred to another admin, you will be removed from those teams, and all account data will be permanently erased after 90 days.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleInitiateDeleteAccount}
+              disabled={checkingDelete}
+              className="h-9 shrink-0 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] px-4 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white transition disabled:opacity-60"
+            >
+              <Trash size={14} weight="bold" />
+              {checkingDelete ? 'Checking...' : 'Delete Account'}
+            </button>
+          </div>
+
+          {deleteError && <InlineError message={deleteError} />}
+
+          {soloAdminOrgs.length > 0 && (
+            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-4 space-y-2">
+              <div className="text-xs font-semibold text-[var(--ink)]">
+                Action required: Appoint another admin first
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                You are currently the only admin in the following organization(s). Please promote another member to Admin before deleting your account:
+              </p>
+              <ul className="space-y-1.5 pt-1">
+                {soloAdminOrgs.map((org) => (
+                  <li key={org.id} className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--ink)]">
+                      {org.name} ({org.short_code})
+                    </span>
+                    <Link
+                      to={`/org/${org.id}/team`}
+                      className="font-semibold text-[var(--brand)] hover:underline"
+                    >
+                      Manage Team
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
       </main>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleConfirmDeleteAccount}
+            className="w-full max-w-md rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[var(--danger)]">
+                Confirm Account Deletion
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                className="rounded-lg p-1 text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              Enter your password to confirm. Ownership of your admin organizations will be transferred, you will be removed from those teams, and your account will be permanently deleted in 90 days.
+            </p>
+            {deleteError && <InlineError message={deleteError} />}
+            <div>
+              <label
+                htmlFor="delete-account-password"
+                className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+              >
+                Password
+              </label>
+              <input
+                id="delete-account-password"
+                type="password"
+                autoFocus
+                required
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Enter your account password"
+                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+              />
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowDeleteModal(false)}
+                disabled={deletingAccount}
+                className="h-9 rounded-xl border border-[var(--line)] px-4 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deletingAccount}
+                className="h-9 rounded-xl bg-[var(--danger)] px-4 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              >
+                {deletingAccount ? 'Deleting...' : 'Confirm Delete Account'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

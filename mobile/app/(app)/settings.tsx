@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -35,6 +36,13 @@ export default function PersonalSettingsScreen() {
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [department, setDepartment] = useState(user?.department ?? '');
   const [signingOut, setSigningOut] = useState(false);
+  const [checkingDelete, setCheckingDelete] = useState(false);
+  const [soloAdminOrgs, setSoloAdminOrgs] = useState<
+    Array<{ id: string; name: string; short_code: string }>
+  >([]);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   const prefsQuery = useQuery({
     queryKey: ['notification-preferences'],
@@ -82,6 +90,61 @@ export default function PersonalSettingsScreen() {
       await clearSession();
       setSigningOut(false);
       router.replace('/(auth)/login');
+    }
+  };
+
+  const handleInitiateDeleteAccount = async () => {
+    setCheckingDelete(true);
+    setSoloAdminOrgs([]);
+    try {
+      const check = await usersApi.checkDeleteAccount();
+      if (!check.can_delete) {
+        setSoloAdminOrgs(check.solo_admin_organizations);
+        const names = check.solo_admin_organizations.map((o) => o.name).join(', ');
+        Alert.alert(
+          'Appoint Another Admin First',
+          `You are the only admin in: ${names}. Please make another member an admin in those organizations before deleting your account.`
+        );
+        return;
+      }
+      if (!check.has_password) {
+        Alert.alert(
+          'Password Required',
+          'Please set a password for your account on the web workspace before confirming account deletion.'
+        );
+        return;
+      }
+      setDeletePassword('');
+      setShowDeleteModal(true);
+    } catch (err) {
+      Alert.alert(
+        'Check Failed',
+        err instanceof ApiError ? err.message : 'Unable to verify account deletion eligibility.'
+      );
+    } finally {
+      setCheckingDelete(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (!deletePassword.trim()) {
+      Alert.alert('Password Required', 'Please enter your password to confirm.');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await unregisterPushTokenAsync().catch(() => undefined);
+      await usersApi.deleteAccount(deletePassword);
+      setShowDeleteModal(false);
+      await clearSession();
+      router.replace('/(auth)/login');
+    } catch (err) {
+      Alert.alert(
+        'Deletion Failed',
+        err instanceof ApiError ? err.message : 'Unable to delete account.'
+      );
+    } finally {
+      setDeletingAccount(false);
     }
   };
 
@@ -273,7 +336,128 @@ export default function PersonalSettingsScreen() {
             )}
           </Pressable>
         </View>
+
+        {/* Delete Account */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.danger },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.danger }]}>Delete Account</Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            Schedule permanent deletion of your account. Organization ownership will be transferred to another admin, you will be removed from those teams, and all account data will be permanently erased after 90 days.
+          </Text>
+
+          {soloAdminOrgs.length > 0 && (
+            <View
+              style={{
+                borderRadius: radius.md,
+                padding: spacing[3],
+                backgroundColor: theme.surfaceSubtle,
+                borderWidth: 1,
+                borderColor: theme.border,
+                gap: spacing[1],
+              }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '600', color: theme.textPrimary }}>
+                Appoint another admin first in:
+              </Text>
+              {soloAdminOrgs.map((org) => (
+                <Text key={org.id} style={{ fontSize: 12, color: theme.textSecondary }}>
+                  • {org.name} ({org.short_code})
+                </Text>
+              ))}
+            </View>
+          )}
+
+          <Pressable
+            style={[
+              styles.logoutBtn,
+              { backgroundColor: theme.dangerBg, borderColor: theme.danger },
+            ]}
+            disabled={checkingDelete}
+            onPress={handleInitiateDeleteAccount}
+          >
+            {checkingDelete ? (
+              <ActivityIndicator color={theme.danger} />
+            ) : (
+              <Text style={[styles.logoutText, { color: theme.danger }]}>Delete Account</Text>
+            )}
+          </Pressable>
+        </View>
       </ScrollView>
+
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            justifyContent: 'center',
+            padding: spacing[4],
+          }}
+        >
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.surface, borderColor: theme.border, padding: spacing[5] },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: theme.danger }]}>
+              Confirm Account Deletion
+            </Text>
+            <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+              Enter your password to confirm. Ownership of your admin organizations will be transferred, you will be removed from those teams, and your account will be permanently deleted in 90 days.
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  borderColor: theme.border,
+                  color: theme.textPrimary,
+                  backgroundColor: theme.surfaceSubtle,
+                },
+              ]}
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              placeholder="Enter your password"
+              placeholderTextColor={theme.textMuted}
+              secureTextEntry
+            />
+            <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: spacing[2] }}>
+              <Pressable
+                style={[
+                  styles.logoutBtn,
+                  { flex: 1, borderColor: theme.border, backgroundColor: theme.surfaceSubtle },
+                ]}
+                disabled={deletingAccount}
+                onPress={() => setShowDeleteModal(false)}
+              >
+                <Text style={{ fontWeight: '600', color: theme.textPrimary }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.logoutBtn,
+                  { flex: 1, borderColor: theme.danger, backgroundColor: theme.danger },
+                ]}
+                disabled={deletingAccount}
+                onPress={handleConfirmDeleteAccount}
+              >
+                {deletingAccount ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={{ fontWeight: '600', color: '#FFFFFF' }}>Confirm Delete</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

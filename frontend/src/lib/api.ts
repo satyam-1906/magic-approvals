@@ -212,6 +212,22 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ new_password }),
       }),
+    checkDeleteAccount: () =>
+      apiRequest<{
+        can_delete: boolean;
+        has_password: boolean;
+        solo_admin_organizations: Array<{ id: string; name: string; short_code: string }>;
+      }>('/users/me/delete-account/check'),
+    deleteAccount: (password: string) =>
+      apiRequest<{
+        status: string;
+        account_id: string;
+        timer_days: number;
+        message: string;
+      }>('/users/me/delete-account', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      }),
   },
 
   organizations: {
