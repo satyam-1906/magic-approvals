@@ -10,3 +10,4 @@ backend/__pycache__/
 .pytest_cache/
 backend/keys/*.pem
 backend/*.db
+mobile/google-services.json
