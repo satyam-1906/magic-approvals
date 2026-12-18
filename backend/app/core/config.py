@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     APP_DEBUG: bool = True
     APP_BASE_URL: str = "http://localhost:8000"
     FRONTEND_URL: str = "http://localhost:5173"
-    CORS_ORIGINS: str = "https://magic-approvals.onrender.com,http://localhost:5173,http://localhost:3000"
+    CORS_ORIGINS: str = "https://www.magicapprovals.in,https://magicapprovals.in,https://magic-approvals.onrender.com,http://localhost:5173,http://localhost:3000"
 
     API_V1_PREFIX: str = "/api/v1"
     LOG_LEVEL: str = "INFO"
