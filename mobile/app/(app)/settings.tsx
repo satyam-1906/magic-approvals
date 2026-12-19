@@ -346,7 +346,7 @@ export default function PersonalSettingsScreen() {
         >
           <Text style={[styles.sectionTitle, { color: theme.danger }]}>Delete Account</Text>
           <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
-            Schedule permanent deletion of your account. Organization ownership will be transferred to another admin, you will be removed from those teams, and all account data will be permanently erased after 90 days.
+            Immediately anonymise your account, remove your profile picture, and revoke all sessions while preserving verifiable institutional signatures. A restricted legal retention copy is destroyed after 180 days.
           </Text>
 
           {soloAdminOrgs.length > 0 && (
@@ -412,7 +412,7 @@ export default function PersonalSettingsScreen() {
               Confirm Account Deletion
             </Text>
             <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
-              Enter your password to confirm. Ownership of your admin organizations will be transferred, you will be removed from those teams, and your account will be permanently deleted in 90 days.
+              Enter your password to confirm. Your account will be anonymised immediately, organization ownership will be transferred, your profile picture and queued emails will be removed, and a restricted legal copy will be purged in 180 days.
             </Text>
             <TextInput
               style={[

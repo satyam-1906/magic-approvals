@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeSlash } from '@phosphor-icons/react';
 import { BrandMark } from '../components/ui/BrandMark';
+import { CustomDatePicker } from '../components/ui/CustomDatePicker';
 import { InlineError } from '../components/ui/ErrorState';
 import { useAppState } from '../context/AppStateContext';
 import { api, ApiError } from '../lib/api';
+import { calculateAgeFromDateKey, parseEventDateKeys } from '../utils/calendarDate';
 
 function GoogleOAuthButton() {
   return (
@@ -46,6 +48,7 @@ function GoogleOAuthButton() {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const { setSession } = useAppState();
 
@@ -53,7 +56,9 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(
+    () => (location.state as { notice?: string } | null)?.notice ?? ''
+  );
 
   useEffect(() => {
     const oauthErr = searchParams.get('oauth_error');
@@ -221,6 +226,8 @@ export function RegisterPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('');
+  const [dob, setDob] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -236,6 +243,21 @@ export function RegisterPage() {
       setError('Please enter a valid institutional email.');
       return;
     }
+    const dobKeys = parseEventDateKeys(dob);
+    const dobIso = dobKeys[0];
+    if (!dobIso) {
+      setError('Please select your Date of Birth.');
+      return;
+    }
+    const age = calculateAgeFromDateKey(dobIso);
+    if (age === null || age < 18) {
+      setError('You must be 18 or older to consent.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setError('You must confirm you are 18+ and agree to the Terms of Service and Privacy Policy.');
+      return;
+    }
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
@@ -248,6 +270,8 @@ export function RegisterPage() {
         email: email.trim(),
         password,
         department: department.trim() || 'General',
+        date_of_birth: dobIso,
+        accepted_terms: acceptedTerms,
       });
       setSession(res.access_token, res.refresh_token, res.user);
       navigate('/org');
@@ -340,6 +364,17 @@ export function RegisterPage() {
             </div>
 
             <div>
+              <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                Date of Birth
+              </label>
+              <CustomDatePicker
+                value={dob}
+                onChange={setDob}
+                placeholder="Select your date of birth"
+              />
+            </div>
+
+            <div>
               <label
                 htmlFor="reg-password"
                 className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
@@ -367,6 +402,18 @@ export function RegisterPage() {
                 </button>
               </div>
             </div>
+
+            <label className="flex items-start gap-2.5 pt-1 text-xs text-[var(--ink-secondary)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)] accent-[var(--brand)]"
+              />
+              <span>
+                I am 18+ and I agree to the Terms of Service and Privacy Policy.
+              </span>
+            </label>
 
             <button
               type="submit"

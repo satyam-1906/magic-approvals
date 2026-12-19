@@ -113,6 +113,20 @@ async def register(
     db: AsyncSession = Depends(get_db),
 ):
     await _rate_limit_auth(request, "register")
+    today = datetime.now(timezone.utc).date()
+    dob = payload.date_of_birth
+    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+    if age < 18:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must be 18 or older to consent.",
+        )
+    if not payload.accepted_terms:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must confirm that you are 18+ and agree to the Terms of Service and Privacy Policy.",
+        )
+
     email_norm = payload.email.strip().lower()
 
     existing = await db.execute(select(User).where(User.email == email_norm))
@@ -128,6 +142,8 @@ async def register(
         password_hash=hash_password(payload.password),
         department=payload.department.strip() or "General",
         is_email_verified=False,
+        date_of_birth=payload.date_of_birth,
+        tos_accepted_at=datetime.now(timezone.utc),
     )
     db.add(user)
     await db.flush()

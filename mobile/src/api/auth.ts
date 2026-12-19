@@ -7,6 +7,8 @@ export const authApi = {
     email: string;
     password: string;
     department: string;
+    date_of_birth: string;
+    accepted_terms: boolean;
   }) =>
     apiRequest<AuthTokenResponse>(
       '/auth/register',

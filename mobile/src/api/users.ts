@@ -25,7 +25,8 @@ export const usersApi = {
     apiRequest<{
       status: string;
       account_id: string;
-      timer_days: number;
+      destruction_date: string;
+      retention_days: number;
       message: string;
     }>('/users/me/delete-account', {
       method: 'POST',

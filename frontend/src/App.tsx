@@ -11,6 +11,7 @@ import {
   ResetPasswordPage,
 } from './pages/AuthPages';
 import { LandingPage } from './pages/LandingPage';
+import { OrganizationCalendarPage } from './pages/OrganizationCalendarPage';
 import { OrganizationDashboardPage } from './pages/OrganizationDashboardPage';
 import { OrganizationHubPage } from './pages/OrganizationHubPage';
 import { OrganizationMetricsPage } from './pages/OrganizationMetricsPage';
@@ -67,6 +68,14 @@ export function App() {
               element={
                 <RequireAuth>
                   <ApprovalsListPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/org/:orgId/calendar"
+              element={
+                <RequireAuth>
+                  <OrganizationCalendarPage />
                 </RequireAuth>
               }
             />

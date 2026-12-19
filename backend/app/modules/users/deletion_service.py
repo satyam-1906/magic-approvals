@@ -5,34 +5,24 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Tuple
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
 from app.core.permissions import ORG_ADMIN_ROLES, resolve_effective_permissions
 from app.core.security import verify_password
-from app.modules.approvals.models import (
-    ActivityLog,
-    Approval,
-    ApprovalDecision,
-    ApprovalDocument,
-    ApprovalWorkflowStep,
-    Comment,
-    DecisionVerificationChallenge,
-)
-from app.modules.notifications.models import AuditLog, Notification
+from app.integrations.cloudinary.service import delete_public_media
+from app.modules.approvals.models import ActivityLog, ApprovalWorkflowStep
+from app.modules.notifications.models import Notification, NotificationOutbox
 from app.modules.organizations.models import (
-    ApprovalCategory,
     Invitation,
     Organization,
-    OrganizationAccessCategory,
     OrganizationMembership,
 )
-from app.modules.signatures.models import DigitalSignature
 from app.modules.users.models import (
-    AccountDeletionQueue,
     AuthToken,
     DevicePushToken,
+    LegalRetentionRecord,
     User,
     UserSession,
     utcnow,
@@ -40,6 +30,7 @@ from app.modules.users.models import (
 
 logger = logging.getLogger(__name__)
 IST = timezone(timedelta(hours=5, minutes=30))
+LEGAL_RETENTION_DAYS = 180
 
 
 def _is_admin_membership(membership: OrganizationMembership) -> bool:
@@ -131,7 +122,13 @@ async def request_account_deletion(
     user: User,
     password: str,
     db: AsyncSession,
-) -> AccountDeletionQueue:
+) -> LegalRetentionRecord:
+    """
+    Immediately anonymise the user into a tombstone row (preserving approvals, comments,
+    documents, decisions, and verifiable RSA-PSS signatures), store a 180-day restricted
+    legal copy, remove Cloudinary avatar and outbox rows, transfer admin org ownership,
+    and replace denormalized text names with 'Deleted user'.
+    """
     solo_orgs, transferable = await _find_admin_orgs_and_replacements(user.id, db)
     if solo_orgs:
         names = ", ".join(o["name"] for o in solo_orgs)
@@ -155,7 +152,13 @@ async def request_account_deletion(
             detail="Incorrect password. Account deletion cancelled.",
         )
 
-    # Transfer ownership of organizations where user is admin/owner and remove user from those teams
+    now = utcnow()
+    destruction_date = now + timedelta(days=LEGAL_RETENTION_DAYS)
+    original_email = user.email
+    original_full_name = user.full_name
+    original_department = user.department
+
+    # 1. Transfer ownership of admin organizations and remove user from those teams
     for org, replacement_admin in transferable:
         if org.created_by == user.id:
             org.created_by = replacement_admin.user_id
@@ -166,151 +169,113 @@ async def request_account_deletion(
             )
         )
 
-    # Deactivate account and revoke all active sessions immediately
-    user.is_active = False
+    # Remove any remaining memberships & pending invitations for this email
+    await db.execute(delete(OrganizationMembership).where(OrganizationMembership.user_id == user.id))
+    await db.execute(
+        delete(Invitation).where(func.lower(Invitation.email) == original_email.lower())
+    )
+
+    # 2. Store 180-day legal retention copy
+    existing_legal = await db.execute(
+        select(LegalRetentionRecord).where(LegalRetentionRecord.account_id == user.id)
+    )
+    legal_record = existing_legal.scalar_one_or_none()
+    if legal_record is None:
+        legal_record = LegalRetentionRecord(
+            account_id=user.id,
+            original_email=original_email,
+            original_full_name=original_full_name,
+            original_department=original_department,
+            deleted_at=now,
+            destruction_date=destruction_date,
+        )
+        db.add(legal_record)
+    else:
+        legal_record.original_email = original_email
+        legal_record.original_full_name = original_full_name
+        legal_record.original_department = original_department
+        legal_record.deleted_at = now
+        legal_record.destruction_date = destruction_date
+
+    # 3. Replace denormalized text names with "Deleted user" (keep approvals, comments, docs, decisions, signatures)
+    await db.execute(
+        update(ActivityLog)
+        .where(ActivityLog.actor_id == user.id)
+        .values(actor_name="Deleted user", actor_role="Deleted user")
+    )
+    await db.execute(
+        update(ApprovalWorkflowStep)
+        .where(ApprovalWorkflowStep.reviewer_user_id == user.id)
+        .values(reviewer_name="Deleted user")
+    )
+
+    # 4. Remove email-queue rows for that address and user notifications/tokens/sessions
+    await db.execute(
+        delete(NotificationOutbox).where(
+            func.lower(NotificationOutbox.recipient_email) == original_email.lower()
+        )
+    )
+    await db.execute(delete(Notification).where(Notification.user_id == user.id))
+    await db.execute(delete(AuthToken).where(AuthToken.user_id == user.id))
     await db.execute(
         update(UserSession)
         .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
-        .values(revoked_at=utcnow())
+        .values(revoked_at=now)
     )
-    await db.execute(
-        update(DevicePushToken)
-        .where(DevicePushToken.user_id == user.id)
-        .values(is_active=False)
-    )
+    await db.execute(delete(DevicePushToken).where(DevicePushToken.user_id == user.id))
 
-    existing = await db.execute(
-        select(AccountDeletionQueue).where(AccountDeletionQueue.account_id == user.id)
-    )
-    entry = existing.scalar_one_or_none()
-    if entry is None:
-        entry = AccountDeletionQueue(account_id=user.id, timer=90)
-        db.add(entry)
-    else:
-        entry.timer = 90
+    # 5. Remove Cloudinary profile picture
+    delete_public_media(folder="avatars", public_id=str(user.id))
+
+    # 6. Anonymise the tombstone user row immediately (unique placeholder email frees original email)
+    user.email = f"deleted_{user.id}@deleted.local"
+    user.full_name = "Deleted user"
+    user.department = ""
+    user.avatar_url = None
+    user.password_hash = ""
+    user.has_password = False
+    user.is_email_verified = False
+    user.is_active = False
+    user.is_deleted = True
+    user.deleted_at = now
+    user.notification_preferences = None
 
     await db.commit()
-    await db.refresh(entry)
-    return entry
+    await db.refresh(legal_record)
+    return legal_record
 
 
-async def cascade_delete_user(account_id: uuid.UUID, db: AsyncSession) -> None:
+async def purge_expired_legal_retention_records(
+    db: AsyncSession | None = None,
+    as_of: datetime | None = None,
+) -> dict:
     """
-    Permanently delete a user and all linked records across all tables.
-    Explicitly handles tables whose foreign keys do not specify ON DELETE CASCADE.
-    """
-    user_res = await db.execute(select(User).where(User.id == account_id))
-    user = user_res.scalar_one_or_none()
-    if user is None:
-        await db.execute(
-            delete(AccountDeletionQueue).where(AccountDeletionQueue.account_id == account_id)
-        )
-        return
-
-    # 1. Reassign or delete organizations still owned by this user
-    owned_orgs_res = await db.execute(select(Organization).where(Organization.created_by == account_id))
-    for org in owned_orgs_res.scalars().all():
-        other_member_res = await db.execute(
-            select(OrganizationMembership)
-            .where(
-                OrganizationMembership.organization_id == org.id,
-                OrganizationMembership.user_id != account_id,
-                OrganizationMembership.status == "Active",
-            )
-            .order_by(OrganizationMembership.joined_at.asc())
-        )
-        other_member = other_member_res.scalars().first()
-        if other_member is not None:
-            org.created_by = other_member.user_id
-        else:
-            await db.delete(org)
-    await db.flush()
-
-    # 2. Reassign org-level category creators to current org owner (or delete if org gone)
-    for model_cls in (OrganizationAccessCategory, ApprovalCategory):
-        rows_res = await db.execute(select(model_cls).where(model_cls.created_by == account_id))
-        for row in rows_res.scalars().all():
-            org_res = await db.execute(select(Organization).where(Organization.id == row.organization_id))
-            org = org_res.scalar_one_or_none()
-            if org is not None and org.created_by != account_id:
-                row.created_by = org.created_by
-            else:
-                await db.delete(row)
-
-    # 3. Invitations created by or sent to this user
-    await db.execute(delete(Invitation).where(Invitation.invited_by == account_id))
-    await db.execute(delete(Invitation).where(Invitation.email == user.email))
-
-    # 4. Approvals owned by this user (ORM/DB cascade cleans child documents, steps, decisions, reqs, comments, logs)
-    owned_approvals_res = await db.execute(select(Approval).where(Approval.created_by == account_id))
-    for approval in owned_approvals_res.scalars().all():
-        await db.delete(approval)
-    await db.flush()
-
-    # 5. Any remaining approval child records authored/signed/uploaded by this user on others' approvals
-    await db.execute(
-        update(ApprovalWorkflowStep)
-        .where(ApprovalWorkflowStep.reviewer_user_id == account_id)
-        .values(reviewer_user_id=None)
-    )
-    await db.execute(
-        update(ActivityLog)
-        .where(ActivityLog.actor_id == account_id)
-        .values(actor_id=None)
-    )
-    await db.execute(delete(Comment).where(Comment.author_id == account_id))
-    await db.execute(delete(ApprovalDocument).where(ApprovalDocument.uploaded_by == account_id))
-
-    await db.execute(delete(DigitalSignature).where(DigitalSignature.signer_id == account_id))
-    await db.execute(delete(ApprovalDecision).where(ApprovalDecision.reviewer_id == account_id))
-
-    # 6. User-scoped records (most already ON DELETE CASCADE, cleaned explicitly for SQLite compatibility)
-    await db.execute(
-        delete(DecisionVerificationChallenge).where(DecisionVerificationChallenge.user_id == account_id)
-    )
-    await db.execute(delete(OrganizationMembership).where(OrganizationMembership.user_id == account_id))
-    await db.execute(delete(Notification).where(Notification.user_id == account_id))
-    await db.execute(
-        update(AuditLog).where(AuditLog.actor_user_id == account_id).values(actor_user_id=None)
-    )
-    await db.execute(delete(DevicePushToken).where(DevicePushToken.user_id == account_id))
-    await db.execute(delete(UserSession).where(UserSession.user_id == account_id))
-    await db.execute(delete(AuthToken).where(AuthToken.user_id == account_id))
-    await db.execute(delete(AccountDeletionQueue).where(AccountDeletionQueue.account_id == account_id))
-
-    # 7. Delete the user record itself
-    await db.execute(delete(User).where(User.id == account_id))
-
-
-async def process_account_deletion_queue(db: AsyncSession | None = None) -> dict:
-    """
-    Decrement timer by 1 for every queued account and permanently delete
-    any accounts whose timer reaches 0 (or below).
+    Destroy all 180-day legal retention copies whose `destruction_date` has been reached.
+    Tombstone user rows and signature/approval records remain untouched.
     """
     owns_session = db is None
     if owns_session:
         db = AsyncSessionLocal()
 
     assert db is not None
+    cutoff = as_of or utcnow()
     try:
-        # Decrement all timers by 1
-        await db.execute(
-            update(AccountDeletionQueue).values(timer=AccountDeletionQueue.timer - 1)
-        )
-        await db.flush()
-
         due_res = await db.execute(
-            select(AccountDeletionQueue.account_id).where(AccountDeletionQueue.timer <= 0)
+            select(LegalRetentionRecord.account_id).where(
+                LegalRetentionRecord.destruction_date <= cutoff
+            )
         )
         due_ids = list(due_res.scalars().all())
-
-        for account_id in due_ids:
-            await cascade_delete_user(account_id, db)
-
+        if due_ids:
+            await db.execute(
+                delete(LegalRetentionRecord).where(
+                    LegalRetentionRecord.account_id.in_(due_ids)
+                )
+            )
         await db.commit()
         if due_ids:
-            logger.info("Account deletion worker permanently deleted %d account(s)", len(due_ids))
-        return {"deleted_count": len(due_ids), "deleted_ids": [str(i) for i in due_ids]}
+            logger.info("Legal retention cleanup destroyed %d expired record(s)", len(due_ids))
+        return {"destroyed_count": len(due_ids), "destroyed_account_ids": [str(i) for i in due_ids]}
     except Exception:
         await db.rollback()
         raise
@@ -328,17 +293,20 @@ def _seconds_until_next_3am_ist() -> float:
 
 
 async def account_deletion_worker_loop() -> None:
-    """Background worker that runs once every 24 hours at exactly 3:00 AM IST."""
+    """
+    In-process fallback loop that runs at 03:00 AM IST when awake.
+    Independent execution is provided by `python -m app.workers.legal_retention_cleanup`.
+    """
     while True:
         sleep_seconds = _seconds_until_next_3am_ist()
         logger.info(
-            "Account deletion worker scheduled in %.0f seconds (next run at 03:00 AM IST)",
+            "Legal retention cleanup scheduled in %.0f seconds (next run at 03:00 AM IST)",
             sleep_seconds,
         )
         await asyncio.sleep(sleep_seconds)
         try:
-            await process_account_deletion_queue()
+            await purge_expired_legal_retention_records()
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            logger.exception("Account deletion worker failed: %s", exc)
+            logger.exception("Legal retention cleanup failed: %s", exc)

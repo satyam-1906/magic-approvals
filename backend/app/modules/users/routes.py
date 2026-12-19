@@ -1,5 +1,8 @@
-from fastapi import APIRouter, Depends, File, Response, UploadFile
+from datetime import date, datetime, timezone
+
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, Field
+from sqlalchemy import delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -8,12 +11,14 @@ from app.core.permissions import get_current_user
 from app.core.security import hash_password
 from app.integrations.cloudinary.service import upload_public_media
 from app.modules.auth.schemas import UserPublic
+from app.modules.notifications.models import Notification, NotificationOutbox
 from app.modules.notifications.push_service import resolve_notification_prefs
+from app.modules.organizations.models import Invitation, OrganizationMembership
 from app.modules.users.deletion_service import (
     check_account_deletion_eligibility,
     request_account_deletion,
 )
-from app.modules.users.models import User
+from app.modules.users.models import AuthToken, DevicePushToken, User, UserSession, utcnow
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -41,6 +46,18 @@ class SetPasswordRequest(BaseModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class CompleteDobRequest(BaseModel):
+    date_of_birth: date
+    accepted_terms: bool = False
+
+
+class CompleteDobResponse(BaseModel):
+    status: str
+    deleted: bool
+    message: str
+    user: UserPublic | None = None
+
+
 class SoloAdminOrgOut(BaseModel):
     id: str
     name: str
@@ -60,7 +77,8 @@ class DeleteAccountRequest(BaseModel):
 class DeleteAccountResponse(BaseModel):
     status: str
     account_id: str
-    timer_days: int
+    destruction_date: str
+    retention_days: int
     message: str
 
 
@@ -132,6 +150,67 @@ async def set_password_for_oauth_user(
     return UserPublic.model_validate(current_user)
 
 
+@router.post("/me/complete-dob", response_model=CompleteDobResponse)
+async def complete_dob_for_oauth_user(
+    payload: CompleteDobRequest,
+    response: Response,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    today = datetime.now(timezone.utc).date()
+    dob = payload.date_of_birth
+    age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+    if age < 18:
+        email_lower = current_user.email.lower()
+        await db.execute(delete(AuthToken).where(AuthToken.user_id == current_user.id))
+        await db.execute(delete(UserSession).where(UserSession.user_id == current_user.id))
+        await db.execute(delete(DevicePushToken).where(DevicePushToken.user_id == current_user.id))
+        await db.execute(delete(Notification).where(Notification.user_id == current_user.id))
+        await db.execute(
+            delete(NotificationOutbox).where(func.lower(NotificationOutbox.recipient_email) == email_lower)
+        )
+        await db.execute(
+            delete(OrganizationMembership).where(OrganizationMembership.user_id == current_user.id)
+        )
+        await db.execute(delete(Invitation).where(func.lower(Invitation.email) == email_lower))
+        await db.delete(current_user)
+        await db.commit()
+
+        settings = get_settings()
+        secure_cookie = settings.APP_ENV.lower() == "production"
+        for cookie_name in ("ma_refresh_token", "ma_access_token"):
+            response.delete_cookie(
+                key=cookie_name,
+                path="/",
+                httponly=True,
+                secure=secure_cookie,
+                samesite="lax",
+            )
+        return CompleteDobResponse(
+            status="rejected_underage",
+            deleted=True,
+            message="You are under 18 and cannot consent. Your account has been removed.",
+        )
+
+    if not payload.accepted_terms:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You must confirm that you are 18+ and agree to the Terms of Service and Privacy Policy.",
+        )
+
+    current_user.date_of_birth = payload.date_of_birth
+    current_user.tos_accepted_at = utcnow()
+    await db.commit()
+    await db.refresh(current_user)
+    return CompleteDobResponse(
+        status="verified",
+        deleted=False,
+        message="Date of birth verified.",
+        user=UserPublic.model_validate(current_user),
+    )
+
+
 @router.get("/me/delete-account/check", response_model=DeleteAccountCheckOut)
 async def check_delete_account(
     current_user: User = Depends(get_current_user),
@@ -159,11 +238,12 @@ async def delete_account(
             samesite="lax",
         )
     return DeleteAccountResponse(
-        status="scheduled",
+        status="anonymised",
         account_id=str(entry.account_id),
-        timer_days=entry.timer,
+        destruction_date=entry.destruction_date.isoformat(),
+        retention_days=180,
         message=(
-            f"Your account has been scheduled for permanent deletion in {entry.timer} days. "
-            "Organization ownership has been transferred and you have been removed from those teams."
+            "Your account has been anonymised and signed out. Your legal retention record will be "
+            f"destroyed on {entry.destruction_date.strftime('%d %b %Y')}."
         ),
     )

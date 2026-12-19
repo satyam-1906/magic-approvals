@@ -183,6 +183,7 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
         organization_name=org.name,
         created_by=apr.created_by,
         owner_name=owner.full_name,
+        owner_deleted=bool(owner.is_deleted or not owner.is_active),
         title=apr.title,
         category_name=apr.category_name,
         event_type=apr.event_type,
@@ -580,6 +581,55 @@ async def cancel_approval(
             notif_body,
             {"approvalId": str(apr.id), "organizationId": str(apr.organization_id)},
         )
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/take-ownership", response_model=ApprovalDetailOut)
+async def take_approval_ownership(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Allow an organization admin to take over ownership of an approval whose
+    original owner account has been deleted/anonymised (e.g. so approved requests
+    can still be cancelled if needed).
+    """
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    perms = resolve_effective_permissions(membership)
+    is_admin = (
+        membership.access_category == "Admin"
+        or "org:write" in perms
+        or "org:delete" in perms
+    )
+    if not is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only an organization admin can take over approval ownership.",
+        )
+
+    owner_res = await db.execute(select(User).where(User.id == apr.created_by))
+    owner = owner_res.scalar_one()
+    if not (owner.is_deleted or not owner.is_active):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot take over ownership while the current owner's account is active.",
+        )
+
+    apr.created_by = current_user.id
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="ownership_transferred",
+            message=f"Organization admin {current_user.full_name} took over ownership from Deleted user.",
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
     return await _build_approval_detail(db, apr)
 
 

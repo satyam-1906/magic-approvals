@@ -152,6 +152,8 @@ export const api = {
       email: string;
       password: string;
       department: string;
+      date_of_birth: string;
+      accepted_terms: boolean;
     }) =>
       apiRequest<AuthTokenResponse>(
         '/auth/register',
@@ -212,6 +214,16 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ new_password }),
       }),
+    completeDob: (date_of_birth: string, accepted_terms: boolean) =>
+      apiRequest<{
+        status: string;
+        deleted: boolean;
+        message: string;
+        user?: User | null;
+      }>('/users/me/complete-dob', {
+        method: 'POST',
+        body: JSON.stringify({ date_of_birth, accepted_terms }),
+      }),
     checkDeleteAccount: () =>
       apiRequest<{
         can_delete: boolean;
@@ -222,7 +234,8 @@ export const api = {
       apiRequest<{
         status: string;
         account_id: string;
-        timer_days: number;
+        destruction_date: string;
+        retention_days: number;
         message: string;
       }>('/users/me/delete-account', {
         method: 'POST',
@@ -385,6 +398,10 @@ export const api = {
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/cancel`, {
         method: 'POST',
         body: JSON.stringify({ reason }),
+      }),
+    takeOwnership: (approvalId: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/take-ownership`, {
+        method: 'POST',
       }),
     approve: (approvalId: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {

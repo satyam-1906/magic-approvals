@@ -42,3 +42,28 @@ def upload_public_media(
         resource_type="image",
     )
     return result.get("secure_url")
+
+
+def delete_public_media(folder: str, public_id: str) -> bool:
+    """Remove a public media asset (e.g. user avatar) from Cloudinary."""
+    if not is_cloudinary_configured():
+        logger.info("Cloudinary not configured; skipping media deletion")
+        return False
+
+    s = get_settings()
+    cloudinary.config(
+        cloud_name=s.CLOUDINARY_CLOUD_NAME,
+        api_key=s.CLOUDINARY_API_KEY,
+        api_secret=s.CLOUDINARY_API_SECRET,
+        secure=True,
+    )
+    try:
+        res = cloudinary.uploader.destroy(
+            f"magic-approvals/{folder}/{public_id}",
+            resource_type="image",
+            invalidate=True,
+        )
+        return res.get("result") in {"ok", "not found"}
+    except Exception as exc:
+        logger.warning("Cloudinary deletion failed for %s/%s: %s", folder, public_id, exc)
+        return False

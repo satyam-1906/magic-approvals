@@ -44,6 +44,10 @@ export const approvalsApi = {
       method: 'POST',
       body: JSON.stringify(reason ? { reason } : {}),
     }),
+  takeOwnership: (approvalId: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/take-ownership`, {
+      method: 'POST',
+    }),
   approve: (approvalId: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
       method: 'POST',

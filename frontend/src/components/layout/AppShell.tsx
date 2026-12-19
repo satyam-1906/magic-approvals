@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import {
   Buildings,
+  CalendarBlank,
   CaretUpDown,
   ChartBar,
   Check,
@@ -18,7 +19,9 @@ import {
 import { useAppState } from '../../context/AppStateContext';
 import { api, ApiError } from '../../lib/api';
 import { getInitials } from '../../utils/format';
+import { parseEventDateKeys } from '../../utils/calendarDate';
 import { BrandMark } from '../ui/BrandMark';
+import { CustomDatePicker } from '../ui/CustomDatePicker';
 import { InlineError } from '../ui/ErrorState';
 
 interface AppShellProps {
@@ -39,6 +42,11 @@ export function AppShell({ children }: AppShellProps) {
   const [confirmPw, setConfirmPw] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
+  const [dobValue, setDobValue] = useState('');
+  const [dobAcceptedTerms, setDobAcceptedTerms] = useState(false);
+  const [dobSaving, setDobSaving] = useState(false);
+  const [dobError, setDobError] = useState('');
+  const [underageMessage, setUnderageMessage] = useState('');
 
   const activeOrg = organizations.find((o) => o.id === orgId) ?? organizations[0];
   const userName = user?.full_name ?? 'Account';
@@ -48,6 +56,7 @@ export function AppShell({ children }: AppShellProps) {
     ? [
         { label: 'Overview', to: `/org/${activeOrg.id}`, end: true, Icon: SquaresFour },
         { label: 'Approvals', to: `/org/${activeOrg.id}/approvals`, end: false, Icon: FileText },
+        { label: 'Calendar', to: `/org/${activeOrg.id}/calendar`, end: false, Icon: CalendarBlank },
         { label: 'Team', to: `/org/${activeOrg.id}/team`, end: false, Icon: Users },
         { label: 'Metrics', to: `/org/${activeOrg.id}/metrics`, end: false, Icon: ChartBar },
         { label: 'Org Settings', to: `/org/${activeOrg.id}/settings`, end: false, Icon: Gear },
@@ -368,7 +377,112 @@ export function AppShell({ children }: AppShellProps) {
         <div className="mx-auto max-w-[1440px]">{children}</div>
       </main>
 
-      {user && user.has_password === false && !pwPromptDismissed && (
+      {user && !user.date_of_birth && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="oauth-dob-title"
+        >
+          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6 text-[var(--ink)] space-y-4">
+            <div>
+              <h2 id="oauth-dob-title" className="text-base font-semibold">
+                Complete Your Date of Birth
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                Please enter your date of birth and confirm your consent before continuing to your workspace.
+              </p>
+            </div>
+
+            {underageMessage ? (
+              <div className="space-y-4">
+                <InlineError message={underageMessage} />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const msg = underageMessage;
+                    await logout();
+                    navigate('/login', { replace: true, state: { notice: msg } });
+                  }}
+                  className="h-9 w-full rounded-xl bg-[var(--brand)] text-xs font-medium text-white hover:bg-[var(--brand-strong)]"
+                >
+                  Continue
+                </button>
+              </div>
+            ) : (
+              <>
+                {dobError && <InlineError message={dobError} />}
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const keys = parseEventDateKeys(dobValue);
+                    const dobIso = keys[0];
+                    if (!dobIso) {
+                      setDobError('Please select your Date of Birth.');
+                      return;
+                    }
+                    setDobSaving(true);
+                    setDobError('');
+                    try {
+                      const res = await api.users.completeDob(dobIso, dobAcceptedTerms);
+                      if (res.deleted) {
+                        setUnderageMessage(res.message);
+                        await logout();
+                        navigate('/login', {
+                          replace: true,
+                          state: { notice: res.message },
+                        });
+                        return;
+                      }
+                      if (res.user) {
+                        setUser(res.user);
+                      }
+                    } catch (err) {
+                      setDobError(
+                        err instanceof ApiError ? err.message : 'Unable to verify date of birth.'
+                      );
+                    } finally {
+                      setDobSaving(false);
+                    }
+                  }}
+                  className="space-y-3"
+                >
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
+                      Date of Birth
+                    </label>
+                    <CustomDatePicker
+                      value={dobValue}
+                      onChange={setDobValue}
+                      placeholder="Select your date of birth"
+                    />
+                  </div>
+                  <label className="flex items-start gap-2.5 text-xs text-[var(--ink-secondary)] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={dobAcceptedTerms}
+                      onChange={(e) => setDobAcceptedTerms(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)] accent-[var(--brand)]"
+                    />
+                    <span>
+                      I am 18+ and I agree to the Terms of Service and Privacy Policy.
+                    </span>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={dobSaving}
+                    className="h-9 w-full rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                  >
+                    {dobSaving ? 'Verifying...' : 'Continue'}
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {user && Boolean(user.date_of_birth) && user.has_password === false && !pwPromptDismissed && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
           role="dialog"

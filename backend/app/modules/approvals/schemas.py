@@ -209,6 +209,7 @@ class ApprovalDetailOut(BaseModel):
     organization_name: str
     created_by: uuid.UUID
     owner_name: str
+    owner_deleted: bool = False
     title: str
     category_name: Optional[str] = None
     event_type: str

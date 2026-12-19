@@ -95,6 +95,13 @@ export default function OrganizationDashboardScreen() {
               </Pressable>
               <Pressable
                 style={styles.navTile}
+                onPress={() => router.push(`/(app)/organizations/${org.id}/calendar`)}
+              >
+                <Ionicons name="calendar-outline" size={20} color={colors.brand} />
+                <Text style={styles.navLabel}>Calendar</Text>
+              </Pressable>
+              <Pressable
+                style={styles.navTile}
                 onPress={() => router.push(`/(app)/organizations/${org.id}/team`)}
               >
                 <Ionicons name="people-outline" size={20} color={colors.brand} />

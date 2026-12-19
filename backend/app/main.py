@@ -20,7 +20,10 @@ from app.modules.metrics.routes import router as metrics_router
 from app.modules.notifications.routes import router as notifications_router
 from app.modules.organizations.routes import router as organizations_router
 from app.modules.signatures.routes import router as signatures_router
-from app.modules.users.deletion_service import account_deletion_worker_loop
+from app.modules.users.deletion_service import (
+    account_deletion_worker_loop,
+    purge_expired_legal_retention_records,
+)
 from app.modules.users.routes import router as users_router
 
 settings = get_settings()
@@ -61,6 +64,7 @@ async def lifespan(_app: FastAPI):
     get_encryption_keys()
     if settings.APP_ENV.lower() != "test":
         await init_db_tables()
+        await purge_expired_legal_retention_records()
     await redis_client.connect()
 
     keepalive_task = None

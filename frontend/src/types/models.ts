@@ -31,6 +31,7 @@ export interface User {
   avatar_url?: string | null;
   is_email_verified: boolean;
   has_password?: boolean;
+  date_of_birth?: string | null;
   created_at?: string;
 }
 
@@ -236,6 +237,7 @@ export interface ApprovalDetail {
   organization_name: string;
   created_by: string;
   owner_name: string;
+  owner_deleted?: boolean;
   title: string;
   category_name?: string | null;
   event_type: string;

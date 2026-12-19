@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field
@@ -10,6 +10,8 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     department: str = Field(default="General", max_length=160)
+    date_of_birth: date
+    accepted_terms: bool = False
 
 
 class LoginRequest(BaseModel):
@@ -46,6 +48,7 @@ class UserPublic(BaseModel):
     avatar_url: Optional[str] = None
     is_email_verified: bool
     has_password: bool = True
+    date_of_birth: Optional[date] = None
     created_at: datetime
 
     model_config = {"from_attributes": True}

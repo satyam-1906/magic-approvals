@@ -1,9 +1,9 @@
 # Import all SQLAlchemy models here so Alembic autogenerate discovers every table.
 from app.core.database import Base  # noqa: F401
 from app.modules.users.models import (  # noqa: F401
-    AccountDeletionQueue,
     AuthToken,
     DevicePushToken,
+    LegalRetentionRecord,
     User,
     UserSession,
 )

@@ -71,6 +71,7 @@ export function ApprovalDashboardPage() {
   const [savingDraft, setSavingDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [resubmitting, setResubmitting] = useState(false);
+  const [takingOwnership, setTakingOwnership] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -243,6 +244,23 @@ export function ApprovalDashboardPage() {
     }
   };
 
+  const handleTakeOwnership = async () => {
+    if (!approval) return;
+    setTakingOwnership(true);
+    setActionError(null);
+    try {
+      const updated = await api.approvals.takeOwnership(approval.id);
+      setApproval(updated);
+      setFeedbackBanner('You have taken over ownership of this approval.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to take over approval ownership.'
+      );
+    } finally {
+      setTakingOwnership(false);
+    }
+  };
+
   const handleSubmitOrResubmit = async (isResubmit: boolean) => {
     if (!approval) return;
     setResubmitting(true);
@@ -333,6 +351,10 @@ export function ApprovalDashboardPage() {
     (o) => o.id === (orgId ?? approval.organization_id)
   );
   const isApprovalOwner = Boolean(user && approval.created_by === user.id);
+  const isOrgAdmin = Boolean(
+    activeOrg?.current_user_permissions?.includes('org:write') ||
+      activeOrg?.current_user_permissions?.includes('org:delete')
+  );
   const currentReviewSteps = approval.steps.filter((s) => s.status === 'current');
   const isCurrentReviewer = Boolean(
     user &&
@@ -708,7 +730,27 @@ export function ApprovalDashboardPage() {
                     <span>Cancel Approval</span>
                   </button>
                 )}
+                {!isApprovalOwner && approval.owner_deleted && isOrgAdmin && (
+                  <button
+                    type="button"
+                    disabled={takingOwnership}
+                    onClick={() => void handleTakeOwnership()}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--brand)] bg-[var(--brand-soft)] px-4 text-sm font-semibold text-[var(--brand)] hover:opacity-90 active:scale-[0.98] transition disabled:opacity-60"
+                  >
+                    <span>{takingOwnership ? 'Taking Over...' : 'Take Over Ownership'}</span>
+                  </button>
+                )}
               </div>
+            )}
+            {approval.status !== 'approved' && !isApprovalOwner && approval.owner_deleted && isOrgAdmin && (
+              <button
+                type="button"
+                disabled={takingOwnership}
+                onClick={() => void handleTakeOwnership()}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--brand)] bg-[var(--brand-soft)] px-4 text-sm font-semibold text-[var(--brand)] hover:opacity-90 active:scale-[0.98] transition disabled:opacity-60"
+              >
+                <span>{takingOwnership ? 'Taking Over...' : 'Take Over Ownership'}</span>
+              </button>
             )}
 
             {approval.status === 'changes_requested' && isApprovalOwner && (

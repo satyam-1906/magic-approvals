@@ -19,8 +19,10 @@ import { z } from 'zod';
 import { authApi } from '../../src/api/auth';
 import { ApiError } from '../../src/api/client';
 import { BrandMark } from '../../src/components/BrandMark';
+import { CustomDatePicker } from '../../src/components/CustomDatePicker';
 import { useAuthStore } from '../../src/store/authStore';
 import { colors, radius, spacing } from '../../src/theme/tokens';
+import { calculateAgeFromDateKey, parseEventDateKeys } from '../../src/utils/calendarDate';
 
 const registerSchema = z.object({
   full_name: z.string().min(2, 'Full name must be at least 2 characters'),
@@ -35,6 +37,8 @@ export default function RegisterScreen() {
   const router = useRouter();
   const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = useState(false);
+  const [dob, setDob] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
 
   const {
@@ -48,12 +52,29 @@ export default function RegisterScreen() {
 
   const onSubmit = async (values: RegisterForm) => {
     setApiError(null);
+    const dobKeys = parseEventDateKeys(dob);
+    const dobIso = dobKeys[0];
+    if (!dobIso) {
+      setApiError('Please select your Date of Birth.');
+      return;
+    }
+    const age = calculateAgeFromDateKey(dobIso);
+    if (age === null || age < 18) {
+      setApiError('You must be 18 or older to consent.');
+      return;
+    }
+    if (!acceptedTerms) {
+      setApiError('You must confirm you are 18+ and agree to the Terms of Service and Privacy Policy.');
+      return;
+    }
     try {
       const res = await authApi.register({
         full_name: values.full_name.trim(),
         email: values.email.trim(),
         department: values.department.trim(),
         password: values.password,
+        date_of_birth: dobIso,
+        accepted_terms: acceptedTerms,
       });
       await setSession(res.access_token, res.refresh_token, res.user);
       router.replace('/(app)/dashboard');
@@ -153,6 +174,15 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.field}>
+              <Text style={styles.label}>Date of Birth</Text>
+              <CustomDatePicker
+                value={dob}
+                onChange={setDob}
+                placeholder="Select your date of birth"
+              />
+            </View>
+
+            <View style={styles.field}>
               <Text style={styles.label}>Password</Text>
               <View style={styles.passwordWrap}>
                 <Controller
@@ -184,6 +214,22 @@ export default function RegisterScreen() {
                 <Text style={styles.fieldError}>{errors.password.message}</Text>
               )}
             </View>
+
+            <Pressable
+              onPress={() => setAcceptedTerms((v) => !v)}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: acceptedTerms }}
+            >
+              <Ionicons
+                name={acceptedTerms ? 'checkbox' : 'square-outline'}
+                size={20}
+                color={acceptedTerms ? colors.brand : colors.inkMuted}
+              />
+              <Text style={{ flex: 1, fontSize: 12, color: colors.inkSecondary, lineHeight: 18 }}>
+                I am 18+ and I agree to the Terms of Service and Privacy Policy.
+              </Text>
+            </Pressable>
 
             <Pressable
               style={[styles.submitBtn, isSubmitting && { opacity: 0.65 }]}

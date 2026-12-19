@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 import { radius, spacing } from '../theme/tokens';
@@ -59,6 +59,7 @@ export function CustomDatePicker({
 }: CustomDatePickerProps) {
   const theme = useThemeStore((s) => s.colors);
   const [open, setOpen] = useState(false);
+  const [yearPickerOpen, setYearPickerOpen] = useState(false);
   const initial = tryParseDate(value) ?? new Date();
   const [viewYear, setViewYear] = useState(initial.getFullYear());
   const [viewMonth, setViewMonth] = useState(initial.getMonth());
@@ -138,9 +139,11 @@ export function CustomDatePicker({
               >
                 <Ionicons name="chevron-back" size={16} color={theme.ink} />
               </Pressable>
-              <Text style={[styles.monthTitle, { color: theme.ink }]}>
-                {MONTHS[viewMonth]} {viewYear}
-              </Text>
+              <Pressable onPress={() => setYearPickerOpen((v) => !v)}>
+                <Text style={[styles.monthTitle, { color: theme.ink }]}>
+                  {MONTHS[viewMonth]} {viewYear} ▾
+                </Text>
+              </Pressable>
               <Pressable
                 onPress={nextMonth}
                 style={[styles.navBtn, { backgroundColor: theme.surfaceSubtle, borderColor: theme.border }]}
@@ -149,6 +152,37 @@ export function CustomDatePicker({
               </Pressable>
             </View>
 
+            {yearPickerOpen ? (
+              <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', paddingVertical: 6 }}>
+                {Array.from({ length: today.getFullYear() + 2 - 1930 + 1 }, (_, i) => today.getFullYear() + 2 - i).map((yr) => (
+                  <Pressable
+                    key={yr}
+                    onPress={() => {
+                      setViewYear(yr);
+                      setYearPickerOpen(false);
+                    }}
+                    style={[
+                      styles.yearChip,
+                      {
+                        borderColor: yr === viewYear ? theme.brand : theme.border,
+                        backgroundColor: yr === viewYear ? theme.brandSoft : theme.surfaceSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: yr === viewYear ? '700' : '500',
+                        color: yr === viewYear ? theme.brand : theme.ink,
+                      }}
+                    >
+                      {yr}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : (
+              <>
             <View style={styles.weekRow}>
               {WEEKDAYS.map((wd) => (
                 <Text key={wd} style={[styles.weekLabel, { color: theme.inkMuted }]}>
@@ -199,6 +233,8 @@ export function CustomDatePicker({
                 );
               })}
             </View>
+              </>
+            )}
 
             <View style={[styles.footer, { borderTopColor: theme.border }]}>
               <Pressable
@@ -283,6 +319,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayText: { fontSize: 13, fontWeight: '500' },
+  yearChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+  },
   footer: {
     marginTop: spacing.md,
     paddingTop: spacing.md,

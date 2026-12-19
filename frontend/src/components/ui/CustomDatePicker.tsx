@@ -154,9 +154,35 @@ export function CustomDatePicker({
             >
               <CaretLeft size={14} weight="bold" />
             </button>
-            <span className="text-xs font-semibold text-[var(--ink)]">
-              {MONTHS[viewMonth]} {viewYear}
-            </span>
+            <div className="flex items-center gap-1">
+              <select
+                aria-label="Select month"
+                value={viewMonth}
+                onChange={(e) => setViewMonth(Number(e.target.value))}
+                className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
+              >
+                {MONTHS.map((m, idx) => (
+                  <option key={m} value={idx}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Select year"
+                value={viewYear}
+                onChange={(e) => setViewYear(Number(e.target.value))}
+                className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
+              >
+                {Array.from(
+                  { length: today.getFullYear() + 5 - 1920 + 1 },
+                  (_, i) => today.getFullYear() + 5 - i
+                ).map((yr) => (
+                  <option key={yr} value={yr}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            </div>
             <button
               type="button"
               onClick={nextMonth}

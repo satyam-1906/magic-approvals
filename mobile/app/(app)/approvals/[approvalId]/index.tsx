@@ -170,6 +170,21 @@ export default function ApprovalDetailScreen() {
     },
   });
 
+  const takeOwnershipMutation = useMutation({
+    mutationFn: () => approvalsApi.takeOwnership(approvalId!),
+    onSuccess: async () => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert('Ownership Transferred', 'You are now the owner of this approval.');
+      refreshAll();
+    },
+    onError: (err) => {
+      Alert.alert(
+        'Action failed',
+        err instanceof ApiError ? err.message : 'Unable to take over approval ownership.'
+      );
+    },
+  });
+
   if (detailQuery.isLoading) {
     return <LoadingState label="Loading approval case file..." />;
   }
@@ -188,6 +203,13 @@ export default function ApprovalDetailScreen() {
   }
 
   const isOwner = user?.id === approval.created_by;
+  const myMembership = membersQuery.data?.find((m) => m.user_id === user?.id);
+  const isOrgAdmin = Boolean(
+    myMembership &&
+      (myMembership.access_category === 'Admin' ||
+        myMembership.permissions?.includes('org:write') ||
+        myMembership.permissions?.includes('org:delete'))
+  );
   const currentSteps = approval.steps.filter((s) => s.status === 'current');
   const isAssignedReviewer = Boolean(
     user &&
@@ -401,6 +423,32 @@ export default function ApprovalDetailScreen() {
                   }
                 >
                   <Text style={styles.btnDangerOutlineText}>Delete</Text>
+                </Pressable>
+              )}
+
+              {!isOwner && approval.owner_deleted && isOrgAdmin && (
+                <Pressable
+                  style={[styles.actionBtn, styles.btnPrimary]}
+                  disabled={takeOwnershipMutation.isPending}
+                  onPress={() =>
+                    Alert.alert(
+                      'Take Over Ownership',
+                      'The original owner account was deleted. Take over ownership of this approval?',
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Take Over',
+                          onPress: () => takeOwnershipMutation.mutate(),
+                        },
+                      ]
+                    )
+                  }
+                >
+                  {takeOwnershipMutation.isPending ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.btnPrimaryText}>Take Over Ownership</Text>
+                  )}
                 </Pressable>
               )}
             </View>
