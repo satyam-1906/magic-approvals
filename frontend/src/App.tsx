@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { MotionConfig } from 'motion/react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, MotionConfig } from 'motion/react';
+import { PageTransition } from './components/ui/MotionPrimitives';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ApprovalDashboardPage } from './pages/ApprovalDashboardPage';
 import { ApprovalsListPage } from './pages/ApprovalsListPage';
@@ -37,13 +38,13 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export function App() {
+function AnimatedRoutes() {
+  const location = useLocation();
   return (
-    <MotionConfig reducedMotion="user">
-      <AppStateProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<LandingPage />} />
+    <AnimatePresence mode="wait">
+      <PageTransition routeKey={location.pathname}>
+        <Routes location={location}>
+          <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -121,8 +122,19 @@ export function App() {
                 </RequireAuth>
               }
             />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </PageTransition>
+    </AnimatePresence>
+  );
+}
+
+export function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <AppStateProvider>
+        <BrowserRouter>
+          <AnimatedRoutes />
         </BrowserRouter>
       </AppStateProvider>
     </MotionConfig>

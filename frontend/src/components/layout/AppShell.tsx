@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Buildings,
   CalendarBlank,
@@ -351,20 +352,32 @@ export function AppShell({ children }: AppShellProps) {
         )}
       </header>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/35 backdrop-blur-xs"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="liquid-glass-strong relative z-10 w-72 max-w-[82vw] h-full">
-            <SidebarContent isMobile />
-          </aside>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: [0.4, 0, 0.2, 1] }}
+              className="fixed inset-0 bg-black/35 backdrop-blur-xs"
+              onClick={() => setMobileOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+              className="liquid-glass-strong relative z-10 w-72 max-w-[82vw] h-full"
+            >
+              <SidebarContent isMobile />
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
 
       <aside
-        className={`hidden lg:block shrink-0 sticky top-0 h-[100dvh] p-3 pr-0 transition-[width] duration-200 ${
+        className={`hidden lg:block shrink-0 sticky top-0 h-[100dvh] p-3 pr-0 transition-[width] duration-200 ease-in-out ${
           collapsed ? 'w-[84px]' : 'w-[256px]'
         }`}
       >

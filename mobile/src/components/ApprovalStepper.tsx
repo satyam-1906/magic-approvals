@@ -1,8 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, { Easing, FadeIn, LinearTransition } from 'react-native-reanimated';
 import { colors, radius, spacing } from '../theme/tokens';
 import type { WorkflowStep } from '../types/models';
+
+const STEP_TRANSITION = LinearTransition.duration(220).easing(Easing.inOut(Easing.ease));
 
 export function ApprovalStepper({ steps }: { steps: WorkflowStep[] }) {
   const completed = steps.filter((s) => s.status === 'approved').length;
@@ -38,7 +41,12 @@ export function ApprovalStepper({ steps }: { steps: WorkflowStep[] }) {
                     : colors.surfaceSubtle;
 
             return (
-              <View key={step.id} style={styles.stepRow}>
+              <Animated.View
+                key={`${step.id}-${step.status}`}
+                entering={FadeIn.duration(200)}
+                layout={STEP_TRANSITION}
+                style={styles.stepRow}
+              >
                 <View style={styles.rail}>
                   <View
                     style={[
@@ -108,7 +116,7 @@ export function ApprovalStepper({ steps }: { steps: WorkflowStep[] }) {
                     </View>
                   ) : null}
                 </View>
-              </View>
+              </Animated.View>
             );
           })}
         </View>

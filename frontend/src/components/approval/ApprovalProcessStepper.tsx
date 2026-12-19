@@ -34,7 +34,7 @@ export function ApprovalProcessStepper({ steps }: ApprovalProcessStepperProps) {
           className="h-full rounded-full bg-[var(--brand)]"
           initial={false}
           animate={{ width: `${progressPct}%` }}
-          transition={{ duration: 0.28, ease: [0.2, 0, 0, 1] }}
+          transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
         />
       </div>
 
@@ -52,7 +52,12 @@ export function ApprovalProcessStepper({ steps }: ApprovalProcessStepperProps) {
             const isRejected = step.status === 'rejected';
 
             return (
-              <li key={step.id} className="relative flex gap-3 pb-4 last:pb-0">
+              <motion.li
+                key={step.id}
+                layout
+                transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+                className="relative flex gap-3 pb-4 last:pb-0"
+              >
                 {!isLast && (
                   <span
                     aria-hidden="true"
@@ -62,7 +67,13 @@ export function ApprovalProcessStepper({ steps }: ApprovalProcessStepperProps) {
                   />
                 )}
 
-                <div className="relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center">
+                <motion.div
+                  key={`${step.id}-${step.status}`}
+                  initial={{ scale: 0.86, opacity: 0.65 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                  className="relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center"
+                >
                   {isApproved && (
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--success)] text-white shadow-xs">
                       <Check size={13} weight="bold" />
@@ -88,7 +99,7 @@ export function ApprovalProcessStepper({ steps }: ApprovalProcessStepperProps) {
                       {step.step_order}
                     </span>
                   )}
-                </div>
+                </motion.div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-1">
@@ -139,7 +150,7 @@ export function ApprovalProcessStepper({ steps }: ApprovalProcessStepperProps) {
                     </p>
                   )}
                 </div>
-              </li>
+              </motion.li>
             );
           })}
         </ol>

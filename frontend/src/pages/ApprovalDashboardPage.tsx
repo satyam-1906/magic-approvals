@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   CalendarBlank,
   CaretRight,
@@ -24,6 +25,10 @@ import { AppShell } from '../components/layout/AppShell';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { DossierSkeleton } from '../components/ui/LoadingSkeleton';
+import {
+  CompletionBannerTransition,
+  TabPanelTransition,
+} from '../components/ui/MotionPrimitives';
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
@@ -402,21 +407,23 @@ export function ApprovalDashboardPage() {
         </span>
       </nav>
 
-      {feedbackBanner && (
-        <div
-          role="status"
-          className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[color-mix(in_srgb,var(--brand)_28%,transparent)] bg-[var(--brand-soft)] px-4 py-2.5 text-xs font-medium text-[var(--brand)]"
-        >
-          <span>{feedbackBanner}</span>
-          <button
-            type="button"
-            onClick={() => setFeedbackBanner(null)}
-            className="underline hover:no-underline"
+      <CompletionBannerTransition show={Boolean(feedbackBanner)}>
+        {feedbackBanner && (
+          <div
+            role="status"
+            className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[color-mix(in_srgb,var(--brand)_28%,transparent)] bg-[var(--brand-soft)] px-4 py-2.5 text-xs font-medium text-[var(--brand)]"
           >
-            Dismiss
-          </button>
-        </div>
-      )}
+            <span>{feedbackBanner}</span>
+            <button
+              type="button"
+              onClick={() => setFeedbackBanner(null)}
+              className="underline hover:no-underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </CompletionBannerTransition>
 
       {actionError && (
         <div className="mt-3">
@@ -535,16 +542,23 @@ export function ApprovalDashboardPage() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
+                    className={`relative inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors ${
                       isActive
-                        ? 'bg-[var(--brand)] text-white'
+                        ? 'text-white'
                         : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    <span>{tab.label}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="approval-tab-pill"
+                        transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+                        className="absolute inset-0 rounded-lg bg-[var(--brand)]"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
                     {tab.count !== undefined && (
                       <span
-                        className={`rounded-full px-1.5 text-[10px] tabular-nums ${
+                        className={`relative z-10 rounded-full px-1.5 text-[10px] tabular-nums ${
                           isActive
                             ? 'bg-white/20 text-white'
                             : 'bg-[var(--surface)] text-[var(--ink-muted)]'
@@ -563,6 +577,7 @@ export function ApprovalDashboardPage() {
             <ApprovalProcessStepper steps={approval.steps} />
           </div>
 
+          <TabPanelTransition tabKey={activeTab} className="space-y-6">
           {activeTab === 'all' && (
             <EventSummarySection
               approval={approval}
@@ -649,6 +664,7 @@ export function ApprovalDashboardPage() {
               }}
             />
           )}
+          </TabPanelTransition>
         </div>
 
         <aside className="w-full shrink-0 space-y-4 xl:w-[336px] xl:sticky xl:top-6">

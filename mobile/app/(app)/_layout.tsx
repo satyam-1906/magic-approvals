@@ -27,6 +27,7 @@ export default function AppTabsLayout() {
       initialRouteName="dashboard"
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         tabBarActiveTintColor: theme.brand,
         tabBarInactiveTintColor: theme.inkMuted,
         tabBarStyle: {

@@ -6,6 +6,8 @@ export default function OrganizationsLayout() {
   return (
     <Stack
       screenOptions={{
+        animation: 'slide_from_right',
+        animationDuration: 220,
         headerStyle: { backgroundColor: theme.surface },
         headerTintColor: theme.ink,
         headerTitleStyle: { fontWeight: '700' },
@@ -15,6 +17,7 @@ export default function OrganizationsLayout() {
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="[orgId]/index" options={{ headerShown: false }} />
       <Stack.Screen name="[orgId]/approvals" options={{ headerShown: false }} />
+      <Stack.Screen name="[orgId]/calendar" options={{ headerShown: false }} />
       <Stack.Screen name="[orgId]/team" options={{ title: 'Organization Team' }} />
       <Stack.Screen name="[orgId]/metrics" options={{ title: 'Organization Metrics' }} />
       <Stack.Screen name="[orgId]/settings" options={{ title: 'Organization Settings' }} />

@@ -6,6 +6,8 @@ export default function ApprovalsLayout() {
   return (
     <Stack
       screenOptions={{
+        animation: 'slide_from_right',
+        animationDuration: 220,
         headerStyle: { backgroundColor: theme.surface },
         headerTintColor: theme.ink,
         headerTitleStyle: { fontWeight: '700' },

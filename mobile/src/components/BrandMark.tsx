@@ -2,13 +2,12 @@ import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 const logoImg = require('../../assets/logo.png');
-const iconImg = require('../../assets/brand-icon.png');
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
     <View style={styles.row}>
       <Image
-        source={compact ? iconImg : logoImg}
+        source={logoImg}
         style={compact ? styles.icon : styles.logo}
         resizeMode="contain"
         accessibilityLabel="Magic Approvals"
