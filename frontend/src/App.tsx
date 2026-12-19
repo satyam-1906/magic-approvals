@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatePresence, MotionConfig } from 'motion/react';
+import { OnboardingGateModal } from './components/auth/OnboardingGateModal';
 import { PageTransition } from './components/ui/MotionPrimitives';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ApprovalDashboardPage } from './pages/ApprovalDashboardPage';
@@ -38,7 +39,12 @@ function RequireAuth({ children }: { children: ReactNode }) {
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <OnboardingGateModal />
+    </>
+  );
 }
 
 function AnimatedRoutes() {

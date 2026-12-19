@@ -10,6 +10,26 @@ export const usersApi = {
       method: 'PATCH',
       body: JSON.stringify(body),
     }),
+  completeDob: (date_of_birth: string, accepted_terms: boolean) =>
+    apiRequest<{
+      status: string;
+      deleted: boolean;
+      message: string;
+      user?: User | null;
+    }>('/users/me/complete-dob', {
+      method: 'POST',
+      body: JSON.stringify({ date_of_birth, accepted_terms }),
+    }),
+  setPassword: (new_password: string) =>
+    apiRequest<User>('/users/me/set-password', {
+      method: 'POST',
+      body: JSON.stringify({ new_password }),
+    }),
+  changePassword: (current_password: string, new_password: string) =>
+    apiRequest<User>('/users/me/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ current_password, new_password }),
+    }),
   getNotificationPreferences: () =>
     apiRequest<NotificationPreferences>('/users/me/notification-preferences'),
   updateNotificationPreferences: (patch: Partial<NotificationPreferences>) =>

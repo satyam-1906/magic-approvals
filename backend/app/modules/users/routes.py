@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.permissions import get_current_user
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import upload_public_media
 from app.modules.auth.schemas import UserPublic
@@ -46,6 +46,11 @@ class NotificationPreferencesUpdate(BaseModel):
 
 
 class SetPasswordRequest(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
 
@@ -227,6 +232,34 @@ async def set_password_for_oauth_user(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    if current_user.has_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is already set. Use change password to update it.",
+        )
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.has_password = True
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
+
+
+@router.post("/me/change-password", response_model=UserPublic)
+async def change_password_for_user(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not current_user.has_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No password is set for this account yet. Please set a password first.",
+        )
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
     current_user.password_hash = hash_password(payload.new_password)
     current_user.has_password = True
     await db.commit()

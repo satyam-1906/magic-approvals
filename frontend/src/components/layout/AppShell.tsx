@@ -19,12 +19,8 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { useAppState } from '../../context/AppStateContext';
-import { api, ApiError } from '../../lib/api';
 import { getInitials } from '../../utils/format';
-import { parseEventDateKeys } from '../../utils/calendarDate';
 import { BrandMark } from '../ui/BrandMark';
-import { CustomDatePicker } from '../ui/CustomDatePicker';
-import { InlineError } from '../ui/ErrorState';
 
 interface AppShellProps {
   children: ReactNode;
@@ -33,22 +29,12 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { orgId } = useParams<{ orgId: string }>();
   const navigate = useNavigate();
-  const { user, setUser, organizations, logout } = useAppState();
+  const { user, organizations, logout } = useAppState();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [pwPromptDismissed, setPwPromptDismissed] = useState(false);
-  const [newPw, setNewPw] = useState('');
-  const [confirmPw, setConfirmPw] = useState('');
-  const [pwSaving, setPwSaving] = useState(false);
-  const [pwError, setPwError] = useState('');
-  const [dobValue, setDobValue] = useState('');
-  const [dobAcceptedTerms, setDobAcceptedTerms] = useState(false);
-  const [dobSaving, setDobSaving] = useState(false);
-  const [dobError, setDobError] = useState('');
-  const [underageMessage, setUnderageMessage] = useState('');
 
   const activeOrg = organizations.find((o) => o.id === orgId) ?? organizations[0];
   const userName = user?.full_name ?? 'Account';
@@ -408,237 +394,6 @@ export function AppShell({ children }: AppShellProps) {
       <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
         <div className="mx-auto max-w-[1440px]">{children}</div>
       </main>
-
-      {user && !user.date_of_birth && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="oauth-dob-title"
-        >
-          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6 text-[var(--ink)] space-y-4">
-            <div>
-              <h2 id="oauth-dob-title" className="text-base font-semibold">
-                Complete Your Date of Birth
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                Please enter your date of birth and confirm your consent before continuing to your workspace.
-              </p>
-            </div>
-
-            {underageMessage ? (
-              <div className="space-y-4">
-                <InlineError message={underageMessage} />
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const msg = underageMessage;
-                    await logout();
-                    navigate('/login', { replace: true, state: { notice: msg } });
-                  }}
-                  className="h-9 w-full rounded-xl bg-[var(--brand)] text-xs font-medium text-white hover:bg-[var(--brand-strong)]"
-                >
-                  Continue
-                </button>
-              </div>
-            ) : (
-              <>
-                {dobError && <InlineError message={dobError} />}
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const keys = parseEventDateKeys(dobValue);
-                    const dobIso = keys[0];
-                    if (!dobIso) {
-                      setDobError('Please select your Date of Birth.');
-                      return;
-                    }
-                    setDobSaving(true);
-                    setDobError('');
-                    try {
-                      const res = await api.users.completeDob(dobIso, dobAcceptedTerms);
-                      if (res.deleted) {
-                        setUnderageMessage(res.message);
-                        await logout();
-                        navigate('/login', {
-                          replace: true,
-                          state: { notice: res.message },
-                        });
-                        return;
-                      }
-                      if (res.user) {
-                        setUser(res.user);
-                      }
-                    } catch (err) {
-                      setDobError(
-                        err instanceof ApiError ? err.message : 'Unable to verify date of birth.'
-                      );
-                    } finally {
-                      setDobSaving(false);
-                    }
-                  }}
-                  className="space-y-3"
-                >
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
-                      Date of Birth
-                    </label>
-                    <CustomDatePicker
-                      value={dobValue}
-                      onChange={setDobValue}
-                      placeholder="Select your date of birth"
-                    />
-                  </div>
-                  <label className="flex items-start gap-2.5 text-xs text-[var(--ink-secondary)] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={dobAcceptedTerms}
-                      onChange={(e) => setDobAcceptedTerms(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)] accent-[var(--brand)]"
-                    />
-                    <span>
-                      I am 18+ and I agree to the{' '}
-                      <Link
-                        to="/terms-of-service"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-[var(--brand)] hover:underline"
-                      >
-                        Terms of Service
-                      </Link>{' '}
-                      and{' '}
-                      <Link
-                        to="/privacy-policy"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-medium text-[var(--brand)] hover:underline"
-                      >
-                        Privacy Policy
-                      </Link>
-                      .
-                    </span>
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={dobSaving}
-                    className="h-9 w-full rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
-                  >
-                    {dobSaving ? 'Verifying...' : 'Continue'}
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {user && Boolean(user.date_of_birth) && user.has_password === false && !pwPromptDismissed && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="oauth-set-pw-title"
-        >
-          <div className="liquid-glass-strong w-full max-w-md rounded-2xl p-6 text-[var(--ink)] space-y-4">
-            <div>
-              <h2 id="oauth-set-pw-title" className="text-base font-semibold">
-                Set a Password for Direct Sign-In
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                You signed up with Google. Set a password so you can also sign in directly with your email and password anytime.
-              </p>
-            </div>
-
-            {pwError && <InlineError message={pwError} />}
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (newPw.length < 8) {
-                  setPwError('Password must be at least 8 characters.');
-                  return;
-                }
-                if (newPw !== confirmPw) {
-                  setPwError('Passwords do not match.');
-                  return;
-                }
-                setPwSaving(true);
-                setPwError('');
-                try {
-                  const updated = await api.users.setPassword(newPw);
-                  setUser(updated);
-                  setNewPw('');
-                  setConfirmPw('');
-                } catch (err) {
-                  setPwError(
-                    err instanceof ApiError ? err.message : 'Unable to set password.'
-                  );
-                } finally {
-                  setPwSaving(false);
-                }
-              }}
-              className="space-y-3"
-            >
-              <div>
-                <label
-                  htmlFor="oauth-new-pw"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  New Password
-                </label>
-                <input
-                  id="oauth-new-pw"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPw}
-                  onChange={(e) => setNewPw(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="oauth-confirm-pw"
-                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
-                >
-                  Confirm Password
-                </label>
-                <input
-                  id="oauth-confirm-pw"
-                  type="password"
-                  required
-                  minLength={8}
-                  value={confirmPw}
-                  onChange={(e) => setConfirmPw(e.target.value)}
-                  placeholder="Re-enter password"
-                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={pwSaving}
-                  onClick={() => setPwPromptDismissed(true)}
-                  className="h-9 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)]"
-                >
-                  Skip for now
-                </button>
-                <button
-                  type="submit"
-                  disabled={pwSaving}
-                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
-                >
-                  {pwSaving && (
-                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                  )}
-                  <span>{pwSaving ? 'Saving...' : 'Set Password'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

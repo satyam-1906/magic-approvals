@@ -781,6 +781,13 @@ export function PersonalSettingsPage() {
   const [sigDeleting, setSigDeleting] = useState(false);
   const [sigError, setSigError] = useState('');
 
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwSaved, setPwSaved] = useState(false);
+
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
   const [usage, setUsage] = useState<AccountUsage | null>(null);
   const [subLoading, setSubLoading] = useState(true);
@@ -1220,6 +1227,135 @@ export function PersonalSettingsPage() {
               </div>
             </div>
           )}
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--ink)]">
+              {user?.has_password === false ? 'Set Password' : 'Change Password'}
+            </h2>
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+              {user?.has_password === false
+                ? 'Set a password so you can sign in directly with your email and password.'
+                : 'Update your account password. Use at least 8 characters.'}
+            </p>
+          </div>
+
+          {pwError && <InlineError message={pwError} />}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setPwError('');
+              setPwSaved(false);
+              if (user?.has_password !== false && !currentPassword) {
+                setPwError('Please enter your current password.');
+                return;
+              }
+              if (newPassword.length < 8) {
+                setPwError('New password must be at least 8 characters.');
+                return;
+              }
+              if (newPassword !== confirmNewPassword) {
+                setPwError('New passwords do not match.');
+                return;
+              }
+              setPwSaving(true);
+              try {
+                const updated =
+                  user?.has_password === false
+                    ? await api.users.setPassword(newPassword)
+                    : await api.users.changePassword(currentPassword, newPassword);
+                setUser(updated);
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmNewPassword('');
+                setPwSaved(true);
+                setTimeout(() => setPwSaved(false), 3000);
+              } catch (err) {
+                setPwError(
+                  err instanceof Error ? err.message : 'Unable to update password.'
+                );
+              } finally {
+                setPwSaving(false);
+              }
+            }}
+            className="space-y-3"
+          >
+            {user?.has_password !== false && (
+              <div>
+                <label
+                  htmlFor="settings-current-pw"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Current Password
+                </label>
+                <input
+                  id="settings-current-pw"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Enter your current password"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="settings-new-pw"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  New Password
+                </label>
+                <input
+                  id="settings-new-pw"
+                  type="password"
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 8 characters"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="settings-confirm-pw"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Confirm New Password
+                </label>
+                <input
+                  id="settings-confirm-pw"
+                  type="password"
+                  minLength={8}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-3 pt-1">
+              {pwSaved && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--success)]">
+                  <Check size={14} weight="bold" />
+                  Password updated
+                </span>
+              )}
+              <button
+                type="submit"
+                disabled={pwSaving}
+                className="h-9 rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+              >
+                {pwSaving
+                  ? 'Updating...'
+                  : user?.has_password === false
+                    ? 'Set Password'
+                    : 'Update Password'}
+              </button>
+            </div>
+          </form>
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)]">

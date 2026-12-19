@@ -51,6 +51,10 @@ export default function PersonalSettingsScreen() {
   const [sigPreviewUri, setSigPreviewUri] = useState<string | null>(null);
   const [sigUploading, setSigUploading] = useState(false);
   const [sigDeleting, setSigDeleting] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -163,6 +167,40 @@ export default function PersonalSettingsScreen() {
       Alert.alert('Update failed', err instanceof ApiError ? err.message : 'Unable to save profile.');
     },
   });
+
+  const handleUpdatePassword = async () => {
+    if (user?.has_password !== false && !currentPassword) {
+      Alert.alert('Missing password', 'Please enter your current password.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      Alert.alert('Weak password', 'New password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      Alert.alert('Mismatch', 'New passwords do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const updated =
+        user?.has_password === false
+          ? await usersApi.setPassword(newPassword)
+          : await usersApi.changePassword(currentPassword, newPassword);
+      setUser(updated);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      Alert.alert('Saved', 'Your password has been updated.');
+    } catch (err) {
+      Alert.alert(
+        'Update failed',
+        err instanceof ApiError ? err.message : 'Unable to update password.'
+      );
+    } finally {
+      setPwSaving(false);
+    }
+  };
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -581,6 +619,104 @@ export default function PersonalSettingsScreen() {
               <ActivityIndicator color={theme.danger} />
             ) : (
               <Text style={[styles.logoutText, { color: theme.danger }]}>Sign Out</Text>
+            )}
+          </Pressable>
+        </View>
+
+        {/* Change / Set Password */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            {user?.has_password === false ? 'Set Password' : 'Change Password'}
+          </Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            {user?.has_password === false
+              ? 'Set a password so you can sign in directly with your email and password.'
+              : 'Update your account password. Use at least 8 characters.'}
+          </Text>
+
+          {user?.has_password !== false && (
+            <>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Current Password
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceSubtle,
+                  },
+                ]}
+                secureTextEntry
+                autoCapitalize="none"
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                placeholder="Enter current password"
+                placeholderTextColor={theme.textMuted}
+              />
+            </>
+          )}
+
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            New Password
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
+              },
+            ]}
+            secureTextEntry
+            autoCapitalize="none"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder="Minimum 8 characters"
+            placeholderTextColor={theme.textMuted}
+          />
+
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            Confirm New Password
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
+              },
+            ]}
+            secureTextEntry
+            autoCapitalize="none"
+            value={confirmNewPassword}
+            onChangeText={setConfirmNewPassword}
+            placeholder="Re-enter new password"
+            placeholderTextColor={theme.textMuted}
+          />
+
+          <Pressable
+            style={[
+              styles.saveBtn,
+              { backgroundColor: theme.brand, opacity: pwSaving ? 0.65 : 1 },
+            ]}
+            disabled={pwSaving}
+            onPress={() => void handleUpdatePassword()}
+          >
+            {pwSaving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveBtnText}>
+                {user?.has_password === false ? 'Set Password' : 'Update Password'}
+              </Text>
             )}
           </Pressable>
         </View>

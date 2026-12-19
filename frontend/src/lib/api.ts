@@ -236,6 +236,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ new_password }),
       }),
+    changePassword: (current_password: string, new_password: string) =>
+      apiRequest<User>('/users/me/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ current_password, new_password }),
+      }),
     completeDob: (date_of_birth: string, accepted_terms: boolean) =>
       apiRequest<{
         status: string;
