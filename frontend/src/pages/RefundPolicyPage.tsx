@@ -257,7 +257,7 @@ export function RefundPolicyPage() {
             <h2 className="text-lg font-semibold">8. Refund Processing Time</h2>
             <p>Refund timelines have two distinct stages:</p>
             <ul className="list-disc pl-5 space-y-1.5">
-              <li><strong>Magic Approvals review and initiation:</strong> [REQUIRES CONFIRMATION: Operator target review and initiation window, e.g., within 3–5 working days of receiving complete verification details.] Because refunds are not automated inside the backend, approved refunds are initiated manually through the Razorpay Merchant Dashboard.</li>
+              <li><strong>Magic Approvals review and initiation:</strong> Approved refund requests are reviewed and initiated within <strong>3–5 working days</strong> of receiving complete verification details. Because refunds are not automated inside the backend, approved refunds are initiated manually through the Razorpay Merchant Dashboard.</li>
               <li><strong>Razorpay and bank settlement time:</strong> Under Razorpay’s published standard refund timelines, once a normal refund is initiated in Razorpay, funds typically reflect in the customer’s original payment source within <strong>5–7 working days for UPI</strong> and <strong>5–10 working days for credit/debit cards</strong>, depending on your issuing bank or UPI network. Upon request, we can share the Razorpay Refund ID and ARN/RRN so you can trace the refund directly with your bank.</li>
               <li><strong>App-store refunds:</strong> Not applicable at present, as no Google Play or Apple App Store billing is integrated.</li>
             </ul>

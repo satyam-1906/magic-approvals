@@ -50,7 +50,7 @@ Copy the output `RAZORPAY_PLAN_*` IDs into your environment.
 ## 3. Razorpay Webhook Configuration
 
 1. In the Razorpay Dashboard (**Settings → Webhooks**), add a webhook URL:
-   - `https://<your-backend-domain>/api/v1/webhooks/razorpay`
+   - `https://<your-backend-domain>/api/v1/subscriptions/webhook`
 2. Set the **Secret** to match `RAZORPAY_WEBHOOK_SECRET`.
 3. Subscribe to events:
    - `subscription.authenticated`
