@@ -20,6 +20,7 @@ import { OrganizationHubPage } from './pages/OrganizationHubPage';
 import { OrganizationMetricsPage } from './pages/OrganizationMetricsPage';
 import { OrganizationTeamPage } from './pages/OrganizationTeamPage';
 import { PricingPage } from './pages/PricingPage';
+import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import {
   OrganizationSettingsPage,
   PersonalSettingsPage,
@@ -52,6 +53,8 @@ function AnimatedRoutes() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms-of-service" element={<TermsOfServicePage />} />
+            <Route path="/terms" element={<Navigate to="/terms-of-service" replace />} />
             <Route path="/pricing" element={<PricingPage />} />
             <Route
               path="/settings/billing"

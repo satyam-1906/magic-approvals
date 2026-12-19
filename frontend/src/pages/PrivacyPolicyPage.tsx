@@ -59,7 +59,7 @@ export function PrivacyPolicyPage() {
               <strong>Operator:</strong> Satyam Samal (“we”, “us”).
             </p>
             <p>
-              For the platform itself (accounts, security, hosting, notifications, AI extraction) we decide why and how personal data is processed, and in that sense we act as the “Data Fiduciary” described in the Digital Personal Data Protection Act, 2023 (“DPDP Act”). The institutions and organisations that use Magic Approvals decide who joins their workspace and what documents and details are placed in approval threads.
+              For the platform itself (accounts, security, hosting, notifications, AI extraction) we decide why and how personal data is processed, and in that sense we act as the “Data Fiduciary” described in the Digital Personal Data Protection Act, 2023 (“DPDP Act”). We are also an intermediary under the Information Technology Act, 2000, because the Services store and transmit information provided by users, and we follow the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, as amended (the “IT Rules”). The institutions and organisations that use Magic Approvals decide who joins their workspace and what documents and details are placed in approval threads.
             </p>
           </section>
 
@@ -98,7 +98,11 @@ export function PrivacyPolicyPage() {
               This Policy applies to the Magic Approvals website (magicapprovals.in), the web application, and the Android and iOS apps (together, the “Services”). It covers personal data of account holders, people who are invited to an organisation, reviewers, and any other person whose information appears in documents or text that users enter.
             </p>
             <p>
-              It should be read together with our Terms of Service, Subscription Policy, Refund and Cancellation Policy, and Data Retention and Deletion Schedule.
+              It should be read together with our{' '}
+              <Link to="/terms-of-service" className="text-[var(--brand)] hover:underline">
+                Terms of Service
+              </Link>
+              , Subscription Policy, Refund and Cancellation Policy, and Data Retention and Deletion Schedule.
             </p>
           </section>
 
@@ -126,85 +130,85 @@ export function PrivacyPolicyPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
                   <tr>
-                    <td className="p-3 font-medium align-top">Account</td>
-                    <td className="p-3">Email address, full name, department, an 18+ confirmation (Section 28), password hash (Argon2id; never the plain password), profile picture URL (from Google sign-in or an image you upload), email-verified flag, whether a password is set, account active flag, notification preferences, created and updated timestamps</td>
+                    <td className="p-3 align-top font-medium">Account</td>
+                    <td className="p-3 align-top">Email address, full name, department, date of birth and the time you accepted our Terms (Section 28), an optional saved signature image (Section 14), password hash (Argon2id; never the plain password), profile picture URL (from Google sign-in or an image you upload), email-verified flag, whether a password is set, account active flag, notification preferences, created and updated timestamps</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Sign-in with Google (web)</td>
-                    <td className="p-3">Name, email address and profile picture URL returned by Google. We request only the “openid email profile” permissions. We do not receive your Google password and do not store Google access or refresh tokens</td>
+                    <td className="p-3 align-top font-medium">Sign-in with Google (web)</td>
+                    <td className="p-3 align-top">Name, email address and profile picture URL returned by Google. We request only the “openid email profile” permissions. We do not receive your Google password and do not store Google access or refresh tokens</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Sessions and tokens</td>
-                    <td className="p-3">Hashed refresh-token records with IP address, browser or device “user agent” string, expiry and revocation time; hashed email-verification, password-reset and Google sign-in exchange tokens</td>
+                    <td className="p-3 align-top font-medium">Sessions and tokens</td>
+                    <td className="p-3 align-top">Hashed refresh-token records with IP address, browser or device “user agent” string, expiry and revocation time; hashed email-verification, password-reset and Google sign-in exchange tokens</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Security and audit records</td>
-                    <td className="p-3">Action name (for example login, registration, organisation deletion), the acting user, IP address, timestamp and short metadata such as an approval title or organisation name</td>
+                    <td className="p-3 align-top font-medium">Security and audit records</td>
+                    <td className="p-3 align-top">Action name (for example login, registration, organisation deletion), the acting user, IP address, timestamp and short metadata such as an approval title or organisation name</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Organisation</td>
-                    <td className="p-3">Organisation name, short code, institution name, type, description, logo, approval workflow template, settings; each member’s role name, access preset, permissions, department, status and join date; invitations (invitee email address, role, permissions, department, who invited them, status, expiry); custom access categories; approval categories with their approver layers</td>
+                    <td className="p-3 align-top font-medium">Organisation</td>
+                    <td className="p-3 align-top">Organisation name, short code, institution name, type, description, logo, approval workflow template, settings; each member’s role name, access preset, permissions, department, status and join date; invitations (invitee email address, role, permissions, department, who invited them, status, expiry); custom access categories; approval categories with their approver layers</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Approval content</td>
-                    <td className="p-3">Request code, title, category, event type, date, venue, event summary (overview, expected attendance, coordinator details, highlights), important dates, requirements (logistical, financial, administrative: label, description, quantity, estimated and approved cost, responsible department, notes), status, assigned reviewers (name, role, department), decisions and decision comments</td>
+                    <td className="p-3 align-top font-medium">Approval content</td>
+                    <td className="p-3 align-top">Request code, title, category, event type, date, venue, event summary (overview, expected attendance, coordinator details, highlights), important dates, requirements (logistical, financial, administrative: label, description, quantity, estimated and approved cost, responsible department, notes), status, assigned reviewers (name, role, department), decisions and decision comments</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Uploaded documents</td>
-                    <td className="p-3">PDF, PNG and JPEG files up to 25 MB; file name, type, size, SHA-256 hash, version number, uploader, upload time, storage location key, whether the file is encrypted and its wrapped encryption key</td>
+                    <td className="p-3 align-top font-medium">Uploaded documents</td>
+                    <td className="p-3 align-top">PDF, PNG and JPEG files up to 25 MB; file name, type, size, SHA-256 hash, version number, uploader, upload time, storage location key, whether the file is encrypted and its wrapped encryption key</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Comments and communications</td>
-                    <td className="p-3">Comments and replies, clarification and change requests, rejection reasons, cancellation reasons, author and timestamp</td>
+                    <td className="p-3 align-top font-medium">Comments and communications</td>
+                    <td className="p-3 align-top">Comments and replies, clarification and change requests, rejection reasons, cancellation reasons, author and timestamp</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Activity history</td>
-                    <td className="p-3">Chronological entries (upload, edit, submit, decision, cancellation, AI extraction) that store the actor’s name and role as text, with timestamps</td>
+                    <td className="p-3 align-top font-medium">Activity history</td>
+                    <td className="p-3 align-top">Chronological entries (upload, edit, submit, decision, cancellation, AI extraction) that store the actor’s name and role as text, with timestamps</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Digital signature records</td>
-                    <td className="p-3">Signature value, algorithm, signer, document hash and version, decision, signing time, payload hash, public-key reference (Section 14)</td>
+                    <td className="p-3 align-top font-medium">Digital signature records</td>
+                    <td className="p-3 align-top">Signature value, algorithm, signer, document hash and version, decision, signing time, payload hash, public-key reference (Section 14)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Device and verification</td>
-                    <td className="p-3">Expo push token and platform (Android or iOS) for each registered device; verification challenges (decision, comment, status, expiry, a text label of the verification method reported by the app, timestamps)</td>
+                    <td className="p-3 align-top font-medium">Device and verification</td>
+                    <td className="p-3 align-top">Expo push token and platform (Android or iOS) for each registered device; verification challenges (decision, comment, status, expiry, a text label of the verification method reported by the app, timestamps)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Notifications</td>
-                    <td className="p-3">In-app notifications (title, text, link, read status); email delivery queue records (recipient email, template name, subject, message content, status, attempt count, error text, provider message ID); push notification content</td>
+                    <td className="p-3 align-top font-medium">Notifications</td>
+                    <td className="p-3 align-top">In-app notifications (title, text, link, read status); email delivery queue records (recipient email, template name, subject, message content, status, attempt count, error text, provider message ID); push notification content</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Metrics</td>
-                    <td className="p-3">Organisation-level counts and averages calculated from the approval records already in our database (Section 11)</td>
+                    <td className="p-3 align-top font-medium">Metrics</td>
+                    <td className="p-3 align-top">Organisation-level counts and averages calculated from the approval records already in our database (Section 11)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Technical</td>
-                    <td className="p-3">IP address and user agent at sign-in and registration; security counters keyed by IP address for rate limiting; server logs kept by our hosting providers</td>
+                    <td className="p-3 align-top font-medium">Technical</td>
+                    <td className="p-3 align-top">IP address and user agent at sign-in and registration; security counters keyed by IP address for rate limiting; server logs kept by our hosting providers</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium align-top">Payments</td>
-                    <td className="p-3">Not collected yet (Section 18)</td>
+                    <td className="p-3 align-top font-medium">Payments</td>
+                    <td className="p-3 align-top">Not collected yet (Section 18)</td>
                   </tr>
                 </tbody>
               </table>
             </div>
             <p>
-              We ask for your <strong>date of birth</strong> at sign-up only to confirm that you are 18 or older (Section 28), and we keep only the fact that you confirmed this and when, not the date of birth itself. We do not collect your phone number, government identification, precise location, contacts, or advertising identifiers. We do not use advertising or behavioural-tracking technologies (Section 17).
+              We ask for your date of birth at sign-up to confirm that you are 18 or older (Section 28). If you are 18 or over, we keep your date of birth with your Account, together with the time you accepted our Terms of Service and this Policy, until you delete your Account. If you are under 18 we do not create an Account and do not keep the date of birth you entered. We do not collect your phone number, government identification, precise location, contacts, or advertising identifiers. We do not use advertising or behavioural-tracking technologies (Section 17).
             </p>
             <p>
-              <strong>Uploaded documents and comments may contain personal data about other people</strong> — for example names, roll numbers, contact details or photographs of students, faculty, guests and vendors. Please upload only what you are entitled to share for the approval, and avoid including sensitive personal information that the approval does not need.
+              Uploaded documents and comments may contain personal data about other people — for example names, roll numbers, contact details or photographs of students, faculty, guests and vendors. Please upload only what you are entitled to share for the approval, and avoid including sensitive personal information that the approval does not need.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">7. Where the data comes from</h2>
             <ul className="list-disc pl-5 space-y-1.5">
-              <li><strong>You,</strong> when you register, edit your profile, create or edit approvals, upload documents, comment, or change settings.</li>
-              <li><strong>Other users:</strong> an organisation admin can invite you by email address, assign you a role, or name you as a reviewer; other members can mention you in comments or documents.</li>
-              <li><strong>Google,</strong> if you sign in with Google on the web.</li>
-              <li><strong>Your device,</strong> for push tokens and the pass-or-fail result of device authentication.</li>
-              <li><strong>Our systems,</strong> which generate request codes, hashes, signatures, timestamps and activity entries.</li>
-              <li><strong>AI extraction,</strong> which produces suggested event details and requirements from a document you uploaded (Section 13).</li>
+              <li>You, when you register, edit your profile, create or edit approvals, upload documents, comment, or change settings.</li>
+              <li>Other users: an organisation admin can invite you by email address, assign you a role, or name you as a reviewer; other members can mention you in comments or documents.</li>
+              <li>Google, if you sign in with Google on the web.</li>
+              <li>Your device, for push tokens and the pass-or-fail result of device authentication.</li>
+              <li>Our systems, which generate request codes, hashes, signatures, timestamps and activity entries.</li>
+              <li>AI extraction, which produces suggested event details and requirements from a document you uploaded (Section 13).</li>
             </ul>
           </section>
 
@@ -232,7 +236,7 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">9. Grounds for processing</h2>
             <p>
-              <strong>Until the main DPDP Act provisions start.</strong> The substantive DPDP Act obligations (notice, consent, children’s data, individual rights, breach notification and the repeal of section 43A of the Information Technology Act, 2000) are scheduled to come into force on <strong>13 May 2027</strong>. Until then the Information Technology Act, 2000 and the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011 (“SPDI Rules”) continue to apply. Under those Rules, passwords are treated as sensitive personal data. We process your data on the basis of your consent, given when you register and use the Services, and because the data is needed to provide the features you ask for.
+              <strong>Until the main DPDP Act provisions start.</strong> The substantive DPDP Act obligations (notice, consent, children’s data, individual rights, breach notification and the repeal of section 43A of the Information Technology Act, 2000) are scheduled to come into force on 13 May 2027. Until then the Information Technology Act, 2000 and the Information Technology (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011 (“SPDI Rules”) continue to apply. Under those Rules, passwords are treated as sensitive personal data. We process your data on the basis of your consent, given when you register and use the Services, and because the data is needed to provide the features you ask for.
             </p>
             <p>
               <strong>From 13 May 2027.</strong> We rely on your consent after a clear notice, and, where it applies, on the “legitimate uses” in section 7 of the DPDP Act, for example data you voluntarily provide for a purpose you have not objected to, and compliance with law.
@@ -264,7 +268,7 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">11. Organisation and approval information</h2>
             <p>
-              <strong>Who can see what.</strong> By default, the Member and Verifier presets can read <strong>all approvals, documents, comments and activity in the organisation</strong>, the team list (including members’ email addresses) and organisation metrics. Admins can read approvals but cannot edit someone else’s approval content. Organisation admins can change these permissions, so what you can see and what others can see about you depends on your organisation’s settings. People outside the organisation cannot see the thread.
+              <strong>Who can see what.</strong> By default, the Member and Verifier presets can read all approvals, documents, comments and activity in the organisation, the team list (including members’ email addresses) and organisation metrics. Admins can read approvals but cannot edit someone else’s approval content. Organisation admins can change these permissions, so what you can see and what others can see about you depends on your organisation’s settings. People outside the organisation cannot see the thread.
             </p>
             <p>
               <strong>Names stay visible to your organisation.</strong> Your name, role and comments appear in approval threads, workflow steps, activity history and signature panels for everyone with access to that thread.
@@ -277,29 +281,32 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">12. Uploaded documents</h2>
             <p>
-              Supporting documents are stored in a <strong>private Amazon S3 bucket in Sydney, Australia</strong>; they are not served from a public CDN. Downloads go through our servers after an access check.
+              Supporting documents are stored in a private Amazon S3 bucket in Sydney, Australia; they are not served from a public CDN. Downloads go through our servers after an access check.
             </p>
             <p>
               By default, each document is encrypted by our server before upload with a fresh AES-256-GCM key, and that key is wrapped with RSA-OAEP-SHA256. An organisation admin can switch this application-level encryption off in organisation settings; if switched off, new documents are stored without it but still in the private bucket with Amazon S3 server-side encryption (AES-256).
             </p>
             <p>
-              This is <strong>not end-to-end encryption</strong>. The keys are held by the Magic Approvals server, so our systems decrypt documents when an authorised member opens one and when a document is sent for AI extraction (Section 13). Encryption reduces risk if stored files are exposed; it does not stop authorised access.
+              <strong>This is not end-to-end encryption.</strong> The keys are held by the Magic Approvals server, so our systems decrypt documents when an authorised member opens one and when a document is sent for AI extraction (Section 13). Encryption reduces risk if stored files are exposed; it does not stop authorised access.
             </p>
             <p>
               You can delete a non-approved approval you own, which deletes its documents. Approved approvals are locked and can only be cancelled by the owner.
+            </p>
+            <p>
+              <strong>Exported PDFs.</strong> The owner of an approval, a reviewer of it, or an organisation admin can export it as one PDF. Our server decrypts the original document and any attachments, combines them, and adds a final section listing each reviewer’s name, role, comment and, if the reviewer has saved one, signature image. The file is created when you ask for it and sent straight to your device; we do not keep a copy. Once downloaded, the file is outside our control, so please share it with care.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">13. AI-powered document extraction (Google Gemini)</h2>
             <p>
-              When you upload a PDF or image to an approval, or use the “autofill from document” step while creating an approval, <strong>the full file is sent to Google through the Gemini Developer API</strong> over an encrypted connection, together with a fixed instruction asking Gemini to extract only facts present in the document. This includes any personal data in the document. If you use the preview step, the file is sent to Gemini even before an approval exists; we do not store that preview file.
+              When you upload a PDF or image to an approval, or use the “autofill from document” step while creating an approval, the full file is sent to Google through the Gemini Developer API over an encrypted connection, together with a fixed instruction asking Gemini to extract only facts present in the document. This includes any personal data in the document. If you use the preview step, the file is sent to Gemini even before an approval exists; we do not store that preview file.
             </p>
             <p>
-              <strong>What comes back and what we do with it.</strong> Gemini returns the event overview, venue, event type, proposed date, attendance, highlights and logistical, financial and administrative requirements. We save these in your approval <strong>only for fields you have not already filled in</strong>; we never overwrite what you typed. The activity history records that AI extraction took place.
+              <strong>What comes back and what we do with it.</strong> Gemini returns the event overview, venue, event type, proposed date, attendance, highlights and logistical, financial and administrative requirements. We save these in your approval only for fields you have not already filled in; we never overwrite what you typed. The activity history records that AI extraction took place.
             </p>
             <p>
-              <strong>What Google does.</strong> We use Google’s <strong>paid Gemini API service</strong>. Google’s published terms for paid services state that Google does not use prompts, uploaded files or responses to improve its products, and that it processes them under its Data Processing Addendum for products where Google is a data processor. The same terms state that Google <strong>logs prompts and responses for a limited period</strong> solely to detect violations of its Prohibited Use Policy and to meet legal or regulatory disclosure requirements, and that data may be stored transiently or cached in any country where Google or its agents have facilities. We have not obtained zero data retention, and we therefore <strong>do not promise that Google keeps no copy</strong> of what is sent.
+              <strong>What Google does.</strong> We use Google’s paid Gemini API service. Google’s published terms for paid services state that Google does not use prompts, uploaded files or responses to improve its products, and that it processes them under its Data Processing Addendum for products where Google is a data processor. The same terms state that Google logs prompts and responses for a limited period solely to detect violations of its Prohibited Use Policy and to meet legal or regulatory disclosure requirements, and that data may be stored transiently or cached in any country where Google or its agents have facilities. We have not obtained zero data retention, and we therefore do not promise that Google keeps no copy of what is sent.
             </p>
             <p>
               <strong>Automated assistance only.</strong> Extraction is automated and can be wrong or incomplete. Please check every extracted field and requirement before you submit. Extraction is a suggestion, not an official reading of your document.
@@ -312,13 +319,16 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">14. Digital signatures</h2>
             <p>
-              When a reviewer <strong>approves</strong> an approval, our server creates a <strong>3072-bit RSA-PSS (SHA-256) signature</strong> over a canonical record that contains the approval reference, organisation reference, document hash, document version, the reviewer’s internal user identifier, the decision and a timestamp. Rejections and change requests are recorded as decisions with comments but are not separately signed. The signature and record are stored with the approval so that anyone with access to the thread can verify that the decision has not been altered and was recorded by our system for that reviewer account.
+              When a reviewer approves an approval, our server creates a 3072-bit RSA-PSS (SHA-256) signature over a canonical record that contains the approval reference, organisation reference, document hash, document version, the reviewer’s internal user identifier, the decision and a timestamp. Rejections and change requests are recorded as decisions with comments but are not separately signed. The signature and record are stored with the approval so that anyone with access to the thread can verify that the decision has not been altered and was recorded by our system for that reviewer account.
             </p>
             <p>
-              These signatures show integrity and authenticity <strong>inside Magic Approvals</strong>. They are <strong>not</strong> digital signature certificates issued by a licensed Certifying Authority and are not described as legally certified signatures. Whether an institution accepts them is for that institution to decide. The signing key is held by our server.
+              These signatures show integrity and authenticity inside Magic Approvals. They are not digital signature certificates issued by a licensed Certifying Authority and are not described as legally certified signatures. Whether an institution accepts them is for that institution to decide. The signing key is held by our server.
             </p>
             <p>
               Signature records stay with the approval as part of the organisation’s record, even after the signer’s account is deleted (Section 25). They identify the signer only by an internal user identifier, which no longer leads to a name or email address once the account is deleted, and which lets the signature still be verified.
+            </p>
+            <p>
+              <strong>Saved signature image.</strong> In settings you can upload an image of your handwritten signature (PNG, JPEG or WebP, up to 5 MB). We convert it to PNG and keep it in our private storage in Sydney with Amazon S3 server-side encryption, but without the application-level document encryption described in Section 12. It appears only on exported PDFs, next to your recorded decisions and comments, and is shown to anyone who exports that approval. It is an image you provide: we do not check that it is your signature, and it is not a cryptographic signature. You can delete it at any time in settings, and we delete it when you delete your Account.
             </p>
           </section>
 
@@ -328,7 +338,7 @@ export function PrivacyPolicyPage() {
               <strong>Push tokens.</strong> If you allow notifications on the mobile app, the app registers an Expo push token for your device with your account, together with the platform (Android or iOS). When you sign out of the mobile app, the token is switched off. We delete the token record when your account is deleted.
             </p>
             <p>
-              <strong>Biometric and device verification.</strong> The mobile app uses your phone’s own lock-screen security (Face ID, fingerprint, pattern, PIN or passcode) through the standard <code className="text-xs bg-[var(--surface-subtle)] px-1 py-0.5 rounded">expo-local-authentication</code> feature to confirm an approval decision. Your phone’s operating system performs the check. <strong>The app and our servers receive only a pass-or-fail result.</strong> We do not receive, see or store fingerprints, face data, biometric templates, your PIN or your passcode. Our server records the challenge (decision, comment, status, expiry, timestamps) and a text label of the method the app reports. Because the label is reported by the app, it is a record of what the app told us, not independent proof of how your phone verified you.
+              <strong>Biometric and device verification.</strong> The mobile app uses your phone’s own lock-screen security (Face ID, fingerprint, pattern, PIN or passcode) through the standard expo-local-authentication feature to confirm an approval decision. Your phone’s operating system performs the check. The app and our servers receive only a pass-or-fail result. We do not receive, see or store fingerprints, face data, biometric templates, your PIN or your passcode. Our server records the challenge (decision, comment, status, expiry, timestamps) and a text label of the method the app reports. Because the label is reported by the app, it is a record of what the app told us, not independent proof of how your phone verified you.
             </p>
             <p>
               <strong>Web decisions.</strong> If you decide on the web, we create a verification challenge and push it to your registered phone; the web page waits until you confirm on the phone.
@@ -350,7 +360,7 @@ export function PrivacyPolicyPage() {
               <li><strong>Push notifications</strong> for new invitations, approval changes and cancellations, new approvals, and biometric verification requests.</li>
             </ul>
             <p>
-              <strong>How push works.</strong> Our server builds each notification from fixed templates, with no manual writing. It sends the title, message text (which may include a person’s name, an approval title or request code, and sometimes a file name), a category and the approval and organisation identifiers to the <strong>Expo push service</strong>. Expo passes it to <strong>Firebase Cloud Messaging</strong> for Android devices and to <strong>Apple’s push notification service</strong> for iOS devices, which deliver it to your device. These providers must process the content and your device token automatically to deliver the message, and they may keep delivery logs or metadata under their own policies. We do not have a process in which we or these providers manually read your notifications, but we cannot promise what a provider’s staff can technically access.
+              <strong>How push works.</strong> Our server builds each notification from fixed templates, with no manual writing. It sends the title, message text (which may include a person’s name, an approval title or request code, and sometimes a file name), a category and the approval and organisation identifiers to the Expo push service. Expo passes it to Firebase Cloud Messaging for Android devices and to Apple’s push notification service for iOS devices, which deliver it to your device. These providers must process the content and your device token automatically to deliver the message, and they may keep delivery logs or metadata under their own policies. We do not have a process in which we or these providers manually read your notifications, but we cannot promise what a provider’s staff can technically access.
             </p>
             <p>
               <strong>Your choices.</strong> In Personal Settings you can switch off push notifications by category (invitations, approval changes, new approvals, biometric verification), and you can turn off notifications in your phone’s settings. These switches apply to push only: in-app notifications and transactional emails (such as password reset) continue while your account is active. Push is suppressed while the app is open in the foreground.
@@ -359,9 +369,7 @@ export function PrivacyPolicyPage() {
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">17. Cookies and similar technologies</h2>
-            <p>
-              <strong>Web app.</strong> We use only what is needed to keep you signed in:
-            </p>
+            <p><strong>Web app.</strong> We use only what is needed to keep you signed in:</p>
             <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
                 <thead className="bg-[var(--surface-subtle)] border-b border-[var(--line)]">
@@ -374,19 +382,19 @@ export function PrivacyPolicyPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
                   <tr>
-                    <td className="p-3 align-top"><code className="text-xs">ma_access_token</code> cookie</td>
+                    <td className="p-3 align-top font-mono text-xs">ma_access_token cookie</td>
                     <td className="p-3 align-top">HttpOnly cookie</td>
                     <td className="p-3 align-top">Short-lived sign-in token</td>
                     <td className="p-3 align-top">About 15 minutes</td>
                   </tr>
                   <tr>
-                    <td className="p-3 align-top"><code className="text-xs">ma_refresh_token</code> cookie</td>
+                    <td className="p-3 align-top font-mono text-xs">ma_refresh_token cookie</td>
                     <td className="p-3 align-top">HttpOnly, persistent cookie</td>
                     <td className="p-3 align-top">Renews your session without a new password</td>
                     <td className="p-3 align-top">Up to 30 days, replaced on each renewal</td>
                   </tr>
                   <tr>
-                    <td className="p-3 align-top"><code className="text-xs">ma_access_token</code> and <code className="text-xs">ma_refresh_token</code> in browser local storage</td>
+                    <td className="p-3 align-top font-mono text-xs">ma_access_token and ma_refresh_token in browser local storage</td>
                     <td className="p-3 align-top">Local storage (readable by the page’s own scripts)</td>
                     <td className="p-3 align-top">Copies of the tokens the web app uses to call our API and renew the session</td>
                     <td className="p-3 align-top">Until you sign out or the session ends</td>
@@ -404,7 +412,7 @@ export function PrivacyPolicyPage() {
               We did not find any session-storage use. Signing out removes the stored tokens and clears the cookies. Clearing site data also signs you out.
             </p>
             <p>
-              All of the above are essential to the service. <strong>We do not use analytics, advertising, social-media or tracking cookies, pixels or SDKs</strong>, and the web and mobile apps contain no analytics or tracking library.
+              All of the above are essential to the service. We do not use analytics, advertising, social-media or tracking cookies, pixels or SDKs, and the web and mobile apps contain no analytics or tracking library.
             </p>
             <p>
               <strong>Mobile apps.</strong> The apps do not use cookies. See Section 15 for on-device storage.
@@ -414,10 +422,10 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">18. Payment and subscription information</h2>
             <p>
-              Paid monthly subscriptions (Starter, Growth, Institution, and Test Mode verification) are processed through <strong>Razorpay</strong> as our payment gateway using Razorpay Subscriptions and Standard Checkout. Supported recurring methods depend on your bank and merchant eligibility and may include <strong>UPI AutoPay</strong>, <strong>credit cards</strong>, and <strong>debit cards</strong>.
+              Paid subscriptions are not yet available in the Services, and we do not currently collect payment details. When they launch we plan to use Razorpay as our payment gateway. We will update this Policy before any payment data is collected, and the Subscription Policy and the Refund and Cancellation Policy will apply to paid plans.
             </p>
             <p>
-              Card numbers, CVVs, UPI PINs, and mandate authorization credentials are entered directly on Razorpay’s hosted interface and handled by Razorpay under its own terms and privacy policy. Magic Approvals never stores card numbers, CVVs, or UPI PINs. We receive and store only subscription identifiers, tier status, billing period dates, payment reference numbers, invoice identifiers, payment method labels (such as <code className="text-xs">upi</code> or <code className="text-xs">card</code>), and payment status for billing management, upgrades, scheduled downgrades, end-of-cycle cancellations, payment failure grace periods, and accounting records.
+              We expect that card, UPI, net-banking and wallet details will be entered on Razorpay’s payment page and handled by Razorpay under its own terms and privacy policy, and that we will receive and keep only payment records such as order and payment reference numbers, payment status, plan and amount, billing contact details and invoice information. We do not intend to store full card numbers.
             </p>
           </section>
 
@@ -430,7 +438,7 @@ export function PrivacyPolicyPage() {
               <strong>Service providers.</strong> We share data with the providers in Section 20 only as needed for AI extraction, document storage, database and application hosting, email, push notifications, image hosting and sign-in.
             </p>
             <p>
-              <strong>Legal and safety.</strong> We may disclose personal data where the law requires, to respond to a lawful order or request from a competent authority, to investigate or respond to a security incident, or to protect our legal rights or the safety of others, and only to the extent necessary and permitted by law.
+              <strong>Legal and safety.</strong> We may disclose personal data where the law requires, to respond to a lawful order or request of a court or government authority (and, as an intermediary, within the time the IT Rules require after such an order), to investigate or respond to a security incident, or to protect our legal rights or the safety of others, and only to the extent necessary and permitted by law.
             </p>
             <p>
               <strong>What we do not do.</strong> We do not sell personal data, rent it, or share it for advertising. We do not claim that no third party ever processes your data: the providers in Section 20 do.
@@ -481,7 +489,7 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top font-medium">Render</td>
                     <td className="p-3 align-top">Backend application hosting</td>
                     <td className="p-3 align-top">All traffic to our API, documents and data in transit, server logs</td>
-                    <td className="p-3 align-top">Render terms; region [FILL IN]</td>
+                    <td className="p-3 align-top">Render terms; Oregon, United States (US West)</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Vercel</td>
@@ -490,10 +498,10 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top">Vercel terms; distributed network</td>
                   </tr>
                   <tr>
-                    <td className="p-3 align-top font-medium">Redis cache provider [FILL IN: name and region]</td>
+                    <td className="p-3 align-top font-medium">Redis Cloud</td>
                     <td className="p-3 align-top">Rate limiting and metrics cache</td>
                     <td className="p-3 align-top">IP-address counters; organisation metrics counts</td>
-                    <td className="p-3 align-top">Provider’s terms</td>
+                    <td className="p-3 align-top">Provider’s terms; Sydney, Australia (ap-southeast-2)</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Cloudinary</td>
@@ -505,13 +513,13 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top font-medium">Resend</td>
                     <td className="p-3 align-top">Transactional email</td>
                     <td className="p-3 align-top">Recipient email, subject, message text, delivery metadata</td>
-                    <td className="p-3 align-top">Resend terms; region [FILL IN]; may keep delivery logs</td>
+                    <td className="p-3 align-top">Resend terms; Resend holds account and message data in the United States; sending region as configured in our Resend service; may keep delivery logs</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Expo (push service)</td>
                     <td className="p-3 align-top">Push delivery gateway</td>
                     <td className="p-3 align-top">Device push token, notification content and identifiers</td>
-                    <td className="p-3 align-top">Expo terms and privacy policy; location [FILL IN]</td>
+                    <td className="p-3 align-top">Expo terms and privacy policy; operated by Expo from the United States</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Google – Firebase Cloud Messaging</td>
@@ -536,7 +544,7 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">21. Hosting and storage locations</h2>
             <p>
-              Our document storage and our database are in <strong>Sydney, Australia</strong>, which is outside India. We do not claim that all personal data stays in India.
+              Our document storage and our database are in Sydney, Australia, and our backend application runs in Oregon, United States. Both are outside India. We do not claim that all personal data stays in India.
             </p>
             <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
@@ -548,40 +556,40 @@ export function PrivacyPolicyPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
                   <tr>
-                    <td className="p-3 font-medium">Document storage (AWS S3)</td>
-                    <td className="p-3">Asia Pacific (Sydney), Australia (ap-southeast-2)</td>
+                    <td className="p-3 align-top font-medium">Document storage (AWS S3)</td>
+                    <td className="p-3 align-top">Asia Pacific (Sydney), Australia (ap-southeast-2)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Database (Supabase)</td>
-                    <td className="p-3">Sydney, Australia (ap-southeast-2)</td>
+                    <td className="p-3 align-top font-medium">Database (Supabase)</td>
+                    <td className="p-3 align-top">Sydney, Australia (ap-southeast-2)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Backend application (Render)</td>
-                    <td className="p-3">[FILL IN]</td>
+                    <td className="p-3 align-top font-medium">Backend application (Render)</td>
+                    <td className="p-3 align-top">Oregon, United States (US West). Requests, documents and data pass through this server</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Web hosting (Vercel)</td>
-                    <td className="p-3">Distributed network; locations chosen by Vercel</td>
+                    <td className="p-3 align-top font-medium">Web hosting (Vercel)</td>
+                    <td className="p-3 align-top">Distributed network; locations chosen by Vercel</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Cache (Redis)</td>
-                    <td className="p-3">[FILL IN]</td>
+                    <td className="p-3 align-top font-medium">Cache (Redis)</td>
+                    <td className="p-3 align-top">Sydney, Australia (ap-southeast-2)</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Email (Resend)</td>
-                    <td className="p-3">[FILL IN]</td>
+                    <td className="p-3 align-top font-medium">Email (Resend)</td>
+                    <td className="p-3 align-top">Account and message data held in the United States; sending region as configured in our Resend service</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Push gateway (Expo)</td>
-                    <td className="p-3">[FILL IN]</td>
+                    <td className="p-3 align-top font-medium">Push gateway (Expo)</td>
+                    <td className="p-3 align-top">Operated by Expo from the United States</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">Image hosting (Cloudinary)</td>
-                    <td className="p-3">Distributed delivery network</td>
+                    <td className="p-3 align-top font-medium">Image hosting (Cloudinary)</td>
+                    <td className="p-3 align-top">Distributed delivery network</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-medium">AI processing (Google)</td>
-                    <td className="p-3">Locations chosen by Google, which may include countries outside India</td>
+                    <td className="p-3 align-top font-medium">AI processing (Google)</td>
+                    <td className="p-3 align-top">Locations chosen by Google, which may include countries outside India</td>
                   </tr>
                 </tbody>
               </table>
@@ -591,7 +599,7 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">22. International transfers</h2>
             <p>
-              Because of the locations above, your personal data is stored and processed <strong>outside India</strong>: our database and document storage are in Sydney, Australia, and Google may process AI-extraction requests in other countries. From 13 May 2027 the DPDP Act permits transfers outside India except to countries the Central Government restricts by notification; we are not aware of a restriction covering Australia. Until then the SPDI Rules allow transfer of sensitive personal data to a party that ensures the same level of protection, where the transfer is needed to perform a lawful contract or you have consented. We use private storage, encryption and access control, but we cannot guarantee how every provider handles data abroad. If you are not comfortable with such transfers, please do not use the Services.
+              Because of the locations above, your personal data is stored and processed outside India: our database and document storage are in Sydney, Australia; our backend application runs in Oregon, United States, so requests, documents and data pass through servers there; our email and push providers process data in the United States; and Google may process AI-extraction requests in other countries. From 13 May 2027 the DPDP Act permits transfers outside India except to countries the Central Government restricts by notification; we are not aware of a restriction covering Australia or the United States. Until then the SPDI Rules allow transfer of sensitive personal data to a party that ensures the same level of protection, where the transfer is needed to perform a lawful contract or you have consented. We use private storage, encryption and access control, but we cannot guarantee how every provider handles data abroad. If you are not comfortable with such transfers, please do not use the Services.
             </p>
           </section>
 
@@ -617,7 +625,7 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">24. Data retention</h2>
             <p>
-              Except for the <strong>90 days</strong> for which a restricted legal copy of deleted-account data is kept (Section 25) and the <strong>180-day backup period</strong> (Section 27), we have <strong>not set fixed retention periods</strong>. Data is kept until the deletion trigger in the table occurs.
+              Except for the 180 days for which a restricted legal copy of deleted-account data is kept (Section 25) and the 180-day backup period (Section 27), we have not set fixed retention periods. Data is kept until the deletion trigger in the table occurs. The legal copy is destroyed automatically by a scheduled clean-up job.
             </p>
             <div className="overflow-x-auto rounded-xl border border-[var(--line)]">
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
@@ -635,36 +643,43 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top font-medium">Account information</td>
                     <td className="p-3 align-top">Run your account</td>
                     <td className="p-3 align-top">While the account exists</td>
-                    <td className="p-3 align-top">Account deletion: removed from active systems; a restricted legal copy is kept for 90 days, then destroyed (Section 25)</td>
-                    <td className="p-3 align-top">Your name, email and picture become “Deleted user” in organisation records; backups</td>
+                    <td className="p-3 align-top">Account deletion: the account is anonymised at once and a restricted legal copy (email address, name, department) is kept for 180 days, then destroyed (Section 25)</td>
+                    <td className="p-3 align-top">Your name, email and picture appear as “Deleted user” in organisation records; backups</td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 align-top font-medium">Saved signature image</td>
+                    <td className="p-3 align-top">Show your signature on exported PDFs</td>
+                    <td className="p-3 align-top">Until you delete it or your Account</td>
+                    <td className="p-3 align-top">Deleted in settings or on account deletion</td>
+                    <td className="p-3 align-top">Copies inside PDFs already exported; backups</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Organisation information</td>
                     <td className="p-3 align-top">Run the workspace</td>
                     <td className="p-3 align-top">While the organisation exists</td>
                     <td className="p-3 align-top">Admin deletes the organisation (Section 26)</td>
-                    <td className="p-3 align-top">Audit record of the deletion (organisation name, short code, who deleted, time) has no fixed period; backups</td>
+                    <td className="p-3 align-top">Audit record of the deletion (organisation name, short code, who deleted, time) has no fixed period; the logo copy held by our image host is not removed; backups</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Approval records</td>
                     <td className="p-3 align-top">Approval history</td>
                     <td className="p-3 align-top">While the approval and organisation exist</td>
                     <td className="p-3 align-top">Owner deletes a non-approved approval; organisation deleted</td>
-                    <td className="p-3 align-top"><strong>Not deleted when a member’s account is deleted;</strong> approved approvals are locked and cannot be deleted by the owner; backups</td>
+                    <td className="p-3 align-top">Not deleted when a member’s account is deleted; approved approvals are locked and cannot be deleted by the owner; backups</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Uploaded documents</td>
                     <td className="p-3 align-top">Evidence for approvals</td>
                     <td className="p-3 align-top">While the approval exists</td>
                     <td className="p-3 align-top">Approval or organisation deleted; stored files are removed at that time on a best-effort basis</td>
-                    <td className="p-3 align-top"><strong>Not deleted when the uploader’s account is deleted;</strong> a failed file removal is not retried; backups; any copy at Google under its abuse-monitoring terms</td>
+                    <td className="p-3 align-top">Not deleted when the uploader’s account is deleted; a failed file removal is not retried; backups; any copy at Google under its abuse-monitoring terms</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Comments</td>
                     <td className="p-3 align-top">Discussion</td>
                     <td className="p-3 align-top">While the approval exists</td>
                     <td className="p-3 align-top">Approval or organisation deleted</td>
-                    <td className="p-3 align-top"><strong>Not deleted when the author’s account is deleted;</strong> author shown as “Deleted user”; backups</td>
+                    <td className="p-3 align-top">Not deleted when the author’s account is deleted; author shown as “Deleted user”; backups</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Digital signatures and decisions</td>
@@ -684,14 +699,14 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top font-medium">Sessions and sign-in tokens</td>
                     <td className="p-3 align-top">Sign-in</td>
                     <td className="p-3 align-top">Session valid up to 30 days</td>
-                    <td className="p-3 align-top">Sign-out revokes; account deletion removes from active systems</td>
-                    <td className="p-3 align-top">Included in the 90-day legal copy where they hold account data</td>
+                    <td className="p-3 align-top">Sign-out revokes; account deletion revokes sessions and deletes tokens</td>
+                    <td className="p-3 align-top">Revoked session records (IP address, device description) stay without a name or email</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Audit logs (IP address, actions)</td>
                     <td className="p-3 align-top">Security</td>
                     <td className="p-3 align-top">No fixed period</td>
-                    <td className="p-3 align-top">Account deletion removes the link to the user</td>
+                    <td className="p-3 align-top">Account deletion removes the link to your name</td>
                     <td className="p-3 align-top">The entry and IP address remain</td>
                   </tr>
                   <tr>
@@ -710,10 +725,10 @@ export function PrivacyPolicyPage() {
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Payment records</td>
-                    <td className="p-3 align-top">Billing and subscription history</td>
-                    <td className="p-3 align-top">While the account exists and as required for accounting</td>
-                    <td className="p-3 align-top">Account deletion or statutory retention expiry</td>
-                    <td className="p-3 align-top">Tax and accounting law may require retention; Razorpay retains gateway records under its policy</td>
+                    <td className="p-3 align-top">Billing</td>
+                    <td className="p-3 align-top">Not applicable yet; paid plans are not live</td>
+                    <td className="p-3 align-top">To be set when billing launches (Section 18)</td>
+                    <td className="p-3 align-top">Tax and accounting law may require retention</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Backups</td>
@@ -739,16 +754,16 @@ export function PrivacyPolicyPage() {
               <strong>Deletion cannot be undone.</strong> Once you confirm, your account is deactivated at once, every session ends, push notifications stop, and you cannot sign in or restore the account. If you want to use Magic Approvals again you will need to register again. For each organisation where you are an admin and another admin exists, ownership passes to another admin.
             </p>
             <p>
-              <strong>What we remove from active systems.</strong> Your profile (name, email address, department, picture, password hash, preferences), sessions and sign-in tokens, push tokens, in-app notifications, invitations to your email address, email delivery records for your address, and your organisation memberships. Wherever your name, email or picture appeared in organisation records, it is replaced with “Deleted user”.
+              <strong>What we remove from active systems.</strong> Your name, email address, department, picture, password hash, date of birth and preferences are removed or blanked on your account record (the empty record itself stays, so that signatures remain verifiable). Your sign-in tokens, push tokens, in-app notifications, invitations to your email address, email delivery records for your address, saved signature image, profile picture at our image host, and organisation memberships are deleted, and your sessions are revoked. Wherever your name appeared as text in organisation records (activity history and workflow steps), it is replaced with “Deleted user”.
             </p>
             <p>
-              <strong>What stays as organisation records.</strong> Approvals, uploaded documents, comments, requirements, workflow steps, decisions, activity history and digital signatures that you created or took part in <strong>stay in the organisation’s thread as part of its institutional record</strong>. They are deleted only when the organisation or the particular approval is deleted by its users. Deleting your account does not delete them. Text you wrote and documents you uploaded may still contain personal data about you or others, and we do not edit them. Before deleting your account you can delete non-approved approvals you own (approved ones are locked). To have other content removed, ask the organisation’s admin. Signature records remain verifiable and identify you only by an internal user identifier.
+              <strong>What stays as organisation records.</strong> Approvals, uploaded documents, comments, requirements, workflow steps, decisions, activity history and digital signatures that you created or took part in stay in the organisation’s thread as part of its institutional record. They are deleted only when the organisation or the particular approval is deleted by its users. Deleting your account does not delete them. Text you wrote and documents you uploaded may still contain personal data about you or others, and we do not edit them. Before deleting your account you can delete non-approved approvals you own (approved ones are locked). To have other content removed, ask the organisation’s admin. Signature records remain verifiable and identify you only by an internal user identifier. If you owned an approval, an organisation admin can take over its ownership so that it can still be managed or cancelled.
             </p>
             <p>
-              <strong>Legal copy kept for 180 days.</strong> After you delete your account we keep a <strong>restricted copy of the personal data</strong> we held about your account, such as your name, email address, registration details and sign-in records with IP addresses, for 180 days only, so that we can respond to lawful orders or requests of government authorities. The copy is not visible in the app, is not used for any other purpose, and is destroyed at the end of 90 days unless a lawful order or legal proceeding requires us to keep it longer.
+              <strong>Legal copy kept for 180 days.</strong> After you delete your account we keep a restricted copy of your email address, name and department for 180 days only, so that we can respond to lawful orders or requests of government authorities, and because the IT Rules require an intermediary to keep user registration information for 180 days after an account is cancelled. The copy is not visible in the app and is not used for any other purpose. It is destroyed automatically when the 180 days end, unless a lawful order or legal proceeding requires us to keep it longer.
             </p>
             <p>
-              <strong>What is not removed.</strong> Organisation records described above; audit-log entries, which lose their link to you but keep the IP address; and backup copies until they expire (Section 27).
+              <strong>What is not removed.</strong> Organisation records described above; session and audit-log entries, which lose their link to your name but keep the IP address and device description; and backup copies until they expire (Section 27).
             </p>
           </section>
 
@@ -759,7 +774,7 @@ export function PrivacyPolicyPage() {
             </p>
             <ul className="list-disc pl-5 space-y-1.5">
               <li><strong>Active systems:</strong> the organisation, its members, invitations, categories, approvals, documents, comments, requirements, activity and signatures are deleted from our database immediately, and we ask the document store to delete the stored files. If a file deletion request fails, the failure is not retried or reported. The metrics cache entry is cleared.</li>
-              <li><strong>What remains:</strong> an audit entry recording the deletion (organisation name, short code, deleting user, time), and copies in backups until they expire (Section 27).</li>
+              <li><strong>What remains:</strong> an audit entry recording the deletion (organisation name, short code, deleting user, time); the organisation logo copy held by our image host; and copies in backups until they expire (Section 27).</li>
               <li>Members are not individually notified by the deletion routine.</li>
             </ul>
           </section>
@@ -767,18 +782,18 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">27. Backup retention</h2>
             <p>
-              We keep backups for <strong>up to 180 days</strong>. Deleting data from active systems does not immediately remove it from backups, so deleted data can remain in a backup until that backup expires or is rotated out. Backups are used only for disaster recovery. If a backup is ever restored, data that was deleted after that backup was taken could reappear until it is deleted again.
+              We keep backups for up to 180 days. Deleting data from active systems does not immediately remove it from backups, so deleted data can remain in a backup until that backup expires or is rotated out. Backups are used only for disaster recovery. If a backup is ever restored, data that was deleted after that backup was taken could reappear until it is deleted again.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">28. Children’s personal data</h2>
             <p>
-              <strong>Magic Approvals is for people aged 18 or over.</strong> Under the DPDP Act a child is anyone under 18. Its child-specific rules (verifiable parental consent, and a bar on tracking, behavioural monitoring and targeted advertising aimed at children, with Rule 10 of the DPDP Rules, 2025) are scheduled to apply from <strong>13 May 2027</strong>; until then the IT Act and SPDI Rules apply, and under Indian contract law a person under 18 cannot generally make a binding contract. We therefore do not allow accounts for people under 18 and do not offer a parental-consent route.
+              Magic Approvals is for people aged 18 or over. Under the DPDP Act a child is anyone under 18. Its child-specific rules (verifiable parental consent, and a bar on tracking, behavioural monitoring and targeted advertising aimed at children, with Rule 10 of the DPDP Rules, 2025) are scheduled to apply from 13 May 2027; until then the IT Act and SPDI Rules apply, and under Indian contract law a person under 18 cannot generally make a binding contract. We therefore do not allow accounts for people under 18 and do not offer a parental-consent route.
             </p>
             <ul className="list-disc pl-5 space-y-1.5">
-              <li>When you sign up (by email, by Google sign-in, and on mobile) we ask for your date of birth and only create or keep the account if you are 18 or over.</li>
-              <li>We use the date of birth only for this check and keep only the fact that you confirmed you are 18 or over, and when.</li>
+              <li>When you sign up by email or on mobile, we ask for your date of birth and a confirmation that you are 18 or over, and create the Account only if you are. If you sign in with Google for the first time, we ask for the same straight afterwards and remove the new Account if you are under 18. Existing users on the web are asked at their next sign-in.</li>
+              <li>If you are 18 or over we keep your date of birth and the time you accepted the Terms until you delete your Account (Section 6). If you are under 18 we do not keep the date of birth.</li>
               <li>The check relies on what you tell us; we cannot independently verify it. By entering your date of birth you confirm that it is correct, and our Terms of Service require users to be 18 or over.</li>
               <li>If we learn that an account belongs to someone under 18, we will close it and delete its personal data as described in Section 25.</li>
               <li>If you are a parent or guardian and believe a minor has an account, contact us and we will review it and, where appropriate, close it.</li>
@@ -794,7 +809,7 @@ export function PrivacyPolicyPage() {
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
                 <thead className="bg-[var(--surface-subtle)] border-b border-[var(--line)]">
                   <tr>
-                    <th className="p-3 font-semibold">Right</th>
+                    <th className="p-3 font-semibold w-1/4">Right</th>
                     <th className="p-3 font-semibold">Position today</th>
                     <th className="p-3 font-semibold">From 13 May 2027 (DPDP Act)</th>
                   </tr>
@@ -837,7 +852,7 @@ export function PrivacyPolicyPage() {
               Provisions that have not yet started cannot be enforced against us until they do; the voluntary practices above apply now.
             </p>
             <p>
-              <strong>How to make a request.</strong> Email support@magicapprovals.in (or satyamsamal2006@gmail.com) from the address on your account, with the subject “Privacy Request” and what you want. <strong>How we verify you:</strong> we check that the request comes from the registered email address and, only if there is doubt, ask you to confirm something already on your account, such as your name or an organisation you belong to. We do not ask for identity documents unless unavoidable. We aim to respond within 30 days.
+              <strong>How to make a request.</strong> Email support@magicapprovals.in (or satyamsamal2006@gmail.com) from the address on your account, with the subject “Privacy Request” and what you want. How we verify you: we check that the request comes from the registered email address and, only if there is doubt, ask you to confirm something already on your account, such as your name or an organisation you belong to. We do not ask for identity documents unless unavoidable. We aim to respond within 30 days.
             </p>
             <p>
               <strong>Limits.</strong> We may decline or limit a request where the law requires us to keep data, where it would expose another person’s data or alter a record other members rely on (for example a signature), or where the content belongs to an organisation and should be raised with its admin. We will explain our reasons.
@@ -851,7 +866,7 @@ export function PrivacyPolicyPage() {
             <p><strong>Alternative email:</strong> satyamsamal2006@gmail.com</p>
             <p><strong>Address for legal notices and correspondence:</strong> B-46, Sector-20, Rourkela – 769005, Odisha, India</p>
             <p>
-              Write to us with your name, registered email and a description of your concern. We will acknowledge your complaint promptly and aim to resolve it within 30 days. We have not appointed a Data Protection Officer. From 13 May 2027, if you are not satisfied you may complain to the Data Protection Board of India after using our grievance process.
+              Write to us with your name, registered email and a description of your concern. Satyam Samal is our Grievance Officer for the purposes of the IT Rules. We will acknowledge your complaint within 24 hours and resolve it within 7 days, as the IT Rules, as amended in 2026, require of an intermediary. We aim to respond to access, correction and erasure requests under Section 29 within 30 days. We have not appointed a Data Protection Officer. From 13 May 2027, if you are not satisfied you may complain to the Data Protection Board of India after using our grievance process.
             </p>
           </section>
 
@@ -868,7 +883,7 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">32. Changes to this Policy</h2>
             <p>
-              We may update this Policy as the Services or the law change, including when the DPDP provisions commence. We will change the “Last updated” date and, for material changes, notify you in the app or by email before the change takes effect where practicable. Continued use after the change means you accept the updated Policy, except where the law requires fresh consent.
+              We may update this Policy as the Services or the law change, including when the DPDP provisions commence. We will change the “Last updated” date and, for material changes, notify you in the app or by email before the change takes effect where practicable. At least once every three months we will also remind you, in the app or by email, of our rules, this Policy and the Terms of Service, and that we may suspend or end access, or remove content, where they are broken. Continued use after a change means you accept the updated Policy, except where the law requires fresh consent.
             </p>
           </section>
 
@@ -878,6 +893,15 @@ export function PrivacyPolicyPage() {
               Magic Approvals — Satyam Samal, B-46, Sector-20, Rourkela – 769005, Odisha, India (address for legal notices and correspondence). Email: support@magicapprovals.in | satyamsamal2006@gmail.com.
             </p>
           </section>
+
+          <footer className="border-t border-[var(--line)] pt-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--ink-secondary)]">
+            <Link to="/" className="hover:text-[var(--ink)] hover:underline">
+              ← Back to Home
+            </Link>
+            <Link to="/terms-of-service" className="font-medium text-[var(--brand)] hover:underline">
+              Read Terms of Service →
+            </Link>
+          </footer>
         </article>
       </main>
     </div>

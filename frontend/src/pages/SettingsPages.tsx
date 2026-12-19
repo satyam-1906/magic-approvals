@@ -1222,6 +1222,33 @@ export function PersonalSettingsPage() {
           )}
         </section>
 
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Legal &amp; Policies
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                Review the terms and privacy practices governing your Magic Approvals account.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+              <Link
+                to="/terms-of-service"
+                className="text-[var(--brand)] hover:underline"
+              >
+                Terms of Service
+              </Link>
+              <Link
+                to="/privacy-policy"
+                className="text-[var(--brand)] hover:underline"
+              >
+                Privacy Policy
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <section className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>

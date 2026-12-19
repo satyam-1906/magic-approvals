@@ -248,6 +248,20 @@ export function PricingPage() {
         )}
       </main>
 
+      <footer className="border-t border-[var(--line)] py-6 text-xs text-[var(--ink-muted)]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
+          <span>Magic Approvals — Institutional Approval Workflow Platform</span>
+          <div className="flex items-center gap-5">
+            <Link to="/terms-of-service" className="hover:text-[var(--ink)]">
+              Terms of Service
+            </Link>
+            <Link to="/privacy-policy" className="hover:text-[var(--ink)]">
+              Privacy Policy
+            </Link>
+          </div>
+        </div>
+      </footer>
+
       <RazorpayCheckoutModal
         plan={checkoutPlan}
         onClose={() => setCheckoutPlan(null)}

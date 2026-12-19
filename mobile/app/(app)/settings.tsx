@@ -585,6 +585,55 @@ export default function PersonalSettingsScreen() {
           </Pressable>
         </View>
 
+        {/* Legal & Policies */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Legal & Policies
+          </Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            Review the terms and privacy practices governing your Magic Approvals account.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: spacing[1] }}>
+            <Pressable
+              style={[
+                styles.saveBtn,
+                {
+                  flex: 1,
+                  backgroundColor: theme.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
+              onPress={() => void Linking.openURL('https://www.magicapprovals.in/terms-of-service')}
+            >
+              <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                Terms of Service
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.saveBtn,
+                {
+                  flex: 1,
+                  backgroundColor: theme.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
+              onPress={() => void Linking.openURL('https://www.magicapprovals.in/privacy-policy')}
+            >
+              <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                Privacy Policy
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
         {/* Delete Account */}
         <View
           style={[

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ShieldCheck, X } from '@phosphor-icons/react';
 import { api, ApiError } from '../../lib/api';
 import type { SubscriptionPlan, UserSubscription } from '../../types/models';
@@ -167,7 +168,25 @@ export function RazorpayCheckoutModal({
           />
           <span>
             I authorize Razorpay to set up a recurring monthly payment mandate of ₹
-            {plan.price_inr.toLocaleString('en-IN')}/month for Magic Approvals and agree to automatic monthly renewals until cancelled.
+            {plan.price_inr.toLocaleString('en-IN')}/month for Magic Approvals and agree to automatic monthly renewals until cancelled, under our{' '}
+            <Link
+              to="/terms-of-service"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[var(--brand)] hover:underline"
+            >
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link
+              to="/privacy-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[var(--brand)] hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            .
           </span>
         </label>
 

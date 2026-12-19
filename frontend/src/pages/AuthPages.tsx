@@ -411,7 +411,16 @@ export function RegisterPage() {
                 className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)] accent-[var(--brand)]"
               />
               <span>
-                I am 18+ and I agree to the Terms of Service and{' '}
+                I am 18+ and I agree to the{' '}
+                <Link
+                  to="/terms-of-service"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[var(--brand)] hover:underline"
+                >
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
                 <Link
                   to="/privacy-policy"
                   target="_blank"

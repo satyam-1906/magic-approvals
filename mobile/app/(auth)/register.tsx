@@ -228,7 +228,14 @@ export default function RegisterScreen() {
                 color={acceptedTerms ? colors.brand : colors.inkMuted}
               />
               <Text style={{ flex: 1, fontSize: 12, color: colors.inkSecondary, lineHeight: 18 }}>
-                I am 18+ and I agree to the Terms of Service and{' '}
+                I am 18+ and I agree to the{' '}
+                <Text
+                  onPress={() => void Linking.openURL('https://www.magicapprovals.in/terms-of-service')}
+                  style={{ color: colors.brand, fontWeight: '600', textDecorationLine: 'underline' }}
+                >
+                  Terms of Service
+                </Text>{' '}
+                and{' '}
                 <Text
                   onPress={() => void Linking.openURL('https://www.magicapprovals.in/privacy-policy')}
                   style={{ color: colors.brand, fontWeight: '600', textDecorationLine: 'underline' }}
