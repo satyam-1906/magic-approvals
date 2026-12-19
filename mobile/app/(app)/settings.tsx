@@ -21,7 +21,7 @@ import { authApi } from '../../src/api/auth';
 import { ApiError } from '../../src/api/client';
 import { subscriptionsApi } from '../../src/api/subscriptions';
 import { usersApi } from '../../src/api/users';
-import { WEB_BILLING_URL } from '../../src/components/UpgradeBanner';
+import { WEB_BILLING_URL, WEB_PRICING_URL } from '../../src/components/UpgradeBanner';
 import { unregisterPushTokenAsync } from '../../src/services/pushNotifications';
 import { getSecureTokens, useAuthStore } from '../../src/store/authStore';
 import { useThemeStore } from '../../src/store/themeStore';
@@ -239,7 +239,7 @@ export default function PersonalSettingsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>Personal Settings</Text>
 
-        {/* Subscription & Usage */}
+        {/* Subscription & Upgrade */}
         <View
           style={[
             styles.card,
@@ -247,12 +247,24 @@ export default function PersonalSettingsScreen() {
           ]}
         >
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            Subscription & Usage
+            Subscription & Upgrade
           </Text>
-          {subQuery.data ? (
+          {subQuery.isError ? (
+            <View style={{ gap: spacing[2] }}>
+              <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+                Unable to load your current plan tier right now.
+              </Text>
+              <Pressable
+                style={[styles.saveBtn, { backgroundColor: theme.brand }]}
+                onPress={() => void Linking.openURL(WEB_PRICING_URL)}
+              >
+                <Text style={styles.saveBtnText}>View Pricing & Plans</Text>
+              </Pressable>
+            </View>
+          ) : subQuery.data ? (
             <>
               <Text style={[styles.sessionDesc, { color: theme.textPrimary, fontWeight: '600' }]}>
-                {subQuery.data.display_name} Plan · ₹{subQuery.data.price_inr}/month ({subQuery.data.status})
+                {subQuery.data.display_name} Plan · ₹{subQuery.data.price_inr}/month ({subQuery.data.status.replace(/_/g, ' ')})
               </Text>
               {usageQuery.data && (
                 <View style={{ gap: 4 }}>
@@ -271,12 +283,32 @@ export default function PersonalSettingsScreen() {
                   ))}
                 </View>
               )}
-              <Pressable
-                style={[styles.saveBtn, { backgroundColor: theme.brand, marginTop: spacing[1] }]}
-                onPress={() => void Linking.openURL(WEB_BILLING_URL)}
-              >
-                <Text style={styles.saveBtnText}>Manage Billing & Upgrade (Web)</Text>
-              </Pressable>
+              <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: spacing[1] }}>
+                <Pressable
+                  style={[styles.saveBtn, { flex: 1, backgroundColor: theme.brand }]}
+                  onPress={() => void Linking.openURL(WEB_PRICING_URL)}
+                >
+                  <Text style={styles.saveBtnText}>
+                    {subQuery.data.tier_id === 'institution' ? 'View Pricing' : 'Upgrade Plan'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    {
+                      flex: 1,
+                      backgroundColor: theme.surfaceSubtle,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => void Linking.openURL(WEB_BILLING_URL)}
+                >
+                  <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                    Manage Billing
+                  </Text>
+                </Pressable>
+              </View>
             </>
           ) : (
             <ActivityIndicator color={theme.brand} />

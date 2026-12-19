@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Plus, Trash, UploadSimple, X } from '@phosphor-icons/react';
+import { ArrowUpRight, Check, Plus, Trash, UploadSimple, X } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
@@ -8,10 +8,12 @@ import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
 import type {
+  AccountUsage,
   ApprovalCategory,
   Organization,
   OrganizationMember,
   OrganizationSettings,
+  UserSubscription,
 } from '../types/models';
 import { getInitials } from '../utils/format';
 
@@ -779,6 +781,34 @@ export function PersonalSettingsPage() {
   const [sigDeleting, setSigDeleting] = useState(false);
   const [sigError, setSigError] = useState('');
 
+  const [subscription, setSubscription] = useState<UserSubscription | null>(null);
+  const [usage, setUsage] = useState<AccountUsage | null>(null);
+  const [subLoading, setSubLoading] = useState(true);
+  const [subError, setSubError] = useState('');
+
+  const loadSubscription = useCallback(async () => {
+    setSubLoading(true);
+    setSubError('');
+    try {
+      const [subRes, usageRes] = await Promise.all([
+        api.subscriptions.getMe(),
+        api.subscriptions.getUsage(),
+      ]);
+      setSubscription(subRes);
+      setUsage(usageRes);
+    } catch (err) {
+      setSubError(
+        err instanceof Error ? err.message : 'Unable to load subscription details.'
+      );
+    } finally {
+      setSubLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSubscription();
+  }, [loadSubscription]);
+
   const loadSignaturePreview = useCallback(async () => {
     if (!user?.has_signature_image) {
       setSigPreviewUrl(null);
@@ -1002,6 +1032,89 @@ export function PersonalSettingsPage() {
               ))}
             </div>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Subscription &amp; Upgrade
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                View your current plan tier and upgrade your account limits at any time.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                to="/settings/billing"
+                className="h-9 inline-flex items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+              >
+                Manage Billing
+              </Link>
+              <Link
+                to="/pricing"
+                className="h-9 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-semibold text-white transition hover:bg-[var(--brand-strong)]"
+              >
+                {subscription?.tier_id === 'institution' ? 'View Plans' : 'Upgrade Plan'}
+                <ArrowUpRight size={14} weight="bold" />
+              </Link>
+            </div>
+          </div>
+
+          {subLoading ? (
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4 text-xs text-[var(--ink-muted)]">
+              Loading current subscription...
+            </div>
+          ) : subError ? (
+            <InlineError message={subError} />
+          ) : subscription ? (
+            <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-sm font-semibold text-[var(--ink)]">
+                    {subscription.display_name} Plan
+                  </span>
+                  <span className="rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 text-[11px] font-semibold capitalize text-[var(--brand)]">
+                    {subscription.tier_id}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize ${
+                      subscription.status === 'active'
+                        ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                        : subscription.status === 'halted' || subscription.status === 'past_due'
+                          ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                          : 'bg-[var(--surface)] text-[var(--ink-secondary)] border border-[var(--line)]'
+                    }`}
+                  >
+                    {subscription.status.replace(/_/g, ' ')}
+                  </span>
+                </div>
+                <div className="text-sm font-semibold text-[var(--ink)] tabular-nums">
+                  ₹{subscription.price_inr.toLocaleString('en-IN')}
+                  <span className="text-xs font-normal text-[var(--ink-muted)]"> / month</span>
+                </div>
+              </div>
+
+              {usage && (
+                <div className="grid gap-2 border-t border-[var(--line)] pt-3 text-xs text-[var(--ink-secondary)] sm:grid-cols-2">
+                  <div>
+                    Organizations owned:{' '}
+                    <span className="font-semibold text-[var(--ink)] tabular-nums">
+                      {usage.organizations_owned} / {usage.organizations_limit}
+                    </span>
+                  </div>
+                  <div className="sm:text-right">
+                    <Link
+                      to="/pricing"
+                      className="font-medium text-[var(--brand)] hover:underline"
+                    >
+                      Compare all tiers &amp; pricing →
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
