@@ -1,4 +1,4 @@
-import logoImg from '../../assets/MagicApprovalsLogo.png';
+import logoImg from '../../assets/VerifiedDocumentCheckmarkIcon.png';
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -6,7 +6,7 @@ export function BrandMark({ compact = false }: { compact?: boolean }) {
       <img
         src={logoImg}
         alt="Magic Approvals"
-        className={compact ? 'h-8 w-8 shrink-0 object-contain' : 'h-8 w-auto max-w-[170px] shrink-0 object-contain'}
+        className={compact ? 'h-8 w-8 shrink-0 object-contain' : 'h-9 w-9 shrink-0 object-contain'}
       />
     </div>
   );

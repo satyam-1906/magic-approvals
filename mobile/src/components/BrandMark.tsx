@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
-const logoImg = require('../../assets/logo.png');
+const logoImg = require('../../assets/brand-icon.png');
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
   return (
@@ -24,10 +24,9 @@ const styles = StyleSheet.create({
   icon: {
     width: 34,
     height: 34,
-    borderRadius: 8,
   },
   logo: {
-    width: 160,
-    height: 38,
+    width: 42,
+    height: 42,
   },
 });
