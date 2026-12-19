@@ -180,7 +180,7 @@ async def register(
         payload={
             "title": "Confirm your email address",
             "body": f"Welcome to Magic Approvals, {user.full_name}. Verify your email to activate institutional notifications.",
-            "action_url": f"{settings.FRONTEND_URL}/verify-email?token={raw_verify}",
+            "action_url": f"{settings.FRONTEND_URL.rstrip('/')}/verify-email?token={raw_verify}",
             "action_label": "Verify Email",
         },
     )
@@ -412,7 +412,7 @@ async def forgot_password(
             payload={
                 "title": "Password reset requested",
                 "body": "Use the link below within 60 minutes to set a new password.",
-                "action_url": f"{settings.FRONTEND_URL}/reset-password?token={raw_reset}",
+                "action_url": f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={raw_reset}",
                 "action_label": "Reset Password",
             },
         )
