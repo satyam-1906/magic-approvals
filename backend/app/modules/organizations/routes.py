@@ -24,6 +24,11 @@ from app.integrations.cloudinary.service import upload_public_media
 from app.modules.approvals.models import ApprovalDocument
 from app.modules.notifications.models import AuditLog
 from app.modules.notifications.push_service import send_expo_push_notification
+from app.modules.subscriptions.entitlements import (
+    check_member_limit,
+    check_organization_limit,
+    check_workflow_limit,
+)
 from app.modules.organizations.models import (
     ApprovalCategory,
     Invitation,
@@ -122,6 +127,7 @@ async def create_organization(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await check_organization_limit(current_user, db)
     base_code = (
         payload.short_code.strip().upper()
         if payload.short_code
@@ -251,6 +257,9 @@ async def respond_to_invitation(
         )
     ).scalar_one_or_none()
     if existing_mem is None:
+        await check_member_limit(
+            inv.organization_id, db, additional_count=1, include_pending=False
+        )
         db.add(
             OrganizationMembership(
                 organization_id=inv.organization_id,
@@ -769,6 +778,7 @@ async def invite_member(
     db: AsyncSession = Depends(get_db),
 ):
     await require_org_member(org_id, current_user, db, required_permission="team:write")
+    await check_member_limit(org_id, db, additional_count=1, include_pending=True)
     org_res = await db.execute(select(Organization).where(Organization.id == org_id))
     org = org_res.scalar_one()
 
@@ -840,6 +850,9 @@ async def bulk_invite_members(
     unique_emails = list(dict.fromkeys(e.strip().lower() for e in payload.emails if e.strip()))
     if not unique_emails:
         raise HTTPException(status_code=400, detail="Provide at least one valid email address.")
+    await check_member_limit(
+        org_id, db, additional_count=len(unique_emails), include_pending=True
+    )
 
     category_name, resolved_perms = await _resolve_invite_access(
         db,
@@ -925,6 +938,9 @@ async def accept_invitation(
         )
     )
     if existing_mem.scalar_one_or_none() is None:
+        await check_member_limit(
+            inv.organization_id, db, additional_count=1, include_pending=False
+        )
         db.add(
             OrganizationMembership(
                 organization_id=inv.organization_id,
@@ -989,6 +1005,7 @@ async def create_approval_category(
     db: AsyncSession = Depends(get_db),
 ):
     await require_org_member(org_id, current_user, db, required_permission="org:write")
+    await check_workflow_limit(org_id, db)
     clean_name = payload.name.strip()
     if not payload.layers:
         raise HTTPException(

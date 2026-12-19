@@ -313,6 +313,77 @@ export interface NotificationPreferences {
   biometric_verification: boolean;
 }
 
+export interface SubscriptionPlan {
+  tier_id: string;
+  display_name: string;
+  price_inr: number;
+  amount_paise: number;
+  currency: string;
+  billing_interval: string;
+  organizations_limit: number;
+  members_per_org_limit: number;
+  workflows_per_org_limit?: number | null;
+  monthly_approvals_per_org_limit: number;
+  recommended: boolean;
+  test_mode_only: boolean;
+}
+
+export interface UserSubscription {
+  id?: string | null;
+  tier_id: string;
+  display_name: string;
+  status: string;
+  billing_interval: string;
+  amount_paise: number;
+  price_inr: number;
+  currency: string;
+  razorpay_subscription_id?: string | null;
+  current_period_start?: string | null;
+  current_period_end?: string | null;
+  next_billing_at?: string | null;
+  cancel_at_cycle_end: boolean;
+  scheduled_tier_id?: string | null;
+  grace_until?: string | null;
+  payment_method?: string | null;
+  is_entitled: boolean;
+  razorpay_mode: string;
+  live_purchases_enabled: boolean;
+}
+
+export interface OrgUsage {
+  organization_id: string;
+  organization_name: string;
+  short_code: string;
+  is_owner: boolean;
+  owner_tier_id: string;
+  owner_tier_name: string;
+  members_used: number;
+  members_limit: number;
+  workflows_used: number;
+  workflows_limit?: number | null;
+  monthly_approvals_used: number;
+  monthly_approvals_limit: number;
+  period_year: number;
+  period_month: number;
+}
+
+export interface AccountUsage {
+  tier_id: string;
+  display_name: string;
+  organizations_owned: number;
+  organizations_limit: number;
+  organizations: OrgUsage[];
+}
+
+export interface SubscriptionLimitDetail {
+  code: 'SUBSCRIPTION_LIMIT_REACHED';
+  resource: string;
+  current_usage: number;
+  limit: number;
+  tier_id: string;
+  message: string;
+}
+
 export interface DocumentExtractionResult {
   event_details: {
     title?: string | null;

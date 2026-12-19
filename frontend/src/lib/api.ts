@@ -15,6 +15,13 @@ import type {
   Requirement,
   SignatureVerification,
   User,
+  AccountUsage,
+  CheckoutResponse,
+  SubscriptionInvoice,
+  SubscriptionLimitDetail,
+  SubscriptionPayment,
+  SubscriptionPlan,
+  UserSubscription,
   VerificationChallenge,
 } from '../types/models';
 
@@ -44,9 +51,15 @@ export function clearStoredTokens() {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  detailObj?: SubscriptionLimitDetail | Record<string, unknown>;
+  constructor(
+    status: number,
+    message: string,
+    detailObj?: SubscriptionLimitDetail | Record<string, unknown>
+  ) {
     super(message);
     this.status = status;
+    this.detailObj = detailObj;
   }
 }
 
@@ -71,8 +84,11 @@ async function refreshAccessToken(): Promise<string | null> {
   }
 }
 
-async function parseErrorResponse(res: Response): Promise<string> {
+async function parseErrorResponse(
+  res: Response
+): Promise<{ message: string; detailObj?: SubscriptionLimitDetail | Record<string, unknown> }> {
   let detail = `Request failed (${res.status})`;
+  let detailObj: SubscriptionLimitDetail | Record<string, unknown> | undefined;
   try {
     const text = await res.text();
     if (text) {
@@ -80,6 +96,11 @@ async function parseErrorResponse(res: Response): Promise<string> {
         const errBody = JSON.parse(text);
         if (typeof errBody?.detail === 'string') {
           detail = errBody.detail;
+        } else if (errBody?.detail && typeof errBody.detail === 'object' && !Array.isArray(errBody.detail)) {
+          detailObj = errBody.detail as Record<string, unknown>;
+          if (typeof errBody.detail.message === 'string') {
+            detail = errBody.detail.message;
+          }
         } else if (Array.isArray(errBody?.detail)) {
           detail = errBody.detail
             .map((d: { msg?: string; loc?: (string | number)[] }) => {
@@ -93,9 +114,9 @@ async function parseErrorResponse(res: Response): Promise<string> {
       }
     }
   } catch {
-    // ignore unreadable error body
+    // ignore
   }
-  return detail;
+  return { message: detail, detailObj };
 }
 
 export async function apiRequest<T>(
@@ -131,7 +152,8 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, await parseErrorResponse(res));
+    const parsed = await parseErrorResponse(res);
+    throw new ApiError(res.status, parsed.message, parsed.detailObj);
   }
 
   if (res.status === 204) return undefined as T;
@@ -510,7 +532,8 @@ export const api = {
         { headers, credentials: 'include' }
       );
       if (!res.ok) {
-        throw new ApiError(res.status, await parseErrorResponse(res));
+        const parsed = await parseErrorResponse(res);
+        throw new ApiError(res.status, parsed.message, parsed.detailObj);
       }
       const contentType = res.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
@@ -536,5 +559,40 @@ export const api = {
       apiRequest<VerificationChallenge>(`/approvals/verification-challenges/${challengeId}/cancel`, {
         method: 'POST',
       }),
+  },
+  subscriptions: {
+    listPlans: () => apiRequest<SubscriptionPlan[]>('/subscriptions/plans'),
+    getMe: () => apiRequest<UserSubscription>('/subscriptions/me'),
+    getUsage: () => apiRequest<AccountUsage>('/subscriptions/usage'),
+    checkout: (tier_id: string) =>
+      apiRequest<CheckoutResponse>('/subscriptions/checkout', {
+        method: 'POST',
+        body: JSON.stringify({ tier_id }),
+      }),
+    verify: (body: {
+      razorpay_payment_id: string;
+      razorpay_subscription_id: string;
+      razorpay_signature: string;
+    }) =>
+      apiRequest<UserSubscription>('/subscriptions/verify', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    cancel: (cancel_at_cycle_end = true) =>
+      apiRequest<UserSubscription>('/subscriptions/cancel', {
+        method: 'POST',
+        body: JSON.stringify({ cancel_at_cycle_end }),
+      }),
+    changePlan: (tier_id: string, apply_at_cycle_end = true) =>
+      apiRequest<{
+        action: 'checkout_required' | 'scheduled_downgrade' | 'updated';
+        checkout?: CheckoutResponse;
+        subscription?: UserSubscription;
+      }>('/subscriptions/change-plan', {
+        method: 'POST',
+        body: JSON.stringify({ tier_id, apply_at_cycle_end }),
+      }),
+    listPayments: () => apiRequest<SubscriptionPayment[]>('/subscriptions/payments'),
+    listInvoices: () => apiRequest<SubscriptionInvoice[]>('/subscriptions/invoices'),
   },
 };

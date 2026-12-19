@@ -11,6 +11,7 @@ import {
   RegisterPage,
   ResetPasswordPage,
 } from './pages/AuthPages';
+import { BillingSettingsPage } from './pages/BillingSettingsPage';
 import { LandingPage } from './pages/LandingPage';
 import { OrganizationCalendarPage } from './pages/OrganizationCalendarPage';
 import { OrganizationDashboardPage } from './pages/OrganizationDashboardPage';
@@ -18,6 +19,7 @@ import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { OrganizationHubPage } from './pages/OrganizationHubPage';
 import { OrganizationMetricsPage } from './pages/OrganizationMetricsPage';
 import { OrganizationTeamPage } from './pages/OrganizationTeamPage';
+import { PricingPage } from './pages/PricingPage';
 import {
   OrganizationSettingsPage,
   PersonalSettingsPage,
@@ -50,6 +52,15 @@ function AnimatedRoutes() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+            <Route path="/pricing" element={<PricingPage />} />
+            <Route
+              path="/settings/billing"
+              element={
+                <RequireAuth>
+                  <BillingSettingsPage />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/org"
               element={

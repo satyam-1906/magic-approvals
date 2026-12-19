@@ -24,6 +24,7 @@ from app.core.security import (
 )
 from app.integrations.aws_s3.service import get_storage_backend, validate_upload_file
 from app.modules.approvals.export_service import build_approval_export_pdf
+from app.modules.subscriptions.entitlements import check_and_record_approval_usage
 from app.integrations.gemini.vlm_service import extract_approval_document
 from app.modules.approvals.extraction_schemas import DocumentExtractionResult
 from app.modules.approvals.models import (
@@ -424,6 +425,8 @@ async def create_approval(
             is_formal_decision=False,
         )
     )
+    if payload.submit_immediately:
+        await check_and_record_approval_usage(org_id, db)
     await db.commit()
 
     if payload.submit_immediately:
@@ -481,6 +484,8 @@ async def submit_approval(
 ):
     apr = await _load_approval_or_404(db, approval_id)
     membership = await _require_approval_edit_permission(apr, current_user, db)
+    if apr.submitted_at is None:
+        await check_and_record_approval_usage(apr.organization_id, db)
     await submit_or_resubmit_approval(db, apr, current_user, membership.role, is_resubmit=False)
     return await _build_approval_detail(db, apr)
 

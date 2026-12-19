@@ -323,3 +323,113 @@ export interface DocumentExtractionResult {
   }[];
   model_used?: string | null;
 }
+
+export interface SubscriptionPlan {
+  tier_id: string;
+  display_name: string;
+  price_inr: number;
+  amount_paise: number;
+  currency: string;
+  billing_interval: string;
+  organizations_limit: number;
+  members_per_org_limit: number;
+  workflows_per_org_limit?: number | null;
+  monthly_approvals_per_org_limit: number;
+  recommended: boolean;
+  test_mode_only: boolean;
+}
+
+export interface UserSubscription {
+  id?: string | null;
+  tier_id: string;
+  display_name: string;
+  status: string;
+  billing_interval: string;
+  amount_paise: number;
+  price_inr: number;
+  currency: string;
+  razorpay_subscription_id?: string | null;
+  current_period_start?: string | null;
+  current_period_end?: string | null;
+  next_billing_at?: string | null;
+  activated_at?: string | null;
+  cancelled_at?: string | null;
+  cancel_at_cycle_end: boolean;
+  scheduled_tier_id?: string | null;
+  grace_until?: string | null;
+  payment_method?: string | null;
+  is_entitled: boolean;
+  razorpay_mode: string;
+  live_purchases_enabled: boolean;
+}
+
+export interface OrgUsage {
+  organization_id: string;
+  organization_name: string;
+  short_code: string;
+  is_owner: boolean;
+  owner_tier_id: string;
+  owner_tier_name: string;
+  members_used: number;
+  members_limit: number;
+  workflows_used: number;
+  workflows_limit?: number | null;
+  monthly_approvals_used: number;
+  monthly_approvals_limit: number;
+  period_year: number;
+  period_month: number;
+}
+
+export interface AccountUsage {
+  tier_id: string;
+  display_name: string;
+  organizations_owned: number;
+  organizations_limit: number;
+  organizations: OrgUsage[];
+}
+
+export interface CheckoutResponse {
+  subscription_id: string;
+  razorpay_subscription_id: string;
+  razorpay_key_id: string;
+  tier_id: string;
+  display_name: string;
+  amount_paise: number;
+  currency: string;
+  prefill_name: string;
+  prefill_email: string;
+  mode: string;
+}
+
+export interface SubscriptionPayment {
+  id: string;
+  subscription_id?: string | null;
+  razorpay_payment_id: string;
+  razorpay_invoice_id?: string | null;
+  amount_paise: number;
+  currency: string;
+  status: string;
+  payment_method?: string | null;
+  invoice_url?: string | null;
+  paid_at?: string | null;
+  created_at: string;
+}
+
+export interface SubscriptionInvoice {
+  invoice_id: string;
+  razorpay_payment_id: string;
+  amount_paise: number;
+  currency: string;
+  status: string;
+  invoice_url?: string | null;
+  issued_at?: string | null;
+}
+
+export interface SubscriptionLimitDetail {
+  code: 'SUBSCRIPTION_LIMIT_REACHED';
+  resource: 'organizations' | 'members' | 'workflows' | 'monthly_approvals' | string;
+  current_usage: number;
+  limit: number;
+  tier_id: string;
+  message: string;
+}

@@ -21,6 +21,12 @@ export function LandingPage() {
             <BrandMark />
           </Link>
           <div className="flex items-center gap-3">
+            <Link
+              to="/pricing"
+              className="inline-flex h-9 items-center rounded-xl px-3 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)] transition-colors"
+            >
+              Pricing
+            </Link>
             {isAuthenticated ? (
               <Link
                 to="/org"

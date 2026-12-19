@@ -13,14 +13,19 @@ const DEFAULT_TIMEOUT_MS = 60000;
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  detailObj?: Record<string, unknown>;
+  constructor(status: number, message: string, detailObj?: Record<string, unknown>) {
     super(message);
     this.status = status;
+    this.detailObj = detailObj;
   }
 }
 
-async function parseErrorResponse(res: Response): Promise<string> {
+async function parseErrorResponse(
+  res: Response
+): Promise<{ message: string; detailObj?: Record<string, unknown> }> {
   let detail = `Request failed (${res.status})`;
+  let detailObj: Record<string, unknown> | undefined;
   try {
     const text = await res.text();
     if (text) {
@@ -28,6 +33,11 @@ async function parseErrorResponse(res: Response): Promise<string> {
         const body = JSON.parse(text);
         if (typeof body?.detail === 'string') {
           detail = body.detail;
+        } else if (body?.detail && typeof body.detail === 'object' && !Array.isArray(body.detail)) {
+          detailObj = body.detail as Record<string, unknown>;
+          if (typeof body.detail.message === 'string') {
+            detail = body.detail.message;
+          }
         } else if (Array.isArray(body?.detail)) {
           detail = body.detail
             .map((d: { msg?: string; loc?: (string | number)[] }) => {
@@ -43,7 +53,7 @@ async function parseErrorResponse(res: Response): Promise<string> {
   } catch {
     // ignore unreadable error body
   }
-  return detail;
+  return { message: detail, detailObj };
 }
 
 // Single-flight refresh promise to prevent token-rotation race conditions
@@ -124,7 +134,8 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, await parseErrorResponse(res));
+    const parsed = await parseErrorResponse(res);
+    throw new ApiError(res.status, parsed.message, parsed.detailObj);
   }
 
   if (res.status === 204) return undefined as T;

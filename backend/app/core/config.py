@@ -70,6 +70,18 @@ class Settings(BaseSettings):
     OAUTH_WEB_CLIENT_ID: str = ""
     OAUTH_WEB_CLIENT_SECRET: str = ""
 
+    # Razorpay Subscriptions
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    RAZORPAY_MODE: str = "test"  # test | live
+    RAZORPAY_LIVE_PURCHASES_ENABLED: bool = False
+    RAZORPAY_PLAN_STARTER: str = ""
+    RAZORPAY_PLAN_GROWTH: str = ""
+    RAZORPAY_PLAN_INSTITUTION: str = ""
+    RAZORPAY_PLAN_TEST: str = ""
+    SUBSCRIPTION_GRACE_PERIOD_DAYS: int = 3
+
     # RSA Signatures & Encryption
     RSA_SIGNING_PRIVATE_KEY_PATH: str = "./keys/signing_private.pem"
     RSA_SIGNING_PUBLIC_KEY_PATH: str = "./keys/signing_public.pem"

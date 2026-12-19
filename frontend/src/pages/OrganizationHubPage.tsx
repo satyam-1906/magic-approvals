@@ -14,8 +14,13 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { InvitationsDropdown } from '../components/ui/InvitationsDropdown';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
+import {
+  parseSubscriptionLimitError,
+  UpgradePromptModal,
+} from '../components/ui/UpgradePromptModal';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
+import type { SubscriptionLimitDetail } from '../types/models';
 
 export function OrganizationHubPage() {
   const navigate = useNavigate();
@@ -34,6 +39,7 @@ export function OrganizationHubPage() {
   const [orgDesc, setOrgDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [limitError, setLimitError] = useState<SubscriptionLimitDetail | null>(null);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +61,13 @@ export function OrganizationHubPage() {
       setOrgDesc('');
       navigate(`/org/${created.id}`);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to create organization.');
+      const lim = parseSubscriptionLimitError(err);
+      if (lim) {
+        setMode(null);
+        setLimitError(lim);
+      } else {
+        setFormError(err instanceof Error ? err.message : 'Failed to create organization.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -296,6 +308,7 @@ export function OrganizationHubPage() {
           </div>
         </div>
       )}
+      <UpgradePromptModal limitError={limitError} onClose={() => setLimitError(null)} />
     </div>
   );
 }

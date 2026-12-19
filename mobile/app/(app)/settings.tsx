@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -18,7 +19,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../src/api/auth';
 import { ApiError } from '../../src/api/client';
+import { subscriptionsApi } from '../../src/api/subscriptions';
 import { usersApi } from '../../src/api/users';
+import { WEB_BILLING_URL } from '../../src/components/UpgradeBanner';
 import { unregisterPushTokenAsync } from '../../src/services/pushNotifications';
 import { getSecureTokens, useAuthStore } from '../../src/store/authStore';
 import { useThemeStore } from '../../src/store/themeStore';
@@ -120,6 +123,16 @@ export default function PersonalSettingsScreen() {
   const prefsQuery = useQuery({
     queryKey: ['notification-preferences'],
     queryFn: usersApi.getNotificationPreferences,
+  });
+
+  const subQuery = useQuery({
+    queryKey: ['subscription-me'],
+    queryFn: subscriptionsApi.getMe,
+  });
+
+  const usageQuery = useQuery({
+    queryKey: ['subscription-usage'],
+    queryFn: subscriptionsApi.getUsage,
   });
 
   const prefsMutation = useMutation({
@@ -225,6 +238,50 @@ export default function PersonalSettingsScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.canvas }]} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>Personal Settings</Text>
+
+        {/* Subscription & Usage */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Subscription & Usage
+          </Text>
+          {subQuery.data ? (
+            <>
+              <Text style={[styles.sessionDesc, { color: theme.textPrimary, fontWeight: '600' }]}>
+                {subQuery.data.display_name} Plan · ₹{subQuery.data.price_inr}/month ({subQuery.data.status})
+              </Text>
+              {usageQuery.data && (
+                <View style={{ gap: 4 }}>
+                  <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+                    Organizations Owned: {usageQuery.data.organizations_owned} / {usageQuery.data.organizations_limit}
+                  </Text>
+                  {usageQuery.data.organizations.slice(0, 3).map((org) => (
+                    <Text
+                      key={org.organization_id}
+                      style={{ fontSize: 12, color: theme.textMuted }}
+                    >
+                      • {org.short_code}: {org.members_used}/{org.members_limit} members ·{' '}
+                      {org.workflows_used}/{org.workflows_limit ?? '∞'} workflows ·{' '}
+                      {org.monthly_approvals_used}/{org.monthly_approvals_limit} approvals/mo
+                    </Text>
+                  ))}
+                </View>
+              )}
+              <Pressable
+                style={[styles.saveBtn, { backgroundColor: theme.brand, marginTop: spacing[1] }]}
+                onPress={() => void Linking.openURL(WEB_BILLING_URL)}
+              >
+                <Text style={styles.saveBtnText}>Manage Billing & Upgrade (Web)</Text>
+              </Pressable>
+            </>
+          ) : (
+            <ActivityIndicator color={theme.brand} />
+          )}
+        </View>
 
         {/* Appearance / Dark Mode */}
         <View

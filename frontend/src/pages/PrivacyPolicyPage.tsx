@@ -414,10 +414,10 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">18. Payment and subscription information</h2>
             <p>
-              Paid subscriptions are <strong>not yet available</strong> in the Services, and we do not currently collect payment details. When they launch we plan to use <strong>Razorpay</strong> as our payment gateway. We will update this Policy before any payment data is collected, and the Subscription Policy and the Refund and Cancellation Policy will apply to paid plans.
+              Paid monthly subscriptions (Starter, Growth, Institution, and Test Mode verification) are processed through <strong>Razorpay</strong> as our payment gateway using Razorpay Subscriptions and Standard Checkout. Supported recurring methods depend on your bank and merchant eligibility and may include <strong>UPI AutoPay</strong>, <strong>credit cards</strong>, and <strong>debit cards</strong>.
             </p>
             <p>
-              We expect that card, UPI, net-banking and wallet details will be entered on Razorpay’s payment page and handled by Razorpay under its own terms and privacy policy, and that we will receive and keep only payment records such as order and payment reference numbers, payment status, plan and amount, billing contact details and invoice information. We do not intend to store full card numbers.
+              Card numbers, CVVs, UPI PINs, and mandate authorization credentials are entered directly on Razorpay’s hosted interface and handled by Razorpay under its own terms and privacy policy. Magic Approvals never stores card numbers, CVVs, or UPI PINs. We receive and store only subscription identifiers, tier status, billing period dates, payment reference numbers, invoice identifiers, payment method labels (such as <code className="text-xs">upi</code> or <code className="text-xs">card</code>), and payment status for billing management, upgrades, scheduled downgrades, end-of-cycle cancellations, payment failure grace periods, and accounting records.
             </p>
           </section>
 
@@ -710,10 +710,10 @@ export function PrivacyPolicyPage() {
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Payment records</td>
-                    <td className="p-3 align-top">Billing</td>
-                    <td className="p-3 align-top">Not applicable yet; paid plans are not live</td>
-                    <td className="p-3 align-top">To be set when billing launches (Section 18)</td>
-                    <td className="p-3 align-top">Tax and accounting law may require retention</td>
+                    <td className="p-3 align-top">Billing and subscription history</td>
+                    <td className="p-3 align-top">While the account exists and as required for accounting</td>
+                    <td className="p-3 align-top">Account deletion or statutory retention expiry</td>
+                    <td className="p-3 align-top">Tax and accounting law may require retention; Razorpay retains gateway records under its policy</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Backups</td>

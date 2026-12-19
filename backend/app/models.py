@@ -34,3 +34,9 @@ from app.modules.notifications.models import (  # noqa: F401
     Notification,
     NotificationOutbox,
 )
+from app.modules.subscriptions.models import (  # noqa: F401
+    SubscriptionPayment,
+    SubscriptionUsage,
+    SubscriptionWebhookEvent,
+    UserSubscription,
+)

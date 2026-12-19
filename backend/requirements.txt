@@ -22,3 +22,4 @@ psycopg
 pypdf
 reportlab
 pillow
+razorpay

@@ -20,6 +20,7 @@ from app.modules.metrics.routes import router as metrics_router
 from app.modules.notifications.routes import router as notifications_router
 from app.modules.organizations.routes import router as organizations_router
 from app.modules.signatures.routes import router as signatures_router
+from app.modules.subscriptions.routes import router as subscriptions_router
 from app.modules.users.deletion_service import (
     account_deletion_worker_loop,
     purge_expired_legal_retention_records,
@@ -133,3 +134,4 @@ app.include_router(approvals_router, prefix=prefix)
 app.include_router(signatures_router, prefix=prefix)
 app.include_router(notifications_router, prefix=prefix)
 app.include_router(metrics_router, prefix=prefix)
+app.include_router(subscriptions_router, prefix=prefix)

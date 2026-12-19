@@ -7,6 +7,7 @@ import {
   CaretUpDown,
   ChartBar,
   Check,
+  CreditCard,
   FileText,
   Gear,
   List,
@@ -243,6 +244,24 @@ export function AppShell({ children }: AppShellProps) {
           >
             <UserCircle size={18} className="shrink-0" />
             {!isCompact && <span>Personal Settings</span>}
+          </NavLink>
+
+          <NavLink
+            to="/settings/billing"
+            onClick={() => setMobileOpen(false)}
+            title={isCompact ? 'Billing & Plans' : undefined}
+            className={({ isActive }) =>
+              `flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-colors ${
+                isCompact ? 'justify-center px-2' : ''
+              } ${
+                isActive
+                  ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
+              }`
+            }
+          >
+            <CreditCard size={18} className="shrink-0" />
+            {!isCompact && <span>Billing & Plans</span>}
           </NavLink>
 
           <div className="relative">
