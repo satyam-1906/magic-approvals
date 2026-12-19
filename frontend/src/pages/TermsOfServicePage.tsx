@@ -47,7 +47,15 @@ export function TermsOfServicePage() {
               <Link to="/privacy-policy" className="text-[var(--brand)] hover:underline">
                 Privacy Policy
               </Link>
-              , Subscription Policy, Refund and Cancellation Policy, and Data Retention and Deletion Schedule (together, the “Policies”), which are part of this agreement.
+              ,{' '}
+              <Link to="/subscription-policy" className="text-[var(--brand)] hover:underline">
+                Subscription Policy
+              </Link>
+              ,{' '}
+              <Link to="/refund-policy" className="text-[var(--brand)] hover:underline">
+                Refund and Cancellation Policy
+              </Link>
+              , and Data Retention and Deletion Schedule (together, the “Policies”), which are part of this agreement.
             </p>
             <p>
               Magic Approvals lets college clubs, student organisations, faculty coordinators, department heads and administrators run approval requests as a persistent digital thread instead of paper forms.
@@ -358,27 +366,40 @@ export function TermsOfServicePage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">15. Subscriptions and payments</h2>
             <p>
-              Paid monthly subscriptions are offered in Indian rupees (INR) across our published plans — Free (₹0/month), Starter (₹499/month), Growth (₹1,499/month), and Institution (₹3,999/month) — with Razorpay as our payment gateway and Satyam Samal (individual operator) acting as the merchant of record. Applicable taxes, billing periods, and automatic monthly renewal terms are displayed before you confirm payment on the Pricing and Checkout pages.
+              Paid monthly subscriptions are offered on the web application in Indian rupees (INR) across our published plans — Free (₹0/month), Starter (₹499/month), Growth (₹1,499/month), and Institution (₹3,999/month) — with Razorpay as our payment gateway and Satyam Samal (individual operator) acting as the merchant of record. All displayed prices are <strong>exclusive of GST</strong>. Because Magic Approvals is currently operated as an unregistered individual business, GST tax invoicing is inapplicable as of now. Billing periods, resource limits, and automatic monthly renewal terms are displayed before you confirm payment on the Pricing and Checkout pages.
             </p>
             <p>For paid plans, the following terms apply:</p>
             <ul className="list-disc pl-5 space-y-1.5">
-              <li><strong>Purchase and activation.</strong> A plan is activated when payment is confirmed by the payment gateway. A person who buys for an institution must have authority to do so (Section 6).</li>
-              <li><strong>Pricing and taxes.</strong> The price shown at checkout, with applicable taxes, is the price you pay. We will show any tax before you pay.</li>
-              <li><strong>Payment processing.</strong> Card, UPI, net-banking and wallet details are entered on the payment gateway’s page and handled by it under its own terms. We do not intend to store full card numbers. We keep payment records such as reference numbers, status, plan, amount and invoice information (see the Privacy Policy).</li>
-              <li><strong>Recurring billing.</strong> Subscriptions will renew automatically only if the amount, frequency and way to cancel are clearly shown and you have agreed in advance, and subject to the Reserve Bank of India’s rules for recurring payments.</li>
-              <li><strong>Failed payments.</strong> If a payment fails we will tell you and may retry. We will give reasonable notice before restricting paid features.</li>
-              <li><strong>Expiry.</strong> When a subscription ends (or after the 5-day payment-failure grace period), your account returns to Free plan limits (1 Organisation owned, 10 members per Organisation, 3 workflows per Organisation, and 30 monthly approval requests per Organisation). Existing data, approvals, documents, signatures, and features remain accessible and readable; only creating new resources beyond Free plan limits is restricted until you upgrade again or reduce usage within the Free plan limits. An expired subscription does not by itself delete your data.</li>
+              <li><strong>Purchase and activation.</strong> Subscriptions belong to the purchasing User Account (covering all Organisations owned by that account) and activate when Razorpay confirms payment. A person who buys for an institution must have authority to do so (Section 6).</li>
+              <li><strong>Pricing, taxes, and price changes.</strong> All prices are exclusive of GST, and GST tax invoicing is inapplicable as of now for this unregistered individual business. We will provide at least <strong>30 days’ advance notice</strong> in the app or by email before any price increase takes effect on future renewals.</li>
+              <li><strong>Payment processing.</strong> Card, UPI AutoPay, and recurring payment details are entered directly on Razorpay’s hosted Checkout page and handled by Razorpay under its own terms. We never store full card numbers, CVVs, or UPI PINs. We keep payment reference records such as Razorpay IDs, status, plan, amount, and payment history (see the Privacy Policy).</li>
+              <li><strong>Recurring billing.</strong> Subscriptions renew automatically each month only after the amount, frequency, and cancellation method are clearly disclosed and you provide explicit consent, subject to the Reserve Bank of India’s e-mandate framework.</li>
+              <li><strong>Upgrades and downgrades.</strong> Mid-cycle upgrades take effect immediately upon activation of the new subscription; remaining credits or unused time from the previous billing cycle are deemed invalid and will not be refunded. We recommend making plan changes on your monthly billing cycle date to avoid loss. Downgrades between paid plans or to the Free plan take effect at the end of the current billing cycle.</li>
+              <li><strong>Failed payments and grace period.</strong> If a renewal payment fails, we notify you and provide a <strong>5-day grace period</strong> before reverting your account to Free plan limits.</li>
+              <li><strong>Expiry and ownership shifts.</strong> When a subscription ends (or after the 5-day grace period), your account returns to Free plan limits (1 Organisation owned, 10 members per Organisation, 3 workflows per Organisation, and 30 monthly approval requests per Organisation). Existing data, approvals, documents, signatures, and features remain accessible and readable; only creating new resources beyond Free plan limits is restricted. Account deletion automatically cancels any active paid subscription at cycle end. When Organisation ownership transfers to another Admin, the Organisation completes the previous owner’s last paid billing cycle with all privileges and then automatically shifts to the new owner’s active subscription tier (or reverts to Free tier limits if the new owner has no active paid plan).</li>
               <li><strong>Payment disputes.</strong> Write to us first at support@magicapprovals.in. Your rights with your bank or payment provider and under consumer law are not affected.</li>
             </ul>
             <p>
-              The Subscription Policy and the Refund and Cancellation Policy apply to paid plans.
+              The{' '}
+              <Link to="/subscription-policy" className="text-[var(--brand)] hover:underline">
+                Subscription Policy
+              </Link>{' '}
+              and the{' '}
+              <Link to="/refund-policy" className="text-[var(--brand)] hover:underline">
+                Refund and Cancellation Policy
+              </Link>{' '}
+              apply to paid plans.
             </p>
           </section>
 
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">16. Cancellation and refunds</h2>
             <p>
-              You can cancel a paid subscription at any time from Billing Settings. Cancellation stops future renewals, and your paid tier remains active until the end of the current billing cycle. Fees paid for an active billing cycle are generally non-refundable, except in the case of a verified duplicate charge, technical billing error, or where a refund is required by applicable law. Nothing in these Terms limits any refund, replacement or other right you have under the Consumer Protection Act, 2019, the Consumer Protection (E-Commerce) Rules, 2020, or other law, where they apply.
+              You can cancel a paid subscription at any time from Billing Settings (and deleting your Account automatically cancels any active paid subscription at cycle end). Cancellation stops future renewals, and your paid tier remains active until the end of the current billing cycle. <strong>Currently, no refunds are processed for plan cancellations</strong>, and mid-cycle upgrade credits from the prior cycle are deemed invalid and non-refundable. Refund rules and billing dispute procedures are detailed in our separate{' '}
+              <Link to="/refund-policy" className="text-[var(--brand)] hover:underline">
+                Refund and Cancellation Policy
+              </Link>
+              . Nothing in these Terms limits any refund, replacement or other right you have under the Consumer Protection Act, 2019, the Consumer Protection (E-Commerce) Rules, 2020, or other law, where they apply.
             </p>
             <p>
               Cancelling a subscription is different from cancelling an approval (Section 9) or deleting your Account (Section 26).
@@ -746,7 +767,19 @@ export function TermsOfServicePage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">40. Entire agreement</h2>
             <p>
-              These Terms, together with the Privacy Policy, Subscription Policy, Refund and Cancellation Policy and Data Retention and Deletion Schedule, are the entire agreement between you and us about the Services and replace earlier understandings about them. If the Policies conflict with these Terms on personal data, the Privacy Policy prevails; on payments and refunds, the Subscription Policy and the Refund and Cancellation Policy prevail.
+              These Terms, together with the{' '}
+              <Link to="/privacy-policy" className="text-[var(--brand)] hover:underline">
+                Privacy Policy
+              </Link>
+              ,{' '}
+              <Link to="/subscription-policy" className="text-[var(--brand)] hover:underline">
+                Subscription Policy
+              </Link>
+              ,{' '}
+              <Link to="/refund-policy" className="text-[var(--brand)] hover:underline">
+                Refund and Cancellation Policy
+              </Link>{' '}
+              and Data Retention and Deletion Schedule, are the entire agreement between you and us about the Services and replace earlier understandings about them. If the Policies conflict with these Terms on personal data, the Privacy Policy prevails; on payments and refunds, the Subscription Policy and the Refund and Cancellation Policy prevail.
             </p>
           </section>
 

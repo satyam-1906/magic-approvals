@@ -20,6 +20,7 @@ from app.modules.subscriptions import razorpay_service as rzp
 from app.modules.subscriptions.entitlements import (
     TIERS,
     get_effective_subscription,
+    get_org_effective_tier,
     get_user_entitlements,
     is_subscription_entitled,
     ist_year_month,
@@ -195,7 +196,7 @@ async def get_account_usage_view(user: User, db: AsyncSession) -> AccountUsageOu
 
     org_usages: List[OrgUsageOut] = []
     for org in orgs:
-        owner_tier = await get_user_entitlements(org.created_by, db)
+        owner_tier = await get_org_effective_tier(org.id, db)
         active_members = int(
             (
                 await db.execute(

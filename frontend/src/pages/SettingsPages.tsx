@@ -1376,6 +1376,18 @@ export function PersonalSettingsPage() {
                 Terms of Service
               </Link>
               <Link
+                to="/subscription-policy"
+                className="text-[var(--brand)] hover:underline"
+              >
+                Subscription Policy
+              </Link>
+              <Link
+                to="/refund-policy"
+                className="text-[var(--brand)] hover:underline"
+              >
+                Refund &amp; Cancellation Policy
+              </Link>
+              <Link
                 to="/privacy-policy"
                 className="text-[var(--brand)] hover:underline"
               >

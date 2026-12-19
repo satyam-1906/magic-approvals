@@ -734,12 +734,13 @@ export default function PersonalSettingsScreen() {
           <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
             Review the terms and privacy practices governing your Magic Approvals account.
           </Text>
-          <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: spacing[1] }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2], marginTop: spacing[1] }}>
             <Pressable
               style={[
                 styles.saveBtn,
                 {
-                  flex: 1,
+                  flexGrow: 1,
+                  minWidth: '45%',
                   backgroundColor: theme.surfaceSubtle,
                   borderWidth: 1,
                   borderColor: theme.border,
@@ -755,7 +756,8 @@ export default function PersonalSettingsScreen() {
               style={[
                 styles.saveBtn,
                 {
-                  flex: 1,
+                  flexGrow: 1,
+                  minWidth: '45%',
                   backgroundColor: theme.surfaceSubtle,
                   borderWidth: 1,
                   borderColor: theme.border,
@@ -765,6 +767,40 @@ export default function PersonalSettingsScreen() {
             >
               <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
                 Privacy Policy
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.saveBtn,
+                {
+                  flexGrow: 1,
+                  minWidth: '45%',
+                  backgroundColor: theme.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
+              onPress={() => void Linking.openURL('https://www.magicapprovals.in/subscription-policy')}
+            >
+              <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                Subscription Policy
+              </Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.saveBtn,
+                {
+                  flexGrow: 1,
+                  minWidth: '45%',
+                  backgroundColor: theme.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
+              onPress={() => void Linking.openURL('https://www.magicapprovals.in/refund-policy')}
+            >
+              <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                Refund Policy
               </Text>
             </Pressable>
           </View>

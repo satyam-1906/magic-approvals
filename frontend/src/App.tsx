@@ -21,6 +21,8 @@ import { OrganizationHubPage } from './pages/OrganizationHubPage';
 import { OrganizationMetricsPage } from './pages/OrganizationMetricsPage';
 import { OrganizationTeamPage } from './pages/OrganizationTeamPage';
 import { PricingPage } from './pages/PricingPage';
+import { RefundPolicyPage } from './pages/RefundPolicyPage';
+import { SubscriptionPolicyPage } from './pages/SubscriptionPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
 import {
   OrganizationSettingsPage,
@@ -61,6 +63,12 @@ function AnimatedRoutes() {
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route path="/terms-of-service" element={<TermsOfServicePage />} />
             <Route path="/terms" element={<Navigate to="/terms-of-service" replace />} />
+            <Route path="/subscription-policy" element={<SubscriptionPolicyPage />} />
+            <Route path="/refund-policy" element={<RefundPolicyPage />} />
+            <Route
+              path="/refund-and-cancellation-policy"
+              element={<Navigate to="/refund-policy" replace />}
+            />
             <Route path="/pricing" element={<PricingPage />} />
             <Route
               path="/settings/billing"

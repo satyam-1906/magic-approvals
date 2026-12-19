@@ -20,6 +20,9 @@ from app.modules.organizations.models import (
     Organization,
     OrganizationMembership,
 )
+from app.modules.subscriptions import razorpay_service as rzp
+from app.modules.subscriptions.entitlements import get_effective_subscription
+from app.modules.subscriptions.models import UserSubscription
 from app.modules.users.models import (
     AuthToken,
     DevicePushToken,
@@ -159,10 +162,56 @@ async def request_account_deletion(
     original_full_name = user.full_name
     original_department = user.department
 
+    # 0. Automatically cancel any active/entitled paid subscriptions on account deletion
+    #    and determine carryover window for organizations whose ownership shifts.
+    owner_sub, owner_tier = await get_effective_subscription(user.id, db)
+    carryover_tier_id: str | None = None
+    carryover_until: datetime | None = None
+    if owner_sub is not None and owner_tier.tier_id != "free":
+        raw_end = owner_sub.current_period_end or owner_sub.next_billing_at
+        if raw_end is not None:
+            end_utc = raw_end if raw_end.tzinfo is not None else raw_end.replace(tzinfo=timezone.utc)
+            if end_utc > now:
+                carryover_tier_id = owner_tier.tier_id
+                carryover_until = end_utc
+
+    active_subs = list(
+        (
+            await db.execute(
+                select(UserSubscription).where(
+                    UserSubscription.user_id == user.id,
+                    UserSubscription.tier_id != "free",
+                    UserSubscription.status.in_(["created", "authenticated", "active", "pending", "halted", "paused"]),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for sub in active_subs:
+        if sub.razorpay_subscription_id:
+            try:
+                rzp.cancel_razorpay_subscription(
+                    sub.razorpay_subscription_id, cancel_at_cycle_end=True
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Failed to cancel Razorpay subscription %s during account deletion for user %s: %s",
+                    sub.razorpay_subscription_id,
+                    user.id,
+                    exc,
+                )
+        sub.cancel_at_cycle_end = True
+        sub.cancelled_at = sub.cancelled_at or now
+        sub.status = "cancelled"
+
     # 1. Transfer ownership of admin organizations and remove user from those teams
     for org, replacement_admin in transferable:
         if org.created_by == user.id:
             org.created_by = replacement_admin.user_id
+            if carryover_tier_id and carryover_until:
+                org.inherited_tier_id = carryover_tier_id
+                org.inherited_tier_until = carryover_until
         await db.execute(
             delete(OrganizationMembership).where(
                 OrganizationMembership.organization_id == org.id,

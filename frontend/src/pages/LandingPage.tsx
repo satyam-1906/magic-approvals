@@ -265,6 +265,12 @@ export function LandingPage() {
             <Link to="/terms-of-service" className="hover:text-[var(--ink)]">
               Terms of Service
             </Link>
+            <Link to="/subscription-policy" className="hover:text-[var(--ink)]">
+              Subscription Policy
+            </Link>
+            <Link to="/refund-policy" className="hover:text-[var(--ink)]">
+              Refund Policy
+            </Link>
             <Link to="/privacy-policy" className="hover:text-[var(--ink)]">
               Privacy Policy
             </Link>

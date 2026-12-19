@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     RAZORPAY_PLAN_GROWTH: str = ""
     RAZORPAY_PLAN_INSTITUTION: str = ""
     RAZORPAY_PLAN_TEST: str = ""
-    SUBSCRIPTION_GRACE_PERIOD_DAYS: int = 3
+    SUBSCRIPTION_GRACE_PERIOD_DAYS: int = 5
 
     # RSA Signatures & Encryption
     RSA_SIGNING_PRIVATE_KEY_PATH: str = "./keys/signing_private.pem"

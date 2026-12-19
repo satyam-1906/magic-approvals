@@ -102,7 +102,15 @@ export function PrivacyPolicyPage() {
               <Link to="/terms-of-service" className="text-[var(--brand)] hover:underline">
                 Terms of Service
               </Link>
-              , Subscription Policy, Refund and Cancellation Policy, and Data Retention and Deletion Schedule.
+              ,{' '}
+              <Link to="/subscription-policy" className="text-[var(--brand)] hover:underline">
+                Subscription Policy
+              </Link>
+              ,{' '}
+              <Link to="/refund-policy" className="text-[var(--brand)] hover:underline">
+                Refund and Cancellation Policy
+              </Link>
+              , and Data Retention and Deletion Schedule.
             </p>
           </section>
 
@@ -186,8 +194,8 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top">IP address and user agent at sign-in and registration; security counters keyed by IP address for rate limiting; server logs kept by our hosting providers</td>
                   </tr>
                   <tr>
-                    <td className="p-3 align-top font-medium">Payments</td>
-                    <td className="p-3 align-top">Not collected yet (Section 18)</td>
+                    <td className="p-3 align-top font-medium">Payments and subscriptions</td>
+                    <td className="p-3 align-top">Account-level subscription tier, status, billing cycle timestamps, grace period date, Razorpay subscription ID, Razorpay payment ID, Razorpay invoice ID/URL (when provided), amount (in paise), INR currency, payment method label (e.g., upi, card), and Razorpay webhook event payloads (Section 18). Full card numbers, CVVs, and UPI PINs are never collected or stored by us</td>
                   </tr>
                 </tbody>
               </table>
@@ -422,10 +430,18 @@ export function PrivacyPolicyPage() {
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">18. Payment and subscription information</h2>
             <p>
-              Paid subscriptions are not yet available in the Services, and we do not currently collect payment details. When they launch we plan to use Razorpay as our payment gateway. We will update this Policy before any payment data is collected, and the Subscription Policy and the Refund and Cancellation Policy will apply to paid plans.
+              Paid monthly subscriptions in Indian Rupees (INR) — Starter (₹499/month), Growth (₹1,499/month), and Institution (₹3,999/month), all prices exclusive of GST — are processed on the web application through <strong>Razorpay</strong> (Razorpay Subscriptions and Standard Checkout), alongside a non-commercial ₹5 Test Plan available strictly in Razorpay Test Mode. Because Magic Approvals is currently operated by Satyam Samal as an unregistered individual business, GST tax invoicing is inapplicable as of now. Subscription terms are governed by our{' '}
+              <Link to="/subscription-policy" className="text-[var(--brand)] hover:underline">
+                Subscription Policy
+              </Link>{' '}
+              and our separate{' '}
+              <Link to="/refund-policy" className="text-[var(--brand)] hover:underline">
+                Refund and Cancellation Policy
+              </Link>
+              .
             </p>
             <p>
-              We expect that card, UPI, net-banking and wallet details will be entered on Razorpay’s payment page and handled by Razorpay under its own terms and privacy policy, and that we will receive and keep only payment records such as order and payment reference numbers, payment status, plan and amount, billing contact details and invoice information. We do not intend to store full card numbers.
+              Card numbers, CVVs, UPI PINs, and mandate authorization credentials are entered directly on Razorpay’s hosted payment page and processed by Razorpay under its own terms and privacy policy. Magic Approvals never receives or stores full card numbers, CVVs, or UPI PINs. We store only subscription and payment reference records — Razorpay subscription IDs, payment IDs, invoice IDs/URLs (where issued), tier status, billing period dates, payment method labels (such as <code>upi</code> or <code>card</code>), amount, currency, and idempotent webhook event records — to manage subscriptions, upgrades, scheduled downgrades, cancellations, 5-day payment-failure grace periods, ownership-transfer cycle carryovers, and accounting records.
             </p>
           </section>
 
@@ -532,6 +548,12 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top">Push delivery to iOS</td>
                     <td className="p-3 align-top">Same, through Expo</td>
                     <td className="p-3 align-top">Apple terms</td>
+                  </tr>
+                  <tr>
+                    <td className="p-3 align-top font-medium">Razorpay</td>
+                    <td className="p-3 align-top">Subscription billing and recurring payments (Section 18)</td>
+                    <td className="p-3 align-top">Your name, email, subscription tier/plan ID, and payment instrument details you enter on Razorpay Checkout</td>
+                    <td className="p-3 align-top">Razorpay terms and privacy policy; payment processing in India under RBI rules</td>
                   </tr>
                 </tbody>
               </table>
@@ -724,11 +746,11 @@ export function PrivacyPolicyPage() {
                     <td className="p-3 align-top">Provider logs at Expo, Google, Apple</td>
                   </tr>
                   <tr>
-                    <td className="p-3 align-top font-medium">Payment records</td>
-                    <td className="p-3 align-top">Billing</td>
-                    <td className="p-3 align-top">Not applicable yet; paid plans are not live</td>
-                    <td className="p-3 align-top">To be set when billing launches (Section 18)</td>
-                    <td className="p-3 align-top">Tax and accounting law may require retention</td>
+                    <td className="p-3 align-top font-medium">Payment and subscription records</td>
+                    <td className="p-3 align-top">Billing and subscription management</td>
+                    <td className="p-3 align-top">While the account exists and as required for accounting and legal compliance</td>
+                    <td className="p-3 align-top">Account deletion automatically cancels active subscriptions at cycle end; records remain linked only to the anonymised tombstone account</td>
+                    <td className="p-3 align-top">Accounting, dispute, and statutory retention obligations; Razorpay retains gateway records under its own policy</td>
                   </tr>
                   <tr>
                     <td className="p-3 align-top font-medium">Backups</td>
@@ -751,7 +773,7 @@ export function PrivacyPolicyPage() {
               <strong>How to request.</strong> In the app’s settings, choose delete account and confirm with your password. If you signed up with Google, first set a password. If you are the only admin of an organisation you must first appoint another admin; we do not let an organisation be left without an admin.
             </p>
             <p>
-              <strong>Deletion cannot be undone.</strong> Once you confirm, your account is deactivated at once, every session ends, push notifications stop, and you cannot sign in or restore the account. If you want to use Magic Approvals again you will need to register again. For each organisation where you are an admin and another admin exists, ownership passes to another admin.
+              <strong>Deletion cannot be undone.</strong> Once you confirm, your account is deactivated at once, every session ends, push notifications stop, any active paid subscription is automatically cancelled at the end of the current paid billing cycle so no future renewals occur, and you cannot sign in or restore the account. If you want to use Magic Approvals again you will need to register again. For each organisation where you are an admin and another admin exists, ownership passes to another admin, and the organisation completes your last paid billing cycle with all privileges before automatically shifting to the new owner’s active subscription tier or reverting to the Free tier.
             </p>
             <p>
               <strong>What we remove from active systems.</strong> Your name, email address, department, picture, password hash, date of birth and preferences are removed or blanked on your account record (the empty record itself stays, so that signatures remain verifiable). Your sign-in tokens, push tokens, in-app notifications, invitations to your email address, email delivery records for your address, saved signature image, profile picture at our image host, and organisation memberships are deleted, and your sessions are revoked. Wherever your name appeared as text in organisation records (activity history and workflow steps), it is replaced with “Deleted user”.

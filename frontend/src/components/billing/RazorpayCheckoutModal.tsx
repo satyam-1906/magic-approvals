@@ -170,14 +170,32 @@ export function RazorpayCheckoutModal({
             I authorize Razorpay to set up a recurring monthly payment mandate of ₹
             {plan.price_inr.toLocaleString('en-IN')}/month for Magic Approvals and agree to automatic monthly renewals until cancelled, under our{' '}
             <Link
+              to="/subscription-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[var(--brand)] hover:underline"
+            >
+              Subscription Policy
+            </Link>
+            ,{' '}
+            <Link
+              to="/refund-policy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[var(--brand)] hover:underline"
+            >
+              Refund &amp; Cancellation Policy
+            </Link>
+            ,{' '}
+            <Link
               to="/terms-of-service"
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-[var(--brand)] hover:underline"
             >
               Terms of Service
-            </Link>{' '}
-            and{' '}
+            </Link>
+            , and{' '}
             <Link
               to="/privacy-policy"
               target="_blank"

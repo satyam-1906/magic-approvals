@@ -115,16 +115,25 @@ def _limit_error(resource: str, current_usage: int, limit: int, tier_id: str, me
     )
 
 
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
 def is_subscription_entitled(sub: UserSubscription, now: Optional[datetime] = None) -> bool:
-    ref = now or datetime.now(timezone.utc)
+    ref = _as_utc(now or datetime.now(timezone.utc))
+    assert ref is not None
     if sub.tier_id == "free":
         return True
     if sub.status == "active":
         return True
-    if sub.status == "cancelled" and sub.cancel_at_cycle_end and sub.current_period_end:
-        return sub.current_period_end > ref
-    if sub.status in {"pending", "halted"} and sub.grace_until:
-        return sub.grace_until > ref
+    period_end = _as_utc(sub.current_period_end)
+    if sub.status == "cancelled" and sub.cancel_at_cycle_end and period_end:
+        return period_end > ref
+    grace_until = _as_utc(sub.grace_until)
+    if sub.status in {"pending", "halted"} and grace_until:
+        return grace_until > ref
     return False
 
 
@@ -157,6 +166,37 @@ async def get_org_subscription_owner_id(org_id: uuid.UUID, db: AsyncSession) -> 
     return res.scalar_one_or_none()
 
 
+async def get_org_effective_tier(
+    org_id: uuid.UUID, db: AsyncSession, now: Optional[datetime] = None
+) -> TierDefinition:
+    """
+    Resolve effective tier for an organization:
+    - If ownership recently shifted and the previous owner's last paid billing cycle
+      is still active (`inherited_tier_until > now`), preserve those tier privileges
+      until that cycle finishes.
+    - Otherwise, use the current owner's (`Organization.created_by`) active subscription
+      entitlements (which falls back to Free if the current owner has no active paid plan).
+    """
+    res = await db.execute(
+        select(
+            Organization.created_by,
+            Organization.inherited_tier_id,
+            Organization.inherited_tier_until,
+        ).where(Organization.id == org_id)
+    )
+    row = res.one_or_none()
+    if row is None:
+        return TIERS["free"]
+
+    owner_id, inherited_tier_id, inherited_tier_until = row
+    ref = _as_utc(now or datetime.now(timezone.utc))
+    until_utc = _as_utc(inherited_tier_until)
+    if inherited_tier_id in TIERS and until_utc is not None and ref is not None and until_utc > ref:
+        return TIERS[inherited_tier_id]
+
+    return await get_user_entitlements(owner_id, db) if owner_id else TIERS["free"]
+
+
 async def check_organization_limit(user: User, db: AsyncSession) -> None:
     tier = await get_user_entitlements(user.id, db)
     count_res = await db.execute(
@@ -179,8 +219,7 @@ async def check_organization_limit(user: User, db: AsyncSession) -> None:
 async def check_member_limit(
     org_id: uuid.UUID, db: AsyncSession, additional_count: int = 1, include_pending: bool = True
 ) -> None:
-    owner_id = await get_org_subscription_owner_id(org_id, db)
-    tier = await get_user_entitlements(owner_id, db) if owner_id else TIERS["free"]
+    tier = await get_org_effective_tier(org_id, db)
 
     # Lock org row to serialize concurrent invitations/acceptances
     await db.execute(select(Organization.id).where(Organization.id == org_id).with_for_update())
@@ -218,8 +257,7 @@ async def check_member_limit(
 
 
 async def check_workflow_limit(org_id: uuid.UUID, db: AsyncSession) -> None:
-    owner_id = await get_org_subscription_owner_id(org_id, db)
-    tier = await get_user_entitlements(owner_id, db) if owner_id else TIERS["free"]
+    tier = await get_org_effective_tier(org_id, db)
     if tier.workflows_per_org_limit is None:
         return
 
@@ -247,8 +285,7 @@ async def check_and_record_approval_usage(org_id: uuid.UUID, db: AsyncSession) -
     Atomically check and increment the monthly approval request usage for an organization
     using the current Indian Standard Time (IST) calendar month.
     """
-    owner_id = await get_org_subscription_owner_id(org_id, db)
-    tier = await get_user_entitlements(owner_id, db) if owner_id else TIERS["free"]
+    tier = await get_org_effective_tier(org_id, db)
     year, month = ist_year_month()
 
     res = await db.execute(
