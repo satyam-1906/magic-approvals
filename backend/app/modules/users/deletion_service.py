@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal
 from app.core.permissions import ORG_ADMIN_ROLES, resolve_effective_permissions
 from app.core.security import verify_password
+from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import delete_public_media
 from app.modules.approvals.models import ActivityLog, ApprovalWorkflowStep
 from app.modules.notifications.models import Notification, NotificationOutbox
@@ -224,14 +225,21 @@ async def request_account_deletion(
     )
     await db.execute(delete(DevicePushToken).where(DevicePushToken.user_id == user.id))
 
-    # 5. Remove Cloudinary profile picture
+    # 5. Remove Cloudinary profile picture & stored signature image
     delete_public_media(folder="avatars", public_id=str(user.id))
+    if user.signature_image_key:
+        try:
+            storage, _ = get_storage_backend()
+            storage.delete(user.signature_image_key)
+        except Exception:
+            pass
 
     # 6. Anonymise the tombstone user row immediately (unique placeholder email frees original email)
     user.email = f"deleted_{user.id}@deleted.local"
     user.full_name = "Deleted user"
     user.department = ""
     user.avatar_url = None
+    user.signature_image_key = None
     user.password_hash = ""
     user.has_password = False
     user.is_email_verified = False

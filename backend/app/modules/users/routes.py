@@ -1,6 +1,8 @@
+import io
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from PIL import Image
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +11,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.core.security import hash_password
+from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import upload_public_media
 from app.modules.auth.schemas import UserPublic
 from app.modules.notifications.models import Notification, NotificationOutbox
@@ -112,6 +115,87 @@ async def upload_avatar(
     url = upload_public_media(content, folder="avatars", public_id=str(current_user.id))
     if url:
         current_user.avatar_url = url
+        await db.commit()
+        await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
+
+
+@router.post("/me/signature", response_model=UserPublic)
+async def upload_signature_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    allowed_types = {"image/png", "image/jpeg", "image/jpg", "image/webp"}
+    if (file.content_type or "").lower() not in allowed_types:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Signature must be a PNG, JPEG, or WebP image.",
+        )
+    raw = await file.read()
+    if not raw or len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Signature image must be between 1 byte and 5 MB.",
+        )
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.verify()
+        img = Image.open(io.BytesIO(raw)).convert("RGBA")
+        out_buf = io.BytesIO()
+        img.save(out_buf, format="PNG")
+        png_bytes = out_buf.getvalue()
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid image file for signature.",
+        )
+
+    storage, _ = get_storage_backend()
+    key = f"signatures/{current_user.id}.png"
+    storage.put_bytes(key, png_bytes, "image/png")
+    current_user.signature_image_key = key
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
+
+
+@router.get("/me/signature-image")
+async def get_signature_image(
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.signature_image_key:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No signature image uploaded.",
+        )
+    storage, _ = get_storage_backend()
+    try:
+        data = storage.get_bytes(current_user.signature_image_key)
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Signature image not found.",
+        )
+    return Response(
+        content=data,
+        media_type="image/png",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.delete("/me/signature", response_model=UserPublic)
+async def delete_signature_image(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if current_user.signature_image_key:
+        storage, _ = get_storage_backend()
+        try:
+            storage.delete(current_user.signature_image_key)
+        except Exception:
+            pass
+        current_user.signature_image_key = None
         await db.commit()
         await db.refresh(current_user)
     return UserPublic.model_validate(current_user)

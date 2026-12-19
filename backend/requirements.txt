@@ -19,3 +19,6 @@ httpx
 aiosqlite
 psycopg2-binary
 psycopg
+pypdf
+reportlab
+pillow

@@ -224,6 +224,34 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ date_of_birth, accepted_terms }),
       }),
+    uploadSignature: async (file: File): Promise<User> => {
+      const form = new FormData();
+      form.append('file', file);
+      const token = getStoredTokens().access;
+      const res = await fetch(`${API_BASE}/users/me/signature`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new ApiError(res.status, body.detail || 'Unable to upload signature.');
+      }
+      return (await res.json()) as User;
+    },
+    getSignatureBlobUrl: async (): Promise<string> => {
+      const token = getStoredTokens().access;
+      const res = await fetch(`${API_BASE}/users/me/signature-image`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new ApiError(res.status, 'Signature image not found.');
+      const blob = await res.blob();
+      return URL.createObjectURL(blob);
+    },
+    deleteSignature: () =>
+      apiRequest<User>('/users/me/signature', { method: 'DELETE' }),
     checkDeleteAccount: () =>
       apiRequest<{
         can_delete: boolean;
@@ -403,6 +431,26 @@ export const api = {
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/take-ownership`, {
         method: 'POST',
       }),
+    exportPdf: async (approvalId: string, requestCode: string): Promise<void> => {
+      const token = getStoredTokens().access;
+      const res = await fetch(`${API_BASE}/approvals/${approvalId}/export-pdf`, {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new ApiError(res.status, body.detail || 'Unable to export approval PDF.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${requestCode}_export.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    },
     approve: (approvalId: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
         method: 'POST',

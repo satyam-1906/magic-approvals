@@ -6,7 +6,10 @@ import type {
   Requirement,
   VerificationChallenge,
 } from '../types/models';
-import { apiRequest } from './client';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import { getSecureTokens } from '../store/authStore';
+import { API_BASE_URL, ApiError, apiRequest } from './client';
 
 export const approvalsApi = {
   list: (
@@ -48,6 +51,26 @@ export const approvalsApi = {
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/take-ownership`, {
       method: 'POST',
     }),
+  exportPdf: async (approvalId: string, requestCode: string): Promise<void> => {
+    const { accessToken } = await getSecureTokens();
+    const target = `${FileSystem.cacheDirectory}${requestCode}_export.pdf`;
+    const res = await FileSystem.downloadAsync(
+      `${API_BASE_URL}/approvals/${approvalId}/export-pdf`,
+      target,
+      {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+      }
+    );
+    if (res.status !== 200) {
+      throw new ApiError(res.status, 'Unable to export approval PDF.');
+    }
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(res.uri, {
+        mimeType: 'application/pdf',
+        dialogTitle: `Export ${requestCode}`,
+      });
+    }
+  },
   approve: (approvalId: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
       method: 'POST',

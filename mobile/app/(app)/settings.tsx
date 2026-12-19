@@ -1,9 +1,11 @@
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -43,6 +45,77 @@ export default function PersonalSettingsScreen() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [sigPreviewUri, setSigPreviewUri] = useState<string | null>(null);
+  const [sigUploading, setSigUploading] = useState(false);
+  const [sigDeleting, setSigDeleting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.has_signature_image) {
+      setSigPreviewUri(null);
+      return;
+    }
+    usersApi
+      .getSignaturePreviewUri()
+      .then((uri) => {
+        if (active) setSigPreviewUri(uri);
+      })
+      .catch(() => {
+        if (active) setSigPreviewUri(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.has_signature_image]);
+
+  const handlePickAndUploadSignature = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Permission required', 'Allow photo library access to upload your signature.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 1,
+    });
+    if (picked.canceled || !picked.assets[0]) return;
+    const asset = picked.assets[0];
+    setSigUploading(true);
+    try {
+      const updated = await usersApi.uploadSignature(
+        asset.uri,
+        asset.mimeType || 'image/png',
+        asset.fileName || 'signature.png'
+      );
+      setUser(updated);
+      const previewUri = await usersApi.getSignaturePreviewUri().catch(() => null);
+      setSigPreviewUri(previewUri);
+      Alert.alert('Saved', 'Your signature image has been saved.');
+    } catch (err) {
+      Alert.alert(
+        'Upload failed',
+        err instanceof ApiError ? err.message : 'Unable to upload signature image.'
+      );
+    } finally {
+      setSigUploading(false);
+    }
+  };
+
+  const handleDeleteSignature = async () => {
+    setSigDeleting(true);
+    try {
+      const updated = await usersApi.deleteSignature();
+      setUser(updated);
+      setSigPreviewUri(null);
+    } catch (err) {
+      Alert.alert(
+        'Delete failed',
+        err instanceof ApiError ? err.message : 'Unable to delete signature image.'
+      );
+    } finally {
+      setSigDeleting(false);
+    }
+  };
 
   const prefsQuery = useQuery({
     queryKey: ['notification-preferences'],
@@ -304,6 +377,92 @@ export default function PersonalSettingsScreen() {
               <Text style={styles.saveBtnText}>Save Profile</Text>
             )}
           </Pressable>
+        </View>
+
+        {/* Signature Image */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Signature Image
+          </Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            Recommended dimensions: 3.5 cm × 1.5 cm (PNG or JPEG). Your saved signature appears on exported approval PDFs.
+          </Text>
+
+          {user?.has_signature_image ? (
+            <View style={{ gap: spacing[3] }}>
+              <View
+                style={{
+                  width: 175,
+                  height: 75,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  backgroundColor: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  padding: 4,
+                }}
+              >
+                {sigPreviewUri ? (
+                  <Image
+                    source={{ uri: sigPreviewUri }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <ActivityIndicator color={theme.brand} />
+                )}
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <Pressable
+                  style={[
+                    styles.logoutBtn,
+                    { flex: 1, borderColor: theme.border, backgroundColor: theme.surfaceSubtle },
+                  ]}
+                  disabled={sigUploading || sigDeleting}
+                  onPress={handlePickAndUploadSignature}
+                >
+                  {sigUploading ? (
+                    <ActivityIndicator color={theme.brand} />
+                  ) : (
+                    <Text style={{ fontWeight: '600', color: theme.textPrimary }}>Replace</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.logoutBtn,
+                    { flex: 1, borderColor: theme.danger, backgroundColor: theme.dangerBg },
+                  ]}
+                  disabled={sigUploading || sigDeleting}
+                  onPress={handleDeleteSignature}
+                >
+                  {sigDeleting ? (
+                    <ActivityIndicator color={theme.danger} />
+                  ) : (
+                    <Text style={[styles.logoutText, { color: theme.danger }]}>Delete</Text>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              style={[styles.saveBtn, { backgroundColor: theme.brand }]}
+              disabled={sigUploading}
+              onPress={handlePickAndUploadSignature}
+            >
+              {sigUploading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveBtnText}>Upload Signature</Text>
+              )}
+            </Pressable>
+          )}
         </View>
 
         <View

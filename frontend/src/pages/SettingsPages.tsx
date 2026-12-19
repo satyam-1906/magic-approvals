@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Plus, Trash, X } from '@phosphor-icons/react';
+import { Check, Plus, Trash, UploadSimple, X } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
@@ -773,6 +773,38 @@ export function PersonalSettingsPage() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
+  const sigFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [sigPreviewUrl, setSigPreviewUrl] = useState<string | null>(null);
+  const [sigUploading, setSigUploading] = useState(false);
+  const [sigDeleting, setSigDeleting] = useState(false);
+  const [sigError, setSigError] = useState('');
+
+  const loadSignaturePreview = useCallback(async () => {
+    if (!user?.has_signature_image) {
+      setSigPreviewUrl(null);
+      return;
+    }
+    try {
+      const url = await api.users.getSignatureBlobUrl();
+      setSigPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+    } catch {
+      setSigPreviewUrl(null);
+    }
+  }, [user?.has_signature_image]);
+
+  useEffect(() => {
+    void loadSignaturePreview();
+    return () => {
+      setSigPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    };
+  }, [loadSignaturePreview]);
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -970,6 +1002,111 @@ export function PersonalSettingsPage() {
               ))}
             </div>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Signature Image
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)] max-w-xl">
+                Upload your handwritten signature image (recommended dimensions: <strong>3.5 cm × 1.5 cm</strong>, PNG or JPEG). It will be placed on exported approval PDFs whenever you review and approve a request.
+              </p>
+            </div>
+            <input
+              ref={sigFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setSigUploading(true);
+                setSigError('');
+                try {
+                  const updated = await api.users.uploadSignature(file);
+                  setUser(updated);
+                } catch (err) {
+                  setSigError(
+                    err instanceof Error ? err.message : 'Unable to upload signature image.'
+                  );
+                } finally {
+                  setSigUploading(false);
+                }
+              }}
+            />
+            {!user?.has_signature_image && (
+              <button
+                type="button"
+                disabled={sigUploading}
+                onClick={() => sigFileInputRef.current?.click()}
+                className="h-9 shrink-0 inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-xs font-medium text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+              >
+                <UploadSimple size={14} weight="bold" />
+                {sigUploading ? 'Uploading...' : 'Upload Signature'}
+              </button>
+            )}
+          </div>
+
+          {sigError && <InlineError message={sigError} />}
+
+          {user?.has_signature_image && (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4">
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                  Saved Signature Preview (3.5 cm × 1.5 cm)
+                </div>
+                <div className="flex h-[75px] w-[175px] items-center justify-center overflow-hidden rounded-lg border border-[var(--line-strong)] bg-white p-1.5">
+                  {sigPreviewUrl ? (
+                    <img
+                      src={sigPreviewUrl}
+                      alt="Your saved signature"
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  ) : (
+                    <span className="text-[11px] text-[var(--ink-muted)]">Loading preview...</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sigUploading || sigDeleting}
+                  onClick={() => sigFileInputRef.current?.click()}
+                  className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-60"
+                >
+                  <UploadSimple size={14} />
+                  {sigUploading ? 'Replacing...' : 'Replace'}
+                </button>
+                <button
+                  type="button"
+                  disabled={sigUploading || sigDeleting}
+                  onClick={async () => {
+                    setSigDeleting(true);
+                    setSigError('');
+                    try {
+                      const updated = await api.users.deleteSignature();
+                      setUser(updated);
+                      setSigPreviewUrl(null);
+                    } catch (err) {
+                      setSigError(
+                        err instanceof Error ? err.message : 'Unable to delete signature image.'
+                      );
+                    } finally {
+                      setSigDeleting(false);
+                    }
+                  }}
+                  className="h-9 inline-flex items-center gap-1.5 rounded-xl border border-[var(--danger)] bg-[var(--danger-soft)] px-3.5 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger)] hover:text-white disabled:opacity-60"
+                >
+                  <Trash size={14} />
+                  {sigDeleting ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="rounded-2xl border border-[var(--danger)]/30 bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">

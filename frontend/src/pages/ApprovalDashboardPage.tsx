@@ -5,6 +5,7 @@ import {
   CalendarBlank,
   CaretRight,
   CheckCircle,
+  DownloadSimple,
   FloppyDisk,
   PaperPlaneTilt,
   Prohibit,
@@ -77,6 +78,7 @@ export function ApprovalDashboardPage() {
   const [publishing, setPublishing] = useState(false);
   const [resubmitting, setResubmitting] = useState(false);
   const [takingOwnership, setTakingOwnership] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -374,6 +376,13 @@ export function ApprovalDashboardPage() {
     isApprovalOwner &&
     approval.status !== 'approved' &&
     Boolean(activeOrg?.current_user_permissions?.includes('approvals:delete_own'));
+  const isAnyReviewer = Boolean(
+    user &&
+      approval.steps.some((s) =>
+        s.reviewer_user_id ? s.reviewer_user_id === user.id : s.reviewer_name === user.full_name
+      )
+  );
+  const canExportPdf = isApprovalOwner || isOrgAdmin || isAnyReviewer;
 
   const tabs: { id: WorkspaceTab; label: string; count?: number }[] = [
     { id: 'all', label: 'Case File' },
@@ -791,6 +800,16 @@ export function ApprovalDashboardPage() {
               currentStep &&
               isCurrentReviewer && (
                 <div className="space-y-2 pt-1">
+                  {!user?.has_signature_image && (
+                    <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-soft)] px-3 py-2 text-xs text-[var(--ink)]">
+                      <span className="font-semibold text-[var(--warning)]">Signature not uploaded:</span>{' '}
+                      Your signature image is not uploaded yet.{' '}
+                      <Link to="/settings" className="font-semibold text-[var(--brand)] hover:underline">
+                        Upload in Personal Settings
+                      </Link>{' '}
+                      (3.5 cm × 1.5 cm) to include it in exported PDFs.
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => setModalDecision('approved')}
@@ -834,6 +853,29 @@ export function ApprovalDashboardPage() {
                   ({currentStep.reviewer_role}).
                 </div>
               )}
+            {canExportPdf && (
+              <button
+                type="button"
+                disabled={exportingPdf}
+                onClick={async () => {
+                  setExportingPdf(true);
+                  setActionError(null);
+                  try {
+                    await api.approvals.exportPdf(approval.id, approval.request_code);
+                  } catch (err) {
+                    setActionError(
+                      err instanceof Error ? err.message : 'Unable to export approval PDF.'
+                    );
+                  } finally {
+                    setExportingPdf(false);
+                  }
+                }}
+                className="flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface-subtle)] px-4 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)] disabled:opacity-60"
+              >
+                <DownloadSimple size={15} weight="bold" />
+                <span>{exportingPdf ? 'Exporting PDF...' : 'Export Approval PDF'}</span>
+              </button>
+            )}
           </div>
 
           {approval.signatures.length > 0 && (
@@ -906,7 +948,11 @@ export function ApprovalDashboardPage() {
         }
         description={
           modalDecision === 'approved'
-            ? `This will sign and advance ${approval.title} to ${nextStep ? nextStep.reviewer_role : 'final completion'}.`
+            ? `This will sign and advance ${approval.title} to ${nextStep ? nextStep.reviewer_role : 'final completion'}.${
+                !user?.has_signature_image
+                  ? ' Note: Your signature image is not uploaded yet (upload in Personal Settings).'
+                  : ''
+              }`
             : modalDecision === 'changes_requested'
               ? 'The request will be marked as Changes Requested and your note will be recorded.'
               : 'Rejecting stops the approval workflow for this request. Please explain the reason.'

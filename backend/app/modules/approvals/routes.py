@@ -23,11 +23,13 @@ from app.core.security import (
     encrypt_document_envelope,
 )
 from app.integrations.aws_s3.service import get_storage_backend, validate_upload_file
+from app.modules.approvals.export_service import build_approval_export_pdf
 from app.integrations.gemini.vlm_service import extract_approval_document
 from app.modules.approvals.extraction_schemas import DocumentExtractionResult
 from app.modules.approvals.models import (
     ActivityLog,
     Approval,
+    ApprovalDecision,
     ApprovalDocument,
     ApprovalWorkflowStep,
     Comment,
@@ -1185,6 +1187,62 @@ async def download_approval_document(
         content=plaintext,
         media_type=doc.mime_type,
         headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+    )
+
+
+@router.get("/approvals/{approval_id}/export-pdf")
+async def export_approval_pdf(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Export a single PDF containing the original uploaded document, any additional
+    attachments, and a final section with each reviewer's saved signature and comments.
+    Restricted to the approval owner, reviewers of the approval, or organization admins.
+    """
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    perms = resolve_effective_permissions(membership)
+
+    is_owner = apr.created_by == current_user.id
+    is_admin = (
+        membership.access_category == "Admin"
+        or "org:write" in perms
+        or "org:delete" in perms
+    )
+    step_reviewer = (
+        await db.execute(
+            select(ApprovalWorkflowStep.id).where(
+                ApprovalWorkflowStep.approval_id == apr.id,
+                ApprovalWorkflowStep.reviewer_user_id == current_user.id,
+            )
+        )
+    ).first()
+    decision_reviewer = (
+        await db.execute(
+            select(ApprovalDecision.id).where(
+                ApprovalDecision.approval_id == apr.id,
+                ApprovalDecision.reviewer_id == current_user.id,
+            )
+        )
+    ).first()
+    is_reviewer = step_reviewer is not None or decision_reviewer is not None
+
+    if not (is_owner or is_admin or is_reviewer):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the approval owner, reviewers of this approval, or an organization admin can export.",
+        )
+
+    pdf_bytes = await build_approval_export_pdf(db, apr)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{apr.request_code}_export.pdf"',
+            "Cache-Control": "no-store",
+        },
     )
 
 

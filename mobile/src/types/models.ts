@@ -31,6 +31,7 @@ export interface User {
   avatar_url?: string | null;
   is_email_verified: boolean;
   has_password?: boolean;
+  has_signature_image?: boolean;
   date_of_birth?: string | null;
   created_at?: string;
 }

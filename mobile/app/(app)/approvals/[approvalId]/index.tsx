@@ -45,6 +45,7 @@ export default function ApprovalDetailScreen() {
   const [editVenue, setEditVenue] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['approval', approvalId],
@@ -219,6 +220,15 @@ export default function ApprovalDetailScreen() {
           : s.reviewer_name === user.full_name
       )
   );
+  const isAnyReviewer = Boolean(
+    user &&
+      approval.steps.some((s) =>
+        s.reviewer_user_id
+          ? s.reviewer_user_id === user.id
+          : s.reviewer_name === user.full_name
+      )
+  );
+  const canExportPdf = isOwner || isOrgAdmin || isAnyReviewer;
   const canTakeReviewAction =
     (approval.status === 'submitted' || approval.status === 'under_review') &&
     isAssignedReviewer;
@@ -345,6 +355,22 @@ export default function ApprovalDetailScreen() {
 
               {canTakeReviewAction && (
                 <>
+                  {!user?.has_signature_image && (
+                    <View
+                      style={{
+                        width: '100%',
+                        borderRadius: radius.md,
+                        borderWidth: 1,
+                        borderColor: colors.warning,
+                        backgroundColor: colors.warningBg,
+                        padding: spacing.sm,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, color: colors.ink }}>
+                        Signature not uploaded: Upload a 3.5 cm × 1.5 cm signature in Personal Settings to include it in exported PDFs.
+                      </Text>
+                    </View>
+                  )}
                   <Pressable
                     style={[styles.actionBtn, styles.btnSuccess]}
                     onPress={() => {
@@ -448,6 +474,32 @@ export default function ApprovalDetailScreen() {
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <Text style={styles.btnPrimaryText}>Take Over Ownership</Text>
+                  )}
+                </Pressable>
+              )}
+
+              {canExportPdf && (
+                <Pressable
+                  style={[styles.actionBtn, styles.btnGhost]}
+                  disabled={exportingPdf}
+                  onPress={async () => {
+                    setExportingPdf(true);
+                    try {
+                      await approvalsApi.exportPdf(approval.id, approval.request_code);
+                    } catch (err) {
+                      Alert.alert(
+                        'Export failed',
+                        err instanceof ApiError ? err.message : 'Unable to export approval PDF.'
+                      );
+                    } finally {
+                      setExportingPdf(false);
+                    }
+                  }}
+                >
+                  {exportingPdf ? (
+                    <ActivityIndicator color={colors.ink} />
+                  ) : (
+                    <Text style={styles.btnGhostText}>Export PDF</Text>
                   )}
                 </Pressable>
               )}

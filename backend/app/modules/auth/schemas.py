@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, computed_field
 
 
 class RegisterRequest(BaseModel):
@@ -49,7 +49,13 @@ class UserPublic(BaseModel):
     is_email_verified: bool
     has_password: bool = True
     date_of_birth: Optional[date] = None
+    signature_image_key: Optional[str] = Field(default=None, exclude=True)
     created_at: datetime
+
+    @computed_field
+    @property
+    def has_signature_image(self) -> bool:
+        return bool(self.signature_image_key)
 
     model_config = {"from_attributes": True}
 
