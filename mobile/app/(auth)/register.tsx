@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -227,7 +228,14 @@ export default function RegisterScreen() {
                 color={acceptedTerms ? colors.brand : colors.inkMuted}
               />
               <Text style={{ flex: 1, fontSize: 12, color: colors.inkSecondary, lineHeight: 18 }}>
-                I am 18+ and I agree to the Terms of Service and Privacy Policy.
+                I am 18+ and I agree to the Terms of Service and{' '}
+                <Text
+                  onPress={() => void Linking.openURL('https://www.magicapprovals.in/privacy-policy')}
+                  style={{ color: colors.brand, fontWeight: '600', textDecorationLine: 'underline' }}
+                >
+                  Privacy Policy
+                </Text>
+                .
               </Text>
             </Pressable>
 

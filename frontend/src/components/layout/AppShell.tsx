@@ -465,7 +465,16 @@ export function AppShell({ children }: AppShellProps) {
                       className="mt-0.5 h-4 w-4 rounded border-[var(--line-strong)] accent-[var(--brand)]"
                     />
                     <span>
-                      I am 18+ and I agree to the Terms of Service and Privacy Policy.
+                      I am 18+ and I agree to the Terms of Service and{' '}
+                      <Link
+                        to="/privacy-policy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[var(--brand)] hover:underline"
+                      >
+                        Privacy Policy
+                      </Link>
+                      .
                     </span>
                   </label>
                   <button

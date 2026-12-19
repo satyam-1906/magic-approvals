@@ -13,6 +13,7 @@ import {
 import { LandingPage } from './pages/LandingPage';
 import { OrganizationCalendarPage } from './pages/OrganizationCalendarPage';
 import { OrganizationDashboardPage } from './pages/OrganizationDashboardPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { OrganizationHubPage } from './pages/OrganizationHubPage';
 import { OrganizationMetricsPage } from './pages/OrganizationMetricsPage';
 import { OrganizationTeamPage } from './pages/OrganizationTeamPage';
@@ -47,6 +48,7 @@ export function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
             <Route
               path="/org"
               element={
