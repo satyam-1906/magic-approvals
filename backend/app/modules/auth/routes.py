@@ -468,10 +468,10 @@ async def google_login(request: Request):
     state = jwt.encode(
         {
             "purpose": "google_oauth_state",
-            "exp": datetime.now(timezone.utc) + timedelta(minutes=10),
+            "exp": int((datetime.now(timezone.utc) + timedelta(minutes=10)).timestamp()),
         },
-        settings.JWT_SECRET_KEY,
-        algorithm=settings.JWT_ALGORITHM,
+        settings.ACCESS_TOKEN_SECRET,
+        algorithm="HS256",
     )
     params = urlencode(
         {
@@ -504,8 +504,8 @@ async def google_callback(
     try:
         decoded = jwt.decode(
             state,
-            settings.JWT_SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM],
+            settings.ACCESS_TOKEN_SECRET,
+            algorithms=["HS256"],
         )
         if decoded.get("purpose") != "google_oauth_state":
             raise ValueError("Invalid OAuth state")
