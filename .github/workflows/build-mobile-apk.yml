@@ -53,14 +53,15 @@ jobs:
         run: npm run typecheck
 
       - name: Configure Firebase google-services.json (if secret set)
-        if: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          if echo "$GOOGLE_SERVICES_JSON" | grep -q '^\s*{'; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-          else
-            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if echo "$GOOGLE_SERVICES_JSON" | grep -q '^\s*{'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json
+            fi
           fi
 
       - name: Expo Prebuild (Android)
