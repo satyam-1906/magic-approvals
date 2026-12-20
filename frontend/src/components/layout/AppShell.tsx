@@ -122,15 +122,27 @@ export function AppShell({ children }: AppShellProps) {
                   )}
                 </div>
                 {!isCompact && (
-                  <CaretUpDown size={14} className="shrink-0 text-[var(--ink-muted)]" />
+                  <motion.span
+                    animate={{ rotate: orgMenuOpen ? 180 : 0 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="inline-flex shrink-0 text-[var(--ink-muted)]"
+                  >
+                    <CaretUpDown size={14} />
+                  </motion.span>
                 )}
               </button>
 
-              {orgMenuOpen && (
-                <div
-                  className="liquid-glass-strong absolute left-0 right-0 z-40 mt-1.5 min-w-[224px] rounded-xl p-1.5"
-                  role="menu"
-                >
+              <AnimatePresence>
+                {orgMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    style={{ transformOrigin: 'top left' }}
+                    className="liquid-glass-strong absolute left-0 right-0 z-40 mt-1.5 min-w-[224px] rounded-xl p-1.5"
+                    role="menu"
+                  >
                   <div className="px-2 py-1 text-[11px] font-medium text-[var(--ink-muted)]">
                     Organizations
                   </div>
@@ -173,8 +185,9 @@ export function AppShell({ children }: AppShellProps) {
                     <Buildings size={14} />
                     <span>All organizations (Hub)</span>
                   </button>
-                </div>
-              )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 
@@ -199,8 +212,10 @@ export function AppShell({ children }: AppShellProps) {
                 {({ isActive }) => (
                   <>
                     {isActive && (
-                      <span
+                      <motion.span
+                        layoutId="sidebar-active-pill"
                         aria-hidden="true"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                         className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--brand)]"
                       />
                     )}
@@ -278,11 +293,17 @@ export function AppShell({ children }: AppShellProps) {
               )}
             </button>
 
-            {profileMenuOpen && (
-              <div
-                className="liquid-glass-strong absolute bottom-full left-0 z-40 mb-2 w-60 rounded-xl p-2"
-                role="menu"
-              >
+            <AnimatePresence>
+              {profileMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ transformOrigin: 'bottom left' }}
+                  className="liquid-glass-strong absolute bottom-full left-0 z-40 mb-2 w-60 rounded-xl p-2"
+                  role="menu"
+                >
                 <div className="px-2 py-1.5">
                   <div className="text-xs font-semibold text-[var(--ink)]">
                     {userName}
@@ -325,8 +346,9 @@ export function AppShell({ children }: AppShellProps) {
                   <SignOut size={14} />
                   <span>Sign out</span>
                 </button>
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

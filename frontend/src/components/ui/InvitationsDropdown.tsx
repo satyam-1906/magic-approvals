@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, Check, X } from '@phosphor-icons/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useAppState } from '../../context/AppStateContext';
 import { api } from '../../lib/api';
 import type { OrganizationInvitation } from '../../types/models';
@@ -77,12 +78,18 @@ export function InvitationsDropdown({ onAccepted }: InvitationsDropdownProps) {
         )}
       </button>
 
-      {open && (
-        <div
-          className="liquid-glass-strong absolute right-0 z-50 mt-2 w-80 sm:w-96 rounded-2xl p-4"
-          role="region"
-          aria-label="Pending invitations"
-        >
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformOrigin: 'top right' }}
+            className="liquid-glass-strong absolute right-0 z-50 mt-2 w-80 sm:w-96 rounded-2xl p-4"
+            role="region"
+            aria-label="Pending invitations"
+          >
           <div className="flex items-center justify-between border-b border-[var(--line)] pb-2.5">
             <span className="text-xs font-semibold text-[var(--ink)]">
               Pending Invitations ({invitations.length})
@@ -166,8 +173,9 @@ export function InvitationsDropdown({ onAccepted }: InvitationsDropdownProps) {
               })}
             </ul>
           )}
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

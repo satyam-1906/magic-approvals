@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUpRight, Check, Plus, Trash, UploadSimple, X } from '@phosphor-icons/react';
+import { motion } from 'motion/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
@@ -288,7 +289,7 @@ export function OrganizationSettingsPage() {
 
             {orgSettings && (
               <div className="space-y-3 border-t border-[var(--line)] pt-4">
-                <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <div className="flex items-center justify-between gap-4">
                   <div>
                     <div className="text-sm font-medium text-[var(--ink)]">
                       RSA-PSS Digital Signatures on Approval
@@ -297,21 +298,38 @@ export function OrganizationSettingsPage() {
                       Cryptographically sign every approved stage.
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={orgSettings.require_digital_signature_on_approve}
+                    aria-label="RSA-PSS Digital Signatures on Approval"
                     disabled={!isAdmin}
-                    checked={orgSettings.require_digital_signature_on_approve}
-                    onChange={(e) =>
+                    onClick={() =>
                       setOrgSettings({
                         ...orgSettings,
-                        require_digital_signature_on_approve: e.target.checked,
+                        require_digital_signature_on_approve:
+                          !orgSettings.require_digital_signature_on_approve,
                       })
                     }
-                    className="h-4 w-4 accent-[var(--brand)] disabled:cursor-not-allowed"
-                  />
-                </label>
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
+                      orgSettings.require_digital_signature_on_approve
+                        ? 'border-[var(--brand)] bg-[var(--brand)]'
+                        : 'border-[var(--line-strong)] bg-[var(--surface-subtle)]'
+                    }`}
+                  >
+                    <motion.span
+                      layout
+                      transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm ${
+                        orgSettings.require_digital_signature_on_approve
+                          ? 'translate-x-6'
+                          : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
 
-                <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <div className="flex items-center justify-between gap-4">
                   <div>
                     <div className="text-sm font-medium text-[var(--ink)]">
                       Encrypt Confidential Documents (AES-256-GCM)
@@ -320,19 +338,36 @@ export function OrganizationSettingsPage() {
                       Wrap document keys with RSA-OAEP before storing in S3.
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={orgSettings.encrypt_confidential_documents}
+                    aria-label="Encrypt Confidential Documents (AES-256-GCM)"
                     disabled={!isAdmin}
-                    checked={orgSettings.encrypt_confidential_documents}
-                    onChange={(e) =>
+                    onClick={() =>
                       setOrgSettings({
                         ...orgSettings,
-                        encrypt_confidential_documents: e.target.checked,
+                        encrypt_confidential_documents:
+                          !orgSettings.encrypt_confidential_documents,
                       })
                     }
-                    className="h-4 w-4 accent-[var(--brand)] disabled:cursor-not-allowed"
-                  />
-                </label>
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
+                      orgSettings.encrypt_confidential_documents
+                        ? 'border-[var(--brand)] bg-[var(--brand)]'
+                        : 'border-[var(--line-strong)] bg-[var(--surface-subtle)]'
+                    }`}
+                  >
+                    <motion.span
+                      layout
+                      transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm ${
+                        orgSettings.encrypt_confidential_documents
+                          ? 'translate-x-6'
+                          : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
             )}
 
@@ -1023,20 +1058,28 @@ export function PersonalSettingsPage() {
               </div>
             </div>
             <div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-1">
-              {(['light', 'dark'] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => updatePersonalSettings({ theme: mode })}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
-                    personalSettings.theme === mode
-                      ? 'bg-[var(--brand)] text-white'
-                      : 'text-[var(--ink-secondary)]'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+              {(['light', 'dark'] as const).map((mode) => {
+                const active = personalSettings.theme === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => updatePersonalSettings({ theme: mode })}
+                    className={`relative rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+                      active ? 'text-white' : 'text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="theme-toggle-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-lg bg-[var(--brand)]"
+                      />
+                    )}
+                    <span className="relative z-10">{mode}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>

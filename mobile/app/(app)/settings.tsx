@@ -11,12 +11,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AnimatedSwitch } from '../../src/components/AnimatedSwitch';
 import { authApi } from '../../src/api/auth';
 import { ApiError } from '../../src/api/client';
 import { subscriptionsApi } from '../../src/api/subscriptions';
@@ -397,7 +397,7 @@ export default function PersonalSettingsScreen() {
                     {item.sub}
                   </Text>
                 </View>
-                <Switch
+                <AnimatedSwitch
                   accessibilityLabel={item.title}
                   value={prefs[item.key]}
                   disabled={prefsMutation.isPending}
@@ -423,7 +423,7 @@ export default function PersonalSettingsScreen() {
                 Switch between light and dark interface themes.
               </Text>
             </View>
-            <Switch
+            <AnimatedSwitch
               accessibilityLabel="Dark Mode"
               value={mode === 'dark'}
               onValueChange={(enabled) => setMode(enabled ? 'dark' : 'light')}

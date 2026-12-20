@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, LayoutAnimation, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, UIManager, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 import { approvalsApi } from '../../../../src/api/approvals';
 import { organizationsApi } from '../../../../src/api/organizations';
 import {
@@ -71,10 +76,12 @@ export default function OrganizationApprovalsScreen() {
           {org?.name ? `${org.short_code} · Approvals` : 'Approvals'}
         </Text>
         <Pressable
-          onPress={() =>
-            setSort((s) => (s === 'updated_desc' ? 'title_asc' : 'updated_desc'))
-          }
-          style={styles.iconBtn}
+          onPress={() => {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            void Haptics.selectionAsync();
+            setSort((s) => (s === 'updated_desc' ? 'title_asc' : 'updated_desc'));
+          }}
+          style={({ pressed }) => [styles.iconBtn, pressed && { transform: [{ scale: 0.92 }], opacity: 0.8 }]}
           accessibilityLabel="Toggle sort order"
         >
           <Ionicons name="swap-vertical" size={18} color={colors.ink} />
@@ -103,8 +110,16 @@ export default function OrganizationApprovalsScreen() {
             return (
               <Pressable
                 key={chip.value}
-                onPress={() => setStatus(chip.value)}
-                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  void Haptics.selectionAsync();
+                  setStatus(chip.value);
+                }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  active && styles.chipActive,
+                  pressed && { transform: [{ scale: 0.95 }] },
+                ]}
               >
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
                   {chip.label}

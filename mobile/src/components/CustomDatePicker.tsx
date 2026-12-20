@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LayoutAnimation, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from 'react-native';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../store/themeStore';
 import { radius, spacing } from '../theme/tokens';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 interface CustomDatePickerProps {
   value: string;
@@ -75,6 +80,7 @@ export function CustomDatePicker({
   ];
 
   const prevMonth = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (viewMonth === 0) {
       setViewMonth(11);
       setViewYear((y) => y - 1);
@@ -84,6 +90,7 @@ export function CustomDatePicker({
   };
 
   const nextMonth = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear((y) => y + 1);
@@ -123,7 +130,8 @@ export function CustomDatePicker({
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.backdrop}>
-          <View
+          <Animated.View
+            entering={ZoomIn.duration(180)}
             style={[
               styles.card,
               {
@@ -139,7 +147,12 @@ export function CustomDatePicker({
               >
                 <Ionicons name="chevron-back" size={16} color={theme.ink} />
               </Pressable>
-              <Pressable onPress={() => setYearPickerOpen((v) => !v)}>
+              <Pressable
+                onPress={() => {
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  setYearPickerOpen((v) => !v);
+                }}
+              >
                 <Text style={[styles.monthTitle, { color: theme.ink }]}>
                   {MONTHS[viewMonth]} {viewYear} ▾
                 </Text>
@@ -191,7 +204,11 @@ export function CustomDatePicker({
               ))}
             </View>
 
-            <View style={styles.grid}>
+            <Animated.View
+              key={`${viewYear}-${viewMonth}`}
+              entering={FadeIn.duration(160)}
+              style={styles.grid}
+            >
               {cells.map((day, idx) => {
                 if (day === null) {
                   return <View key={`e-${idx}`} style={styles.dayCell} />;
@@ -232,7 +249,7 @@ export function CustomDatePicker({
                   </Pressable>
                 );
               })}
-            </View>
+            </Animated.View>
               </>
             )}
 
@@ -264,7 +281,7 @@ export function CustomDatePicker({
                 </Pressable>
               </View>
             </View>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </>

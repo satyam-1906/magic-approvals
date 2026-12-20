@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   ArrowsDownUp,
   FileText,
@@ -261,13 +262,20 @@ export function ApprovalsListPage() {
                   key={f.value}
                   type="button"
                   onClick={() => setStatusFilter(f.value)}
-                  className={`h-7 rounded-full px-3 text-xs font-medium transition ${
+                  className={`relative h-7 rounded-full px-3 text-xs font-medium transition-colors ${
                     active
-                      ? 'bg-[var(--brand)] text-white'
+                      ? 'text-white'
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  {f.label}
+                  {active && (
+                    <motion.span
+                      layoutId="approvals-filter-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-[var(--brand)]"
+                    />
+                  )}
+                  <span className="relative z-10">{f.label}</span>
                 </button>
               );
             })}

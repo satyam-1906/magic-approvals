@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, LayoutAnimation, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from 'react-native';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -68,7 +69,7 @@ export function InvitationsButton() {
         onRequestClose={() => setOpen(false)}
       >
         <View style={styles.backdrop}>
-          <View style={styles.sheet}>
+          <Animated.View entering={SlideInDown.duration(240)} style={styles.sheet}>
             <View style={styles.sheetHead}>
               <Text style={styles.sheetTitle}>Organization Invitations</Text>
               <Pressable onPress={() => setOpen(false)} style={styles.closeBtn}>
@@ -88,8 +89,12 @@ export function InvitationsButton() {
               </View>
             ) : (
               <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: spacing.md }}>
-                {pending.map((inv) => (
-                  <View key={inv.id} style={styles.invCard}>
+                {pending.map((inv, idx) => (
+                  <Animated.View
+                    key={inv.id}
+                    entering={FadeIn.delay(idx * 40).duration(180)}
+                    style={styles.invCard}
+                  >
                     <View style={styles.invTop}>
                       <Text style={styles.orgName}>
                         {inv.organization_name || 'Organization'}
@@ -119,11 +124,11 @@ export function InvitationsButton() {
                         <Text style={styles.acceptText}>Accept & Join</Text>
                       </Pressable>
                     </View>
-                  </View>
+                  </Animated.View>
                 ))}
               </ScrollView>
             )}
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </>
