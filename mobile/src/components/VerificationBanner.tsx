@@ -1,8 +1,9 @@
 import * as Haptics from 'expo-haptics';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Pressable,
   StyleSheet,
   Text,
@@ -21,12 +22,33 @@ export function VerificationBanner({ approvalId }: { approvalId?: string }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [isForeground, setIsForeground] = useState(
+    () => AppState.currentState === 'active'
+  );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      const active = nextState === 'active';
+      setIsForeground(active);
+      if (active && isAuthenticated) {
+        void queryClient.invalidateQueries({
+          queryKey: ['my-verification-challenges'],
+        });
+      }
+    });
+    return () => sub.remove();
+  }, [isAuthenticated, queryClient]);
 
   const { data: challenges } = useQuery({
     queryKey: ['my-verification-challenges'],
     queryFn: approvalsApi.listMyVerificationChallenges,
-    enabled: isAuthenticated,
-    refetchInterval: 4000,
+    enabled: isAuthenticated && isForeground,
+    refetchInterval: (query) => {
+      if (!isForeground) return false;
+      const pending = query.state.data ?? [];
+      // Heavy polling (4s) only when active pending challenges exist; light polling (30s) otherwise
+      return pending.length > 0 ? 4000 : 30_000;
+    },
   });
 
   const completeMutation = useMutation({

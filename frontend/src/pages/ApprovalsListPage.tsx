@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowsDownUp,
@@ -15,9 +16,8 @@ import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
+import { prefetchApprovalDetail } from '../lib/queryClient';
 import type {
-  ApprovalCategory,
-  ApprovalListItem,
   ApprovalStatus,
   DocumentExtractionResult,
 } from '../types/models';
@@ -34,13 +34,9 @@ const STATUS_FILTERS: { value: 'all' | ApprovalStatus; label: string }[] = [
 export function ApprovalsListPage() {
   const { orgId } = useParams<{ orgId: string }>();
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { organizations } = useAppState();
   const activeOrg = organizations.find((o) => o.id === orgId);
-
-  const [approvals, setApprovals] = useState<ApprovalListItem[]>([]);
-  const [categories, setCategories] = useState<ApprovalCategory[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ApprovalStatus>('all');
@@ -60,36 +56,47 @@ export function ApprovalsListPage() {
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const loadApprovals = useCallback(async () => {
-    if (!orgId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [data, catList] = await Promise.all([
-        api.approvals.list(orgId, {
-          search: query.trim() || undefined,
-          status: statusFilter,
-          sort: sortBy,
-        }),
-        api.organizations.listApprovalCategories(orgId),
-      ]);
-      setApprovals(data);
-      setCategories(catList);
-      if (catList.length > 0 && !newCategoryId) {
-        setNewCategoryId(catList[0].id);
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to load approval requests.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId, query, statusFilter, sortBy]);
+  const trimmedQuery = query.trim();
+
+  const approvalsQuery = useQuery({
+    queryKey: ['org-approvals', orgId, trimmedQuery, statusFilter, sortBy],
+    queryFn: () =>
+      api.approvals.list(orgId!, {
+        search: trimmedQuery || undefined,
+        status: statusFilter,
+        sort: sortBy,
+      }),
+    enabled: Boolean(orgId),
+  });
+
+  const categoriesQuery = useQuery({
+    queryKey: ['org-categories', orgId],
+    queryFn: () => api.organizations.listApprovalCategories(orgId!),
+    enabled: Boolean(orgId),
+  });
+
+  const approvals = approvalsQuery.data ?? [];
+  const categories = categoriesQuery.data ?? [];
+  const loading = approvalsQuery.isLoading && !approvalsQuery.data;
+  const error =
+    approvalsQuery.error instanceof Error
+      ? approvalsQuery.error.message
+      : categoriesQuery.error instanceof Error
+        ? categoriesQuery.error.message
+        : null;
 
   useEffect(() => {
-    void loadApprovals();
-  }, [loadApprovals]);
+    if (categories.length > 0 && !newCategoryId) {
+      setNewCategoryId(categories[0].id);
+    }
+  }, [categories, newCategoryId]);
+
+  const loadApprovals = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['org-approvals', orgId] }),
+      qc.invalidateQueries({ queryKey: ['org-categories', orgId] }),
+    ]);
+  };
 
   const handlePickDocumentForAutofill = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -313,6 +320,8 @@ export function ApprovalsListPage() {
                       <td className="px-5 py-3.5">
                         <Link
                           to={`/org/${orgId}/approvals/${apr.id}`}
+                          onMouseEnter={() => prefetchApprovalDetail(apr.id)}
+                          onFocus={() => prefetchApprovalDetail(apr.id)}
                           className="block group"
                         >
                           <div className="font-semibold text-[var(--ink)] group-hover:text-[var(--brand)] transition-colors">

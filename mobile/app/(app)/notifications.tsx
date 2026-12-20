@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -28,21 +29,46 @@ export default function NotificationsScreen() {
 
   const markReadMutation = useMutation({
     mutationFn: (id: string) => notificationsApi.markRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const prev = queryClient.getQueryData<NotificationItem[]>(['notifications']);
+      queryClient.setQueryData<NotificationItem[]>(
+        ['notifications'],
+        (old: NotificationItem[] | undefined) =>
+          old?.map((n: NotificationItem) => (n.id === id ? { ...n, is_read: true } : n))
+      );
+      return { prev };
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['notifications'], ctx.prev);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    onMutate: async () => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const prev = queryClient.getQueryData<NotificationItem[]>(['notifications']);
+      queryClient.setQueryData<NotificationItem[]>(
+        ['notifications'],
+        (old: NotificationItem[] | undefined) =>
+          old?.map((n: NotificationItem) => ({ ...n, is_read: true }))
+      );
+      return { prev };
     },
-    onError: (err) => {
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['notifications'], ctx.prev);
       Alert.alert(
         'Error',
         err instanceof ApiError ? err.message : 'Unable to mark all notifications as read.'
       );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 

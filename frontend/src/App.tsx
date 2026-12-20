@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AnimatePresence, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { OnboardingGateModal } from './components/auth/OnboardingGateModal';
 import { PageTransition } from './components/ui/MotionPrimitives';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
+import { queryClient } from './lib/queryClient';
 import { ApprovalDashboardPage } from './pages/ApprovalDashboardPage';
 import { ApprovalsListPage } from './pages/ApprovalsListPage';
 import {
@@ -52,9 +54,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
 function AnimatedRoutes() {
   const location = useLocation();
   return (
-    <AnimatePresence mode="wait">
-      <PageTransition routeKey={location.pathname}>
-        <Routes location={location}>
+    <PageTransition routeKey={location.pathname}>
+      <Routes location={location}>
           <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -152,19 +153,20 @@ function AnimatedRoutes() {
             />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </PageTransition>
-    </AnimatePresence>
+    </PageTransition>
   );
 }
 
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AppStateProvider>
-        <BrowserRouter>
-          <AnimatedRoutes />
-        </BrowserRouter>
-      </AppStateProvider>
+      <QueryClientProvider client={queryClient}>
+        <AppStateProvider>
+          <BrowserRouter>
+            <AnimatedRoutes />
+          </BrowserRouter>
+        </AppStateProvider>
+      </QueryClientProvider>
     </MotionConfig>
   );
 }

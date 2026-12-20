@@ -5,6 +5,7 @@ import {
   getStoredTokens,
   setStoredTokens,
 } from '../lib/api';
+import { queryClient } from '../lib/queryClient';
 import type { Organization, PersonalSettings, User } from '../types/models';
 
 interface AppContextValue {
@@ -23,6 +24,39 @@ interface AppContextValue {
 }
 
 const SETTINGS_KEY = 'ma_personal_settings_v1';
+const SHELL_CACHE_KEY = 'ma_session_shell_v1';
+
+interface ShellCache {
+  user: User;
+  organizations: Organization[];
+}
+
+function loadShellCache(): ShellCache | null {
+  try {
+    const raw = sessionStorage.getItem(SHELL_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ShellCache;
+    return parsed?.user?.id ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveShellCache(user: User, organizations: Organization[]) {
+  try {
+    sessionStorage.setItem(SHELL_CACHE_KEY, JSON.stringify({ user, organizations }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearShellCache() {
+  try {
+    sessionStorage.removeItem(SHELL_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const DEFAULT_SETTINGS: PersonalSettings = {
   theme: 'light',
@@ -42,9 +76,12 @@ function loadSettings(): PersonalSettings {
 const AppStateContext = createContext<AppContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(true);
-  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const cachedShell = loadShellCache();
+  const [user, setUser] = useState<User | null>(() => cachedShell?.user ?? null);
+  const [isLoadingAuth, setIsLoadingAuth] = useState<boolean>(() => !cachedShell?.user);
+  const [organizations, setOrganizations] = useState<Organization[]>(
+    () => cachedShell?.organizations ?? []
+  );
   const [orgsLoading, setOrgsLoading] = useState(false);
   const [orgsError, setOrgsError] = useState<string | null>(null);
   const [personalSettings, setPersonalSettings] = useState<PersonalSettings>(() =>
@@ -66,6 +103,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     try {
       const list = await api.organizations.list();
       setOrganizations(list);
+      queryClient.setQueryData(['organizations'], list);
     } catch (err) {
       setOrgsError(
         err instanceof Error ? err.message : 'Failed to load organizations.'
@@ -79,15 +117,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        // Verifies JWT from Authorization header or HttpOnly cookie, and auto-refreshes via 30-day refresh cookie
-        const me = await api.users.getMe();
-        if (!cancelled) {
-          setUser(me);
-          await refreshOrganizations();
+        // Fetch user + organizations in parallel when returning or holding tokens
+        const { access, refresh } = getStoredTokens();
+        if (access || refresh || loadShellCache()) {
+          const [me, orgList] = await Promise.all([
+            api.users.getMe(),
+            api.organizations.list().catch(() => [] as Organization[]),
+          ]);
+          if (!cancelled) {
+            setUser(me);
+            setOrganizations(orgList);
+            queryClient.setQueryData(['organizations'], orgList);
+            saveShellCache(me, orgList);
+          }
+        } else {
+          // Probe HttpOnly 30-day cookie session on cold browser start
+          const me = await api.users.getMe();
+          if (!cancelled) {
+            setUser(me);
+            const orgList = await api.organizations.list().catch(() => [] as Organization[]);
+            if (!cancelled) {
+              setOrganizations(orgList);
+              queryClient.setQueryData(['organizations'], orgList);
+              saveShellCache(me, orgList);
+            }
+          }
         }
       } catch {
         clearStoredTokens();
-        if (!cancelled) setUser(null);
+        clearShellCache();
+        if (!cancelled) {
+          setUser(null);
+          setOrganizations([]);
+        }
       } finally {
         if (!cancelled) setIsLoadingAuth(false);
       }
@@ -95,11 +157,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [refreshOrganizations]);
+  }, []);
 
   const setSession = (accessToken: string, refreshToken: string, nextUser: User) => {
     setStoredTokens(accessToken, refreshToken);
     setUser(nextUser);
+    saveShellCache(nextUser, organizations);
     void refreshOrganizations();
   };
 
@@ -111,6 +174,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // ignore network error during logout
     } finally {
       clearStoredTokens();
+      clearShellCache();
+      queryClient.clear();
       setUser(null);
       setOrganizations([]);
     }

@@ -69,9 +69,15 @@ export const usersApi = {
     }
     return (await res.json()) as User;
   },
-  getSignaturePreviewUri: async (): Promise<string> => {
+  getSignaturePreviewUri: async (forceRefresh = false): Promise<string> => {
+    const target = `${FileSystem.cacheDirectory}ma_user_signature_cached.png`;
+    if (!forceRefresh) {
+      const info = await FileSystem.getInfoAsync(target).catch(() => null);
+      if (info?.exists && info.size && info.size > 0) {
+        return target;
+      }
+    }
     const { accessToken } = await getSecureTokens();
-    const target = `${FileSystem.cacheDirectory}ma_user_signature_${Date.now()}.png`;
     const result = await FileSystem.downloadAsync(
       `${API_BASE_URL}/users/me/signature-image`,
       target,
@@ -84,8 +90,12 @@ export const usersApi = {
     }
     return result.uri;
   },
-  deleteSignature: () =>
-    apiRequest<User>('/users/me/signature', {
+  deleteSignature: async () => {
+    const updated = await apiRequest<User>('/users/me/signature', {
       method: 'DELETE',
-    }),
+    });
+    const target = `${FileSystem.cacheDirectory}ma_user_signature_cached.png`;
+    await FileSystem.deleteAsync(target, { idempotent: true }).catch(() => undefined);
+    return updated;
+  },
 };

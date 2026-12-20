@@ -3,6 +3,7 @@ import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { notificationsApi } from '../../src/api/notifications';
+import { OfflineBanner } from '../../src/components/OfflineBanner';
 import { OnboardingGateModal } from '../../src/components/OnboardingGateModal';
 import { useAuthStore } from '../../src/store/authStore';
 import { useThemeStore } from '../../src/store/themeStore';
@@ -25,6 +26,7 @@ export default function AppTabsLayout() {
 
   return (
     <>
+      <OfflineBanner />
       <Tabs
         initialRouteName="dashboard"
         screenOptions={{

@@ -95,7 +95,7 @@ export default function PersonalSettingsScreen() {
         asset.fileName || 'signature.png'
       );
       setUser(updated);
-      const previewUri = await usersApi.getSignaturePreviewUri().catch(() => null);
+      const previewUri = await usersApi.getSignaturePreviewUri(true).catch(() => null);
       setSigPreviewUri(previewUri);
       Alert.alert('Saved', 'Your signature image has been saved.');
     } catch (err) {
@@ -349,7 +349,42 @@ export default function PersonalSettingsScreen() {
               </View>
             </>
           ) : (
-            <ActivityIndicator color={theme.brand} />
+            <View style={{ gap: 10, paddingVertical: 4 }}>
+              <View
+                style={{
+                  height: 16,
+                  width: '62%',
+                  borderRadius: 6,
+                  backgroundColor: theme.surfaceSubtle,
+                }}
+              />
+              <View
+                style={{
+                  height: 12,
+                  width: '84%',
+                  borderRadius: 6,
+                  backgroundColor: theme.surfaceSubtle,
+                }}
+              />
+              <View style={{ flexDirection: 'row', gap: spacing[2], marginTop: 4 }}>
+                <View
+                  style={{
+                    flex: 1,
+                    height: 44,
+                    borderRadius: radius.md,
+                    backgroundColor: theme.surfaceSubtle,
+                  }}
+                />
+                <View
+                  style={{
+                    flex: 1,
+                    height: 44,
+                    borderRadius: radius.md,
+                    backgroundColor: theme.surfaceSubtle,
+                  }}
+                />
+              </View>
+            </View>
           )}
         </View>
 

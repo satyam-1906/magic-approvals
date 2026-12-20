@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Clock, FileText, Plus } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
@@ -7,42 +7,45 @@ import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
-import type { ApprovalListItem, Organization } from '../types/models';
+import { prefetchApprovalDetail } from '../lib/queryClient';
 
 export function OrganizationDashboardPage() {
   const { orgId } = useParams<{ orgId: string }>();
   const { user, organizations } = useAppState();
 
-  const [org, setOrg] = useState<Organization | null>(
-    () => organizations.find((o) => o.id === orgId) ?? null
-  );
-  const [approvals, setApprovals] = useState<ApprovalListItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const cachedOrg = organizations.find((o) => o.id === orgId);
 
-  const loadDashboard = useCallback(async () => {
-    if (!orgId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [orgData, list] = await Promise.all([
-        api.organizations.get(orgId),
-        api.approvals.list(orgId),
-      ]);
-      setOrg(orgData);
-      setApprovals(list);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Failed to load organization overview.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [orgId]);
+  const orgQuery = useQuery({
+    queryKey: ['org', orgId],
+    queryFn: () => api.organizations.get(orgId!),
+    enabled: Boolean(orgId),
+    initialData: cachedOrg,
+  });
 
-  useEffect(() => {
-    void loadDashboard();
-  }, [loadDashboard]);
+  const approvalsQuery = useQuery({
+    queryKey: ['org-approvals', orgId, '', 'all', 'updated_desc'],
+    queryFn: () =>
+      api.approvals.list(orgId!, {
+        search: undefined,
+        status: 'all',
+        sort: 'updated_desc',
+      }),
+    enabled: Boolean(orgId),
+  });
+
+  const org = orgQuery.data ?? cachedOrg ?? null;
+  const approvals = approvalsQuery.data ?? [];
+  const loading = (!org && orgQuery.isLoading) || (approvalsQuery.isLoading && !approvalsQuery.data);
+  const error =
+    orgQuery.error instanceof Error
+      ? orgQuery.error.message
+      : approvalsQuery.error instanceof Error
+        ? approvalsQuery.error.message
+        : null;
+
+  const loadDashboard = async () => {
+    await Promise.all([orgQuery.refetch(), approvalsQuery.refetch()]);
+  };
 
   const pendingApprovals = approvals.filter(
     (a) =>
@@ -135,6 +138,8 @@ export function OrganizationDashboardPage() {
                     <Link
                       key={apr.id}
                       to={`/org/${org.id}/approvals/${apr.id}`}
+                      onMouseEnter={() => prefetchApprovalDetail(apr.id)}
+                      onFocus={() => prefetchApprovalDetail(apr.id)}
                       className="flex items-center justify-between gap-3 py-3.5 hover:opacity-85 transition-opacity"
                     >
                       <div className="min-w-0">
@@ -177,6 +182,8 @@ export function OrganizationDashboardPage() {
                     <Link
                       key={apr.id}
                       to={`/org/${org.id}/approvals/${apr.id}`}
+                      onMouseEnter={() => prefetchApprovalDetail(apr.id)}
+                      onFocus={() => prefetchApprovalDetail(apr.id)}
                       className="flex items-center justify-between gap-3 py-3.5 hover:opacity-85 transition-opacity"
                     >
                       <div className="flex min-w-0 items-center gap-3">

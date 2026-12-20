@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -25,7 +25,8 @@ router = APIRouter(prefix="/subscriptions", tags=["Subscriptions"])
 
 
 @router.get("/plans", response_model=List[PlanOut])
-async def list_plans():
+async def list_plans(response: Response):
+    response.headers["Cache-Control"] = "public, max-age=3600"
     return service.list_available_plans()
 
 

@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { approvalsApi } from '../../../src/api/approvals';
 import { organizationsApi } from '../../../src/api/organizations';
 import { InvitationsButton } from '../../../src/components/InvitationsModal';
 import {
@@ -183,6 +184,14 @@ export default function OrganizationsHubScreen() {
                   style={[styles.orgCard, isActive && styles.orgCardActive]}
                   onPress={() => {
                     setActiveOrgId(org.id);
+                    void queryClient.prefetchQuery({
+                      queryKey: ['organization', org.id],
+                      queryFn: () => organizationsApi.get(org.id),
+                    });
+                    void queryClient.prefetchQuery({
+                      queryKey: ['approvals', org.id],
+                      queryFn: () => approvalsApi.list(org.id),
+                    });
                     router.push(`/(app)/organizations/${org.id}`);
                   }}
                 >

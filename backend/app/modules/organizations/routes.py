@@ -279,9 +279,9 @@ async def respond_to_invitation(
         existing_mem.status = "Active"
 
     inv.status = "accepted"
-    inv.status = "accepted"
     inv.accepted_at = now
     await db.commit()
+    await redis_client.delete(f"org:members:{inv.organization_id}")
 
     org = (
         await db.execute(
@@ -531,6 +531,7 @@ async def create_access_category(
     db.add(cat)
     await db.commit()
     await db.refresh(cat)
+    await redis_client.delete(f"org:categories:{org_id}")
     return AccessCategoryOut(
         id=cat.id,
         name=cat.name,
@@ -560,6 +561,7 @@ async def delete_access_category(
         raise HTTPException(status_code=404, detail="Access category not found")
     await db.delete(row)
     await db.commit()
+    await redis_client.delete(f"org:categories:{org_id}")
 
 
 @router.get("/{org_id}/members", response_model=List[MemberOut])
@@ -569,13 +571,18 @@ async def list_org_members(
     db: AsyncSession = Depends(get_db),
 ):
     await require_org_member(org_id, current_user, db, required_permission="team:read")
+    cache_key = f"org:members:{org_id}"
+    cached = await redis_client.get_json(cache_key)
+    if isinstance(cached, list):
+        return [MemberOut.model_validate(item) for item in cached]
+
     res = await db.execute(
         select(OrganizationMembership, User)
         .join(User, User.id == OrganizationMembership.user_id)
         .where(OrganizationMembership.organization_id == org_id)
         .order_by(OrganizationMembership.joined_at.asc())
     )
-    return [
+    items = [
         MemberOut(
             id=mem.id,
             user_id=usr.id,
@@ -590,6 +597,8 @@ async def list_org_members(
         )
         for mem, usr in res.all()
     ]
+    await redis_client.set_json(cache_key, [item.model_dump(mode="json") for item in items], ttl=120)
+    return items
 
 
 @router.patch("/{org_id}/members/{member_id}", response_model=MemberOut)
@@ -640,6 +649,7 @@ async def update_org_member(
         )
     )
     await db.commit()
+    await redis_client.delete(f"org:members:{org_id}")
     return MemberOut(
         id=mem.id,
         user_id=usr.id,
@@ -685,6 +695,7 @@ async def remove_org_member(
         )
     )
     await db.commit()
+    await redis_client.delete(f"org:members:{org_id}")
 
 
 @router.get("/{org_id}/invitations", response_model=List[InvitationOut])
@@ -955,6 +966,7 @@ async def accept_invitation(
     inv.status = "accepted"
     inv.accepted_at = now
     await db.commit()
+    await redis_client.delete(f"org:members:{inv.organization_id}")
 
     org_res = await db.execute(
         select(Organization).where(Organization.id == inv.organization_id)
@@ -974,6 +986,11 @@ async def list_approval_categories(
     db: AsyncSession = Depends(get_db),
 ):
     await require_org_member(org_id, current_user, db, required_permission="org:read")
+    cache_key = f"org:categories:{org_id}"
+    cached = await redis_client.get_json(cache_key)
+    if isinstance(cached, list):
+        return [ApprovalCategoryOut.model_validate(item) for item in cached]
+
     rows = (
         await db.execute(
             select(ApprovalCategory)
@@ -981,7 +998,7 @@ async def list_approval_categories(
             .order_by(ApprovalCategory.created_at.asc())
         )
     ).scalars().all()
-    return [
+    items = [
         ApprovalCategoryOut(
             id=c.id,
             organization_id=c.organization_id,
@@ -991,6 +1008,8 @@ async def list_approval_categories(
         )
         for c in rows
     ]
+    await redis_client.set_json(cache_key, [item.model_dump(mode="json") for item in items], ttl=120)
+    return items
 
 
 @router.post(
@@ -1084,6 +1103,7 @@ async def create_approval_category(
     )
     await db.commit()
     await db.refresh(cat)
+    await redis_client.delete(f"org:categories:{org_id}")
     return ApprovalCategoryOut(
         id=cat.id,
         organization_id=cat.organization_id,
@@ -1116,3 +1136,4 @@ async def delete_approval_category(
         raise HTTPException(status_code=404, detail="Approval category not found")
     await db.delete(row)
     await db.commit()
+    await redis_client.delete(f"org:categories:{org_id}")

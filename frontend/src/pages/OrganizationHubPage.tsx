@@ -20,6 +20,7 @@ import {
 } from '../components/ui/UpgradePromptModal';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
+import { prefetchOrgWorkspace } from '../lib/queryClient';
 import type { SubscriptionLimitDetail } from '../types/models';
 
 export function OrganizationHubPage() {
@@ -163,6 +164,8 @@ export function OrganizationHubPage() {
               <Link
                 key={org.id}
                 to={`/org/${org.id}`}
+                onMouseEnter={() => prefetchOrgWorkspace(org.id)}
+                onFocus={() => prefetchOrgWorkspace(org.id)}
                 className="group flex flex-col justify-between rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] hover:border-[var(--brand)]/45 hover:shadow-[var(--shadow-elevated)] transition-all"
               >
                 <div className="space-y-3">

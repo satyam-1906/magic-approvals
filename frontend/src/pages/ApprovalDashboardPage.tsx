@@ -33,6 +33,7 @@ import {
 import { ApprovalStatusBadge } from '../components/ui/StatusBadge';
 import { useAppState } from '../context/AppStateContext';
 import { api } from '../lib/api';
+import { queryClient } from '../lib/queryClient';
 import type {
   ApprovalDetail,
   RequirementStatus,
@@ -102,16 +103,26 @@ export function ApprovalDashboardPage() {
 
   const loadApproval = useCallback(async () => {
     if (!approvalId) return;
-    setLoading(true);
+    const cached = queryClient.getQueryData<ApprovalDetail>(['approval', approvalId]);
+    if (cached) {
+      setApproval(cached);
+      syncDraftFromApproval(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await api.approvals.get(approvalId);
       setApproval(data);
       syncDraftFromApproval(data);
+      queryClient.setQueryData(['approval', approvalId], data);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to load approval dossier.'
-      );
+      if (!cached) {
+        setError(
+          err instanceof Error ? err.message : 'Unable to load approval dossier.'
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -667,9 +678,32 @@ export function ApprovalDashboardPage() {
             <ActivityTimeline
               events={approval.activity}
               onAddComment={async (msg) => {
-                await api.approvals.postComment(approval.id, msg);
-                await loadApproval();
-                setFeedbackBanner('Comment posted to the approval thread.');
+                const prevApproval = approval;
+                const optimisticComment = {
+                  id: `temp-${Date.now()}`,
+                  approval_id: approval.id,
+                  author_id: user?.id ?? '',
+                  author_name: user?.full_name ?? 'You',
+                  author_role: activeOrg?.current_user_role ?? 'Member',
+                  comment_type: 'comment' as const,
+                  body: msg,
+                  created_at: new Date().toISOString(),
+                };
+                setApproval((curr) =>
+                  curr
+                    ? { ...curr, comments: [...curr.comments, optimisticComment] }
+                    : curr
+                );
+                try {
+                  await api.approvals.postComment(approval.id, msg);
+                  void loadApproval();
+                  setFeedbackBanner('Comment posted to the approval thread.');
+                } catch (err) {
+                  setApproval(prevApproval);
+                  setActionError(
+                    err instanceof Error ? err.message : 'Unable to post comment.'
+                  );
+                }
               }}
             />
           )}
