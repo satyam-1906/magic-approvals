@@ -1,25 +1,18 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../src/api/client';
 import { notificationsApi } from '../../src/api/notifications';
 import { EmptyState, ErrorState, LoadingState } from '../../src/components/ScreenState';
 import { VerificationBanner } from '../../src/components/VerificationBanner';
-import { colors, radius, spacing } from '../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../src/theme/tokens';
+import { useThemedStyles } from '../../src/theme/useThemedStyles';
 import type { NotificationItem } from '../../src/types/models';
 
 export default function NotificationsScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const queryClient = useQueryClient();
 
   const notifQuery = useQuery({
@@ -159,7 +152,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   header: {
     flexDirection: 'row',

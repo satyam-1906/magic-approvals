@@ -1,14 +1,5 @@
 import React, { useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -21,7 +12,8 @@ import {
   LoadingSkeleton,
 } from '../../../../src/components/ScreenState';
 import { ApprovalStatusBadge } from '../../../../src/components/StatusBadge';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { ApprovalStatus } from '../../../../src/types/models';
 
 const STATUS_CHIPS: { value: 'all' | ApprovalStatus; label: string }[] = [
@@ -34,6 +26,7 @@ const STATUS_CHIPS: { value: 'all' | ApprovalStatus; label: string }[] = [
 ];
 
 export default function OrganizationApprovalsScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const router = useRouter();
 
@@ -191,7 +184,7 @@ export default function OrganizationApprovalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   topBar: {
     flexDirection: 'row',

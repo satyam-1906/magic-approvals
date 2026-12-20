@@ -1,12 +1,5 @@
 import React, { useEffect } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -23,9 +16,11 @@ import {
 } from '../../src/components/ScreenState';
 import { ApprovalStatusBadge } from '../../src/components/StatusBadge';
 import { useAuthStore } from '../../src/store/authStore';
-import { colors, radius, spacing } from '../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../src/theme/tokens';
+import { useThemedStyles } from '../../src/theme/useThemedStyles';
 
 export default function MobileDashboardScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const router = useRouter();
   const { user, activeOrgId, setActiveOrgId } = useAuthStore();
 
@@ -288,7 +283,7 @@ export default function MobileDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

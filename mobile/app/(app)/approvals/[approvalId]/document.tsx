@@ -3,25 +3,19 @@ import * as Sharing from 'expo-sharing';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
 import { documentsApi } from '../../../../src/api/documents';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
 import { useAuthStore } from '../../../../src/store/authStore';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { ApprovalDocument } from '../../../../src/types/models';
 
 export default function ApprovalDocumentsScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
@@ -169,7 +163,7 @@ export default function ApprovalDocumentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   headerBar: {
     flexDirection: 'row',

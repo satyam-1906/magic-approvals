@@ -5,9 +5,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../../../src/api/client';
 import { metricsApi } from '../../../../src/api/metrics';
 import { ErrorState, LoadingState } from '../../../../src/components/ScreenState';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 
 export default function OrganizationMetricsScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
 
   const metricsQuery = useQuery({
@@ -91,6 +93,7 @@ function KpiCard({
   value: string;
   accent?: string;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.kpiCard}>
       <Text style={styles.kpiLabel}>{label}</Text>
@@ -99,7 +102,7 @@ function KpiCard({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   scroll: { padding: spacing[4], gap: spacing[4] },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3] },

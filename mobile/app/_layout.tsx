@@ -14,16 +14,20 @@ import {
 } from '../src/services/pushNotifications';
 import { getSecureTokens, useAuthStore } from '../src/store/authStore';
 import { useThemeStore } from '../src/store/themeStore';
-import { colors, radius, spacing } from '../src/theme/tokens';
+import { radius, spacing } from '../src/theme/tokens';
 
 configureNotificationHandler();
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const themeColors = useThemeStore((s) => s.colors);
   return (
-    <View style={ebStyles.container}>
-      <Text style={ebStyles.title}>Something went wrong</Text>
-      <Text style={ebStyles.message}>{error.message}</Text>
-      <Pressable style={ebStyles.btn} onPress={retry}>
+    <View style={[ebStyles.container, { backgroundColor: themeColors.canvas }]}>
+      <Text style={[ebStyles.title, { color: themeColors.ink }]}>Something went wrong</Text>
+      <Text style={[ebStyles.message, { color: themeColors.inkSecondary }]}>{error.message}</Text>
+      <Pressable
+        style={[ebStyles.btn, { backgroundColor: themeColors.brand }]}
+        onPress={retry}
+      >
         <Text style={ebStyles.btnText}>Reload Screen</Text>
       </Pressable>
     </View>
@@ -33,16 +37,14 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 const ebStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xxl,
     gap: spacing.md,
   },
-  title: { fontSize: 18, fontWeight: '700', color: colors.ink },
-  message: { fontSize: 13, color: colors.inkSecondary, textAlign: 'center' },
+  title: { fontSize: 18, fontWeight: '700' },
+  message: { fontSize: 13, textAlign: 'center' },
   btn: {
-    backgroundColor: colors.brand,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     borderRadius: radius.md,

@@ -1,16 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
 import { Link, useRouter } from 'expo-router';
@@ -22,7 +11,8 @@ import { ApiError } from '../../src/api/client';
 import { BrandMark } from '../../src/components/BrandMark';
 import { CustomDatePicker } from '../../src/components/CustomDatePicker';
 import { useAuthStore } from '../../src/store/authStore';
-import { colors, radius, spacing } from '../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../src/theme/tokens';
+import { useThemedStyles } from '../../src/theme/useThemedStyles';
 import { calculateAgeFromDateKey, parseEventDateKeys } from '../../src/utils/calendarDate';
 
 const registerSchema = z.object({
@@ -35,6 +25,7 @@ const registerSchema = z.object({
 type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function RegisterScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const router = useRouter();
   const setSession = useAuthStore((s) => s.setSession);
   const [showPassword, setShowPassword] = useState(false);
@@ -271,7 +262,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   container: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl },
   brandWrap: { alignItems: 'center', marginBottom: spacing.xl },

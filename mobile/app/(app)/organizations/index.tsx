@@ -1,15 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
@@ -24,9 +14,11 @@ import {
   LoadingSkeleton,
 } from '../../../src/components/ScreenState';
 import { useAuthStore } from '../../../src/store/authStore';
-import { colors, radius, spacing } from '../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../src/theme/tokens';
+import { useThemedStyles } from '../../../src/theme/useThemedStyles';
 
 export default function OrganizationsHubScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { activeOrgId, setActiveOrgId } = useAuthStore();
@@ -279,7 +271,7 @@ export default function OrganizationsHubScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   container: { padding: spacing.lg, gap: spacing.lg, paddingBottom: 32 },
   header: {

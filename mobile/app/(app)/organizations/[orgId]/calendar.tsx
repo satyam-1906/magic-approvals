@@ -1,12 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -15,7 +8,8 @@ import { approvalsApi } from '../../../../src/api/approvals';
 import { organizationsApi } from '../../../../src/api/organizations';
 import { ErrorState, LoadingSkeleton } from '../../../../src/components/ScreenState';
 import { useThemeStore } from '../../../../src/store/themeStore';
-import { radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { ApprovalListItem } from '../../../../src/types/models';
 import { fromDateKey, parseEventDateKeys, toDateKey } from '../../../../src/utils/calendarDate';
 
@@ -36,6 +30,7 @@ const MONTH_NAMES = [
 ];
 
 export default function OrganizationCalendarScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const router = useRouter();
   const theme = useThemeStore((s) => s.colors);
@@ -371,7 +366,7 @@ export default function OrganizationCalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1 },
   topBar: {
     flexDirection: 'row',

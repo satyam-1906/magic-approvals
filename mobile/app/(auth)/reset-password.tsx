@@ -1,18 +1,13 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { authApi } from '../../src/api/auth';
-import { colors, radius, spacing } from '../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../src/theme/tokens';
+import { useThemedStyles } from '../../src/theme/useThemedStyles';
 
 export default function ResetPasswordScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { token: initialToken } = useLocalSearchParams<{ token?: string }>();
   const [token, setToken] = useState(initialToken ?? '');
   const [password, setPassword] = useState('');
@@ -81,7 +76,7 @@ export default function ResetPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.canvas,

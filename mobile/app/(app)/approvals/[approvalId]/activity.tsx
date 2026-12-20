@@ -4,9 +4,11 @@ import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 
 export default function ApprovalActivityScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
 
   const detailQuery = useQuery({
@@ -61,7 +63,7 @@ export default function ApprovalActivityScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   list: { padding: spacing[4], gap: spacing[3] },
   card: {

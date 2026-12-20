@@ -2,27 +2,17 @@ import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '../../../../src/api/client';
 import { organizationsApi } from '../../../../src/api/organizations';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
 import { useAuthStore } from '../../../../src/store/authStore';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 
 export default function OrganizationTeamScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const queryClient = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
@@ -474,7 +464,7 @@ export default function OrganizationTeamScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   topBar: {
     flexDirection: 'row',

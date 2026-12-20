@@ -3,9 +3,11 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { BrandMark } from '../src/components/BrandMark';
 import { useAuthStore } from '../src/store/authStore';
-import { colors } from '../src/theme/tokens';
+import { type ThemeColors } from '../src/theme/tokens';
+import { useThemedStyles } from '../src/theme/useThemedStyles';
 
 export default function EntryScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { isAuthenticated, isRestoring } = useAuthStore();
 
   if (isRestoring) {
@@ -24,7 +26,7 @@ export default function EntryScreen() {
   return <Redirect href="/(auth)/login" />;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   center: {
     flex: 1,
     backgroundColor: colors.canvas,

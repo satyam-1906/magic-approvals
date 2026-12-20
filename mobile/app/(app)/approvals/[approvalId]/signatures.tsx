@@ -1,24 +1,18 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
 import { signaturesApi } from '../../../../src/api/signatures';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { SignatureVerification } from '../../../../src/types/models';
 
 export default function ApprovalSignaturesScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const [results, setResults] = useState<Record<string, SignatureVerification>>({});
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
@@ -126,7 +120,7 @@ export default function ApprovalSignaturesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   list: { padding: spacing[4], gap: spacing[3] },
   card: {

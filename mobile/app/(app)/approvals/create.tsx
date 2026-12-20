@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
@@ -20,7 +12,8 @@ import { documentsApi } from '../../../src/api/documents';
 import { organizationsApi } from '../../../src/api/organizations';
 import { CustomDatePicker } from '../../../src/components/CustomDatePicker';
 import { useAuthStore } from '../../../src/store/authStore';
-import { colors, radius, spacing } from '../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../src/theme/tokens';
+import { useThemedStyles } from '../../../src/theme/useThemedStyles';
 import type { RequirementCategory } from '../../../src/types/models';
 
 interface DraftReq {
@@ -47,6 +40,7 @@ const STEPS = [
 ];
 
 export default function CreateApprovalScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { activeOrgId } = useAuthStore();
@@ -556,7 +550,7 @@ export default function CreateApprovalScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   topBar: {
     flexDirection: 'row',

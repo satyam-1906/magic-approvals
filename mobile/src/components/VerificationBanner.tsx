@@ -1,24 +1,18 @@
 import * as Haptics from 'expo-haptics';
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  AppState,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { approvalsApi } from '../api/approvals';
 import { ApiError } from '../api/client';
 import { useAuthStore } from '../store/authStore';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
+import { useThemedStyles } from '../theme/useThemedStyles';
 import type { VerificationChallenge } from '../types/models';
 import { verifyDeviceIdentity } from '../utils/biometricAuth';
 
 export function VerificationBanner({ approvalId }: { approvalId?: string }) {
+  const { styles, colors } = useThemedStyles(createStyles);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const queryClient = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -160,7 +154,7 @@ export function VerificationBanner({ approvalId }: { approvalId?: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   wrap: { gap: spacing.sm },
   card: {
     backgroundColor: colors.brandSoft,

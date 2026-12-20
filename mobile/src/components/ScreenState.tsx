@@ -1,9 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
+import { useThemedStyles } from '../theme/useThemedStyles';
 
 export function LoadingSkeleton({ count = 3 }: { count?: number }) {
+  const { styles, colors } = useThemedStyles(createStyles);
   return (
     <View style={styles.skeletonWrap}>
       {Array.from({ length: count }).map((_, idx) => (
@@ -18,6 +20,7 @@ export function LoadingSkeleton({ count = 3 }: { count?: number }) {
 }
 
 export function LoadingState({ label }: { label?: string }) {
+  const { styles, colors } = useThemedStyles(createStyles);
   return (
     <View style={{ padding: spacing.lg }}>
       {label ? (
@@ -39,6 +42,7 @@ export function ErrorState({
   message: string;
   onRetry?: () => void;
 }) {
+  const { styles, colors } = useThemedStyles(createStyles);
   return (
     <View style={styles.errorBox} accessibilityRole="alert">
       <Ionicons name="alert-circle" size={26} color={colors.danger} />
@@ -69,6 +73,7 @@ export function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { styles, colors } = useThemedStyles(createStyles);
   const bodyText = description ?? subtitle ?? '';
   return (
     <View style={styles.emptyBox}>
@@ -86,7 +91,7 @@ export function EmptyState({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   skeletonWrap: { gap: spacing.md },
   skeletonCard: {
     backgroundColor: colors.surface,

@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -15,9 +8,11 @@ import { approvalsApi } from '../../../../src/api/approvals';
 import { organizationsApi } from '../../../../src/api/organizations';
 import { ErrorState, LoadingSkeleton } from '../../../../src/components/ScreenState';
 import { ApprovalStatusBadge } from '../../../../src/components/StatusBadge';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 
 export default function OrganizationDashboardScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const router = useRouter();
 
@@ -156,7 +151,7 @@ export default function OrganizationDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   topBar: {
     flexDirection: 'row',

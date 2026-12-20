@@ -1,26 +1,17 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { CommentItem } from '../../../../src/types/models';
 
 export default function ApprovalCommentsScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const queryClient = useQueryClient();
 
@@ -153,7 +144,7 @@ export default function ApprovalCommentsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   list: { padding: spacing[4], gap: spacing[3] },
   card: {

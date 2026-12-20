@@ -2,12 +2,14 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { Easing, FadeIn, LinearTransition } from 'react-native-reanimated';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
+import { useThemedStyles } from '../theme/useThemedStyles';
 import type { WorkflowStep } from '../types/models';
 
 const STEP_TRANSITION = LinearTransition.duration(220).easing(Easing.inOut(Easing.ease));
 
 export function ApprovalStepper({ steps }: { steps: WorkflowStep[] }) {
+  const { styles, colors } = useThemedStyles(createStyles);
   const completed = steps.filter((s) => s.status === 'approved').length;
 
   return (
@@ -125,7 +127,7 @@ export function ApprovalStepper({ steps }: { steps: WorkflowStep[] }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

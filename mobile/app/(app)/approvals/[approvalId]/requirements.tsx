@@ -1,23 +1,14 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
 import { EmptyState, ErrorState, LoadingState } from '../../../../src/components/ScreenState';
 import { useAuthStore } from '../../../../src/store/authStore';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { Requirement, RequirementCategory, RequirementStatus } from '../../../../src/types/models';
 
 const CATEGORIES: { key: RequirementCategory; label: string }[] = [
@@ -34,6 +25,7 @@ const STATUSES: RequirementStatus[] = [
 ];
 
 export default function ApprovalRequirementsScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
@@ -292,7 +284,7 @@ export default function ApprovalRequirementsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   topBar: {
     flexDirection: 'row',

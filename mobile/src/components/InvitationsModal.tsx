@@ -1,23 +1,16 @@
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { ApiError } from '../api/client';
 import { organizationsApi } from '../api/organizations';
 import { useAuthStore } from '../store/authStore';
-import { colors, radius, spacing } from '../theme/tokens';
+import { radius, spacing, type ThemeColors } from '../theme/tokens';
+import { useThemedStyles } from '../theme/useThemedStyles';
 
 export function InvitationsButton() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const setActiveOrgId = useAuthStore((s) => s.setActiveOrgId);
@@ -137,7 +130,7 @@ export function InvitationsButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   triggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',

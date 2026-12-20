@@ -2,18 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { approvalsApi } from '../../../../src/api/approvals';
 import { ApiError } from '../../../../src/api/client';
@@ -23,13 +12,15 @@ import { ErrorState, LoadingState } from '../../../../src/components/ScreenState
 import { StatusBadge } from '../../../../src/components/StatusBadge';
 import { VerificationBanner } from '../../../../src/components/VerificationBanner';
 import { useAuthStore } from '../../../../src/store/authStore';
-import { colors, radius, spacing } from '../../../../src/theme/tokens';
+import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
+import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { OrganizationMember, WorkflowStep } from '../../../../src/types/models';
 import { verifyDeviceIdentity } from '../../../../src/utils/biometricAuth';
 
 type DecisionAction = 'approve' | 'request-changes' | 'reject';
 
 export default function ApprovalDetailScreen() {
+  const { styles, colors } = useThemedStyles(createStyles);
   const { approvalId } = useLocalSearchParams<{ approvalId: string }>();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
@@ -830,6 +821,7 @@ export default function ApprovalDetailScreen() {
 }
 
 function MetaItem({ label, value }: { label: string; value: string }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.metaItem}>
       <Text style={styles.metaLabel}>{label}</Text>
@@ -851,6 +843,7 @@ function SectionNavTile({
   subtitle: string;
   onPress: () => void;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <Pressable style={styles.navTile} onPress={onPress}>
       <View style={styles.navTileTop}>
@@ -866,7 +859,7 @@ function SectionNavTile({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: ThemeColors) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   scroll: { padding: spacing[4], gap: spacing[3], paddingBottom: spacing[8] },
   card: {

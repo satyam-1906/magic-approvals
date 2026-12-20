@@ -277,7 +277,345 @@ export default function PersonalSettingsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text style={[styles.title, { color: theme.textPrimary }]}>Personal Settings</Text>
 
-        {/* Subscription & Upgrade */}
+        {/* 1. Account Profile */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Account Profile</Text>
+          <Text style={[styles.label, { color: theme.textSecondary }]}>Email</Text>
+          <Text
+            style={[
+              styles.readonly,
+              {
+                color: theme.textMuted,
+                backgroundColor: theme.surfaceSubtle,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            {user?.email ?? '—'}
+          </Text>
+
+          <Text style={[styles.label, { color: theme.textSecondary }]}>Full Name</Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
+              },
+            ]}
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="Full Name"
+            placeholderTextColor={theme.textMuted}
+          />
+
+          <Text style={[styles.label, { color: theme.textSecondary }]}>Department</Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
+              },
+            ]}
+            value={department}
+            onChangeText={setDepartment}
+            placeholder="Department"
+            placeholderTextColor={theme.textMuted}
+          />
+
+          <Pressable
+            style={[styles.saveBtn, { backgroundColor: theme.brand }]}
+            disabled={updateMutation.isPending}
+            onPress={() => updateMutation.mutate()}
+          >
+            {updateMutation.isPending ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveBtnText}>Save Profile</Text>
+            )}
+          </Pressable>
+        </View>
+
+        {/* 2. Notification Settings */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Notification Settings
+          </Text>
+          <Text style={[styles.switchSub, { color: theme.textSecondary, marginBottom: 4 }]}>
+            Push notifications are delivered only when the app is in the background or closed.
+          </Text>
+          {(
+            [
+              {
+                key: 'invitations',
+                title: 'New Organization Invitations',
+                sub: 'Notify when you are invited to join an organization.',
+              },
+              {
+                key: 'approval_changes',
+                title: 'Approval Updates & Changes',
+                sub: 'Notify on decisions, cancellations, comments, or edits.',
+              },
+              {
+                key: 'new_approvals',
+                title: 'New Approvals Uploaded',
+                sub: 'Notify when a new approval request is submitted to you.',
+              },
+              {
+                key: 'biometric_verification',
+                title: 'Biometric Verification Requests',
+                sub: 'Notify when a web action requires phone verification.',
+              },
+            ] as const
+          ).map((item) => {
+            const prefs = prefsQuery.data ?? {
+              invitations: true,
+              approval_changes: true,
+              new_approvals: true,
+              biometric_verification: true,
+            };
+            return (
+              <View key={item.key} style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>
+                    {item.title}
+                  </Text>
+                  <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
+                    {item.sub}
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel={item.title}
+                  value={prefs[item.key]}
+                  disabled={prefsMutation.isPending}
+                  onValueChange={(val) => prefsMutation.mutate({ [item.key]: val })}
+                />
+              </View>
+            );
+          })}
+        </View>
+
+        {/* 3. Appearance */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Appearance</Text>
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>Dark Mode</Text>
+              <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
+                Switch between light and dark interface themes.
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Dark Mode"
+              value={mode === 'dark'}
+              onValueChange={(enabled) => setMode(enabled ? 'dark' : 'light')}
+            />
+          </View>
+        </View>
+
+        {/* 4. Signature Image */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Signature Image
+          </Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            Recommended dimensions: 3.5 cm × 1.5 cm (PNG or JPEG). Your saved signature appears on exported approval PDFs.
+          </Text>
+
+          {user?.has_signature_image ? (
+            <View style={{ gap: spacing[3] }}>
+              <View
+                style={{
+                  width: 175,
+                  height: 75,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                  backgroundColor: '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  padding: 4,
+                }}
+              >
+                {sigPreviewUri ? (
+                  <Image
+                    source={{ uri: sigPreviewUri }}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <ActivityIndicator color={theme.brand} />
+                )}
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <Pressable
+                  style={[
+                    styles.logoutBtn,
+                    { flex: 1, borderColor: theme.border, backgroundColor: theme.surfaceSubtle },
+                  ]}
+                  disabled={sigUploading || sigDeleting}
+                  onPress={handlePickAndUploadSignature}
+                >
+                  {sigUploading ? (
+                    <ActivityIndicator color={theme.brand} />
+                  ) : (
+                    <Text style={{ fontWeight: '600', color: theme.textPrimary }}>Replace</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.logoutBtn,
+                    { flex: 1, borderColor: theme.danger, backgroundColor: theme.dangerBg },
+                  ]}
+                  disabled={sigUploading || sigDeleting}
+                  onPress={handleDeleteSignature}
+                >
+                  {sigDeleting ? (
+                    <ActivityIndicator color={theme.danger} />
+                  ) : (
+                    <Text style={[styles.logoutText, { color: theme.danger }]}>Delete</Text>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              style={[styles.saveBtn, { backgroundColor: theme.brand }]}
+              disabled={sigUploading}
+              onPress={handlePickAndUploadSignature}
+            >
+              {sigUploading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.saveBtnText}>Upload Signature</Text>
+              )}
+            </Pressable>
+          )}
+        </View>
+
+        {/* 5. Change / Set Password */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            {user?.has_password === false ? 'Set Password' : 'Change Password'}
+          </Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            {user?.has_password === false
+              ? 'Set a password so you can sign in directly with your email and password.'
+              : 'Update your account password. Use at least 8 characters.'}
+          </Text>
+
+          {user?.has_password !== false && (
+            <>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Current Password
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceSubtle,
+                  },
+                ]}
+                secureTextEntry
+                autoCapitalize="none"
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                placeholder="Enter current password"
+                placeholderTextColor={theme.textMuted}
+              />
+            </>
+          )}
+
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            New Password
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
+              },
+            ]}
+            secureTextEntry
+            autoCapitalize="none"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder="Minimum 8 characters"
+            placeholderTextColor={theme.textMuted}
+          />
+
+          <Text style={[styles.label, { color: theme.textSecondary }]}>
+            Confirm New Password
+          </Text>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
+              },
+            ]}
+            secureTextEntry
+            autoCapitalize="none"
+            value={confirmNewPassword}
+            onChangeText={setConfirmNewPassword}
+            placeholder="Re-enter new password"
+            placeholderTextColor={theme.textMuted}
+          />
+
+          <Pressable
+            style={[
+              styles.saveBtn,
+              { backgroundColor: theme.brand, opacity: pwSaving ? 0.65 : 1 },
+            ]}
+            disabled={pwSaving}
+            onPress={() => void handleUpdatePassword()}
+          >
+            {pwSaving ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.saveBtnText}>
+                {user?.has_password === false ? 'Set Password' : 'Update Password'}
+              </Text>
+            )}
+          </Pressable>
+        </View>
+
+        {/* 6. Subscription & Upgrade */}
         <View
           style={[
             styles.card,
@@ -388,375 +726,7 @@ export default function PersonalSettingsScreen() {
           )}
         </View>
 
-        {/* Appearance / Dark Mode */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Appearance</Text>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>Dark Mode</Text>
-              <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
-                Switch between light and dark interface themes.
-              </Text>
-            </View>
-            <Switch
-              accessibilityLabel="Dark Mode"
-              value={mode === 'dark'}
-              onValueChange={(enabled) => setMode(enabled ? 'dark' : 'light')}
-            />
-          </View>
-        </View>
-
-        {/* Fine-Grained Notification Settings */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            Notification Settings
-          </Text>
-          <Text style={[styles.switchSub, { color: theme.textSecondary, marginBottom: 4 }]}>
-            Push notifications are delivered only when the app is in the background or closed.
-          </Text>
-          {(
-            [
-              {
-                key: 'invitations',
-                title: 'New Organization Invitations',
-                sub: 'Notify when you are invited to join an organization.',
-              },
-              {
-                key: 'approval_changes',
-                title: 'Approval Updates & Changes',
-                sub: 'Notify on decisions, cancellations, comments, or edits.',
-              },
-              {
-                key: 'new_approvals',
-                title: 'New Approvals Uploaded',
-                sub: 'Notify when a new approval request is submitted to you.',
-              },
-              {
-                key: 'biometric_verification',
-                title: 'Biometric Verification Requests',
-                sub: 'Notify when a web action requires phone verification.',
-              },
-            ] as const
-          ).map((item) => {
-            const prefs = prefsQuery.data ?? {
-              invitations: true,
-              approval_changes: true,
-              new_approvals: true,
-              biometric_verification: true,
-            };
-            return (
-              <View key={item.key} style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>
-                    {item.title}
-                  </Text>
-                  <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
-                    {item.sub}
-                  </Text>
-                </View>
-                <Switch
-                  accessibilityLabel={item.title}
-                  value={prefs[item.key]}
-                  disabled={prefsMutation.isPending}
-                  onValueChange={(val) => prefsMutation.mutate({ [item.key]: val })}
-                />
-              </View>
-            );
-          })}
-        </View>
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Account Profile</Text>
-          <Text style={[styles.label, { color: theme.textSecondary }]}>Email</Text>
-          <Text
-            style={[
-              styles.readonly,
-              {
-                color: theme.textMuted,
-                backgroundColor: theme.surfaceSubtle,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            {user?.email ?? '—'}
-          </Text>
-
-          <Text style={[styles.label, { color: theme.textSecondary }]}>Full Name</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                borderColor: theme.border,
-                color: theme.textPrimary,
-                backgroundColor: theme.surfaceSubtle,
-              },
-            ]}
-            value={fullName}
-            onChangeText={setFullName}
-            placeholder="Full Name"
-            placeholderTextColor={theme.textMuted}
-          />
-
-          <Text style={[styles.label, { color: theme.textSecondary }]}>Department</Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                borderColor: theme.border,
-                color: theme.textPrimary,
-                backgroundColor: theme.surfaceSubtle,
-              },
-            ]}
-            value={department}
-            onChangeText={setDepartment}
-            placeholder="Department"
-            placeholderTextColor={theme.textMuted}
-          />
-
-          <Pressable
-            style={[styles.saveBtn, { backgroundColor: theme.brand }]}
-            disabled={updateMutation.isPending}
-            onPress={() => updateMutation.mutate()}
-          >
-            {updateMutation.isPending ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.saveBtnText}>Save Profile</Text>
-            )}
-          </Pressable>
-        </View>
-
-        {/* Signature Image */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            Signature Image
-          </Text>
-          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
-            Recommended dimensions: 3.5 cm × 1.5 cm (PNG or JPEG). Your saved signature appears on exported approval PDFs.
-          </Text>
-
-          {user?.has_signature_image ? (
-            <View style={{ gap: spacing[3] }}>
-              <View
-                style={{
-                  width: 175,
-                  height: 75,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  backgroundColor: '#FFFFFF',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                  padding: 4,
-                }}
-              >
-                {sigPreviewUri ? (
-                  <Image
-                    source={{ uri: sigPreviewUri }}
-                    style={{ width: '100%', height: '100%' }}
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <ActivityIndicator color={theme.brand} />
-                )}
-              </View>
-              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
-                <Pressable
-                  style={[
-                    styles.logoutBtn,
-                    { flex: 1, borderColor: theme.border, backgroundColor: theme.surfaceSubtle },
-                  ]}
-                  disabled={sigUploading || sigDeleting}
-                  onPress={handlePickAndUploadSignature}
-                >
-                  {sigUploading ? (
-                    <ActivityIndicator color={theme.brand} />
-                  ) : (
-                    <Text style={{ fontWeight: '600', color: theme.textPrimary }}>Replace</Text>
-                  )}
-                </Pressable>
-                <Pressable
-                  style={[
-                    styles.logoutBtn,
-                    { flex: 1, borderColor: theme.danger, backgroundColor: theme.dangerBg },
-                  ]}
-                  disabled={sigUploading || sigDeleting}
-                  onPress={handleDeleteSignature}
-                >
-                  {sigDeleting ? (
-                    <ActivityIndicator color={theme.danger} />
-                  ) : (
-                    <Text style={[styles.logoutText, { color: theme.danger }]}>Delete</Text>
-                  )}
-                </Pressable>
-              </View>
-            </View>
-          ) : (
-            <Pressable
-              style={[styles.saveBtn, { backgroundColor: theme.brand }]}
-              disabled={sigUploading}
-              onPress={handlePickAndUploadSignature}
-            >
-              {sigUploading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.saveBtnText}>Upload Signature</Text>
-              )}
-            </Pressable>
-          )}
-        </View>
-
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Session</Text>
-          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
-            Tokens are stored securely in device keychain/keystore via Expo SecureStore.
-          </Text>
-          <Pressable
-            style={[
-              styles.logoutBtn,
-              { backgroundColor: theme.dangerBg, borderColor: theme.danger },
-            ]}
-            disabled={signingOut}
-            onPress={() =>
-              Alert.alert('Sign Out', 'Revoke this mobile session and return to login?', [
-                { text: 'Cancel', style: 'cancel' },
-                { text: 'Sign Out', style: 'destructive', onPress: handleLogout },
-              ])
-            }
-          >
-            {signingOut ? (
-              <ActivityIndicator color={theme.danger} />
-            ) : (
-              <Text style={[styles.logoutText, { color: theme.danger }]}>Sign Out</Text>
-            )}
-          </Pressable>
-        </View>
-
-        {/* Change / Set Password */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
-        >
-          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-            {user?.has_password === false ? 'Set Password' : 'Change Password'}
-          </Text>
-          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
-            {user?.has_password === false
-              ? 'Set a password so you can sign in directly with your email and password.'
-              : 'Update your account password. Use at least 8 characters.'}
-          </Text>
-
-          {user?.has_password !== false && (
-            <>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>
-                Current Password
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    borderColor: theme.border,
-                    color: theme.textPrimary,
-                    backgroundColor: theme.surfaceSubtle,
-                  },
-                ]}
-                secureTextEntry
-                autoCapitalize="none"
-                value={currentPassword}
-                onChangeText={setCurrentPassword}
-                placeholder="Enter current password"
-                placeholderTextColor={theme.textMuted}
-              />
-            </>
-          )}
-
-          <Text style={[styles.label, { color: theme.textSecondary }]}>
-            New Password
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                borderColor: theme.border,
-                color: theme.textPrimary,
-                backgroundColor: theme.surfaceSubtle,
-              },
-            ]}
-            secureTextEntry
-            autoCapitalize="none"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            placeholder="Minimum 8 characters"
-            placeholderTextColor={theme.textMuted}
-          />
-
-          <Text style={[styles.label, { color: theme.textSecondary }]}>
-            Confirm New Password
-          </Text>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                borderColor: theme.border,
-                color: theme.textPrimary,
-                backgroundColor: theme.surfaceSubtle,
-              },
-            ]}
-            secureTextEntry
-            autoCapitalize="none"
-            value={confirmNewPassword}
-            onChangeText={setConfirmNewPassword}
-            placeholder="Re-enter new password"
-            placeholderTextColor={theme.textMuted}
-          />
-
-          <Pressable
-            style={[
-              styles.saveBtn,
-              { backgroundColor: theme.brand, opacity: pwSaving ? 0.65 : 1 },
-            ]}
-            disabled={pwSaving}
-            onPress={() => void handleUpdatePassword()}
-          >
-            {pwSaving ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.saveBtnText}>
-                {user?.has_password === false ? 'Set Password' : 'Update Password'}
-              </Text>
-            )}
-          </Pressable>
-        </View>
-
-        {/* Legal & Policies */}
+        {/* 7. Legal & Policies */}
         <View
           style={[
             styles.card,
@@ -839,6 +809,38 @@ export default function PersonalSettingsScreen() {
               </Text>
             </Pressable>
           </View>
+        </View>
+
+        {/* 8. Session */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Session</Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            Tokens are stored securely in device keychain/keystore via Expo SecureStore.
+          </Text>
+          <Pressable
+            style={[
+              styles.logoutBtn,
+              { backgroundColor: theme.dangerBg, borderColor: theme.danger },
+            ]}
+            disabled={signingOut}
+            onPress={() =>
+              Alert.alert('Sign Out', 'Revoke this mobile session and return to login?', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Sign Out', style: 'destructive', onPress: handleLogout },
+              ])
+            }
+          >
+            {signingOut ? (
+              <ActivityIndicator color={theme.danger} />
+            ) : (
+              <Text style={[styles.logoutText, { color: theme.danger }]}>Sign Out</Text>
+            )}
+          </Pressable>
         </View>
 
         {/* Delete Account */}
