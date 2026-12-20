@@ -22,7 +22,8 @@ def main() -> None:
     for tier_id in tiers:
         plan = create_razorpay_plan(tier_id)
         env_key = f"RAZORPAY_PLAN_{tier_id.upper()}"
-        print(f"{env_key}={plan['id']}  # {plan['item']['name']} ({plan['item']['amount']} paise)")
+        print(f"# {plan['item']['name']} ({plan['item']['amount']} paise)")
+        print(f"{env_key}={plan['id']}")
 
 
 if __name__ == "__main__":

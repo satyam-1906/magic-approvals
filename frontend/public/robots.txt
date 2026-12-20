@@ -1,9 +1,16 @@
 User-agent: *
 Allow: /
+Allow: /pricing
 Allow: /login
 Allow: /register
 Allow: /forgot-password
+Allow: /privacy-policy
+Allow: /terms-of-service
+Allow: /subscription-policy
+Allow: /refund-policy
+Disallow: /org
 Disallow: /org/
 Disallow: /settings
+Disallow: /reset-password
 
 Sitemap: https://www.magicapprovals.in/sitemap.xml

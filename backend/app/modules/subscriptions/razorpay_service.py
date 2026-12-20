@@ -46,11 +46,23 @@ def validate_tier_for_purchase(tier_id: str) -> str:
         "institution": s.RAZORPAY_PLAN_INSTITUTION,
         "test": s.RAZORPAY_PLAN_TEST,
     }
-    plan_id = (plan_map.get(tier_id) or "").strip()
+    plan_id = (plan_map.get(tier_id) or "").split("#", 1)[0].strip()
     if not plan_id:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"Razorpay Plan ID is not configured for the '{tier_id}' tier.",
+        )
+
+    key_id = (s.RAZORPAY_KEY_ID or "").strip()
+    if mode == "live" and key_id.startswith("rzp_test_"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Server misconfiguration: RAZORPAY_MODE is 'live' but RAZORPAY_KEY_ID is a Test key.",
+        )
+    if mode == "test" and key_id.startswith("rzp_live_"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Server misconfiguration: RAZORPAY_MODE is 'test' but RAZORPAY_KEY_ID is a Live key.",
         )
     return plan_id
 
@@ -71,10 +83,18 @@ def create_razorpay_subscription(
             }
         )
     except Exception as exc:
-        logger.exception("Razorpay subscription creation failed: %s", exc)
+        s = get_settings()
+        key_prefix = (s.RAZORPAY_KEY_ID or "")[:9]
+        logger.exception(
+            "Razorpay subscription creation failed (plan_id=%s, mode=%s, key_prefix=%s): %s",
+            plan_id,
+            s.RAZORPAY_MODE,
+            key_prefix,
+            exc,
+        )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Unable to initialize Razorpay subscription. Please try again.",
+            detail=f"Unable to initialize Razorpay subscription: {exc}",
         )
 
 
