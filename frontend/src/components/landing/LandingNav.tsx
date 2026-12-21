@@ -51,12 +51,13 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
             >
               Tutorials
             </button>
-            <Link
-              to="/pricing"
+            <button
+              type="button"
+              onClick={() => handleNavClick('pricing')}
               className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
             >
               Pricing
-            </Link>
+            </button>
             <button
               type="button"
               onClick={() => handleNavClick('contact')}
@@ -129,13 +130,13 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
                 >
                   Tutorials
                 </button>
-                <Link
-                  to="/pricing"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                <button
+                  type="button"
+                  onClick={() => handleNavClick('pricing')}
+                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
                   Pricing
-                </Link>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('contact')}

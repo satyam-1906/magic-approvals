@@ -5,6 +5,7 @@ import { CustomCursor } from '../components/landing/CustomCursor';
 import { HeroSection } from '../components/landing/HeroSection';
 import { ImmersiveFooter } from '../components/landing/ImmersiveFooter';
 import { LandingNav } from '../components/landing/LandingNav';
+import { PricingSection } from '../components/landing/PricingSection';
 import { TrustStrip } from '../components/landing/TrustStrip';
 import { TutorialsSection } from '../components/landing/TutorialsSection';
 
@@ -61,6 +62,7 @@ export function LandingPage() {
         />
         <TrustStrip />
         <TutorialsSection />
+        <PricingSection isAuthenticated={isAuthenticated} />
         <ContactSection />
       </main>
 
