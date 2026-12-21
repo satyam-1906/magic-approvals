@@ -28,10 +28,16 @@ export function HeroSection({ isAuthenticated, onWatchDemo }: HeroSectionProps) 
         onCanvasReady={handleCanvasReady}
       />
 
-      {/* Soft light scrim so primary ink stays crisp against the fluid NEAT canvas */}
+      {/* Soft light scrim so primary ink stays crisp against the Clouds NEAT canvas */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_24%_38%,rgba(245,247,250,0.82),rgba(245,247,250,0.45)_58%,rgba(245,247,250,0.72)_100%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_24%_38%,rgba(245,247,250,0.72),rgba(245,247,250,0.28)_58%,rgba(245,247,250,0.55)_100%)]"
+      />
+
+      {/* Seamless bottom fade into TrustStrip — zero abrupt cut */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-[#F5F7FA]"
       />
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">

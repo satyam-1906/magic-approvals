@@ -30,52 +30,20 @@ export const TUTORIAL_ITEMS: TutorialItem[] = [
     posterUrl: ENV.VITE_TUTORIAL_POSTER_1_URL || undefined,
   },
   {
-    id: 'team-collaboration',
+    id: 'new-approval-creation',
     step: '02',
-    title: 'Team Collaboration — Bring Your Entire Team Together',
-    subtitle: 'Roles, Invites & Permissions',
+    title: 'Submitting Requests — Upload Documents & Track Approvals Live',
+    subtitle: 'New Approval Creation & Review',
     description:
-      'Invite faculty coordinators, club leads, and department heads in bulk with fine-grained access categories, live in-app invitations, and zero external email friction.',
+      'Upload supporting PDFs for automatic requirement extraction, publish approvals directly to your organization, and monitor every reviewer decision in real time.',
     highlights: [
-      'Bulk member onboarding',
-      'Granular view, create & review permissions',
-      'In-app invitation hub',
-    ],
-    durationLabel: '01:30',
-    videoUrl: ENV.VITE_TUTORIAL_VIDEO_2_URL || '/media/New%20Approval%20Creation.mp4',
-    posterUrl: ENV.VITE_TUTORIAL_POSTER_2_URL || undefined,
-  },
-  {
-    id: 'managing-requests',
-    step: '03',
-    title: 'Managing Requests — Track Every Approval in Real Time',
-    subtitle: 'Live Case Files & Biometric Sign-Off',
-    description:
-      'Upload supporting PDFs for automatic requirement extraction, track every reviewer stage live, and authorize decisions with mobile biometric verification.',
-    highlights: [
-      'AI-assisted requirement extraction',
+      'Automatic document requirement extraction',
       'Threaded clarification comments',
-      'Mobile biometric challenge sign-off',
+      'Mobile biometric challenge & RSA-PSS sign-off',
     ],
     durationLabel: '02:05',
-    videoUrl: ENV.VITE_TUTORIAL_VIDEO_3_URL || ENV.VITE_TUTORIAL_VIDEO_2_URL || '/media/New%20Approval%20Creation.mp4',
-    posterUrl: ENV.VITE_TUTORIAL_POSTER_3_URL || ENV.VITE_TUTORIAL_POSTER_2_URL || undefined,
-  },
-  {
-    id: 'advanced-features',
-    step: '04',
-    title: 'Advanced Features — Unlock the Full Potential of Magic Approvals',
-    subtitle: 'RSA-PSS Signatures, Shared Calendar & PDF Export',
-    description:
-      'Seal approved requests with cryptographic RSA-PSS signatures, auto-publish confirmed events to your organization calendar, and export signed PDF dossiers.',
-    highlights: [
-      'AES-256-GCM confidential document encryption',
-      'Cryptographic signature audit trail',
-      'One-click signed PDF dossier export',
-    ],
-    durationLabel: '01:55',
-    videoUrl: ENV.VITE_TUTORIAL_VIDEO_4_URL || ENV.VITE_TUTORIAL_VIDEO_1_URL || '/media/Category%20creation%20workflow.mp4',
-    posterUrl: ENV.VITE_TUTORIAL_POSTER_4_URL || ENV.VITE_TUTORIAL_POSTER_1_URL || undefined,
+    videoUrl: ENV.VITE_TUTORIAL_VIDEO_2_URL || '/media/New%20Approval%20Creation.mp4',
+    posterUrl: ENV.VITE_TUTORIAL_POSTER_2_URL || undefined,
   },
 ];
 

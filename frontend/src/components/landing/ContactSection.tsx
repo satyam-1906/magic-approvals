@@ -89,7 +89,7 @@ export function ContactSection() {
   return (
     <section
       id="contact"
-      className="relative overflow-hidden border-t border-[var(--line)] bg-[var(--surface-subtle)] py-20 sm:py-28 text-[var(--ink)]"
+      className="relative overflow-hidden bg-gradient-to-b from-[#F5F7FA] via-[#F8FAFC] to-[#F8FAFC] py-20 sm:py-28 text-[var(--ink)]"
     >
       {/* Localized ambient gradient per DESIGN.md */}
       <div

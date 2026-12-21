@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useMotionTemplate, useMotionValue } from 'motion/react';
-import { ArrowUpRight } from '@phosphor-icons/react';
+import { ArrowRight, ArrowUpRight } from '@phosphor-icons/react';
 import { BrandMark } from '../ui/BrandMark';
 import { NeatBackground } from './NeatCanvas';
 import { createFooterNeatConfig } from './neatConfigs';
@@ -11,6 +12,8 @@ interface ImmersiveFooterProps {
   onScrollToSection: (sectionId: string) => void;
 }
 
+const REEDED_COLUMNS = Array.from({ length: 18 }, (_, i) => i);
+
 export function ImmersiveFooter({
   isAuthenticated,
   onScrollToSection,
@@ -19,209 +22,261 @@ export function ImmersiveFooter({
   const socialLinks = getConfiguredSocialLinks();
 
   const pointerX = useMotionValue(50);
-  const pointerY = useMotionValue(35);
-  const mouseGlow = useMotionTemplate`radial-gradient(600px circle at ${pointerX}% ${pointerY}%, rgba(98, 201, 194, 0.14), transparent 65%)`;
+  const pointerY = useMotionValue(60);
+  const [coords, setCoords] = useState<{ x: number; y: number } | null>(null);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+  const mouseGlow = useMotionTemplate`radial-gradient(520px circle at ${pointerX}% ${pointerY}%, rgba(98, 201, 194, 0.2), rgba(154, 140, 242, 0.12) 40%, transparent 70%)`;
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    pointerX.set(((e.clientX - rect.left) / rect.width) * 100);
-    pointerY.set(((e.clientY - rect.top) / rect.height) * 100);
+    const px = ((e.clientX - rect.left) / rect.width) * 100;
+    const py = ((e.clientY - rect.top) / rect.height) * 100;
+    pointerX.set(px);
+    pointerY.set(py);
+    setCoords({
+      x: Math.round(e.clientX - rect.left),
+      y: Math.round(e.clientY - rect.top),
+    });
+  };
+
+  const handlePointerLeave = () => {
+    setCoords(null);
   };
 
   return (
-    <footer
-      onPointerMove={handlePointerMove}
-      className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[#0D131B] pt-24 pb-12 text-[#EDF3F8]"
-    >
-      <NeatBackground
-        buildConfig={createFooterNeatConfig}
-        fallbackGradient="radial-gradient(60rem 40rem at 20% 20%, rgba(52, 87, 213, 0.25), transparent 60%), radial-gradient(52rem 38rem at 80% 75%, rgba(98, 201, 194, 0.18), transparent 58%), #0D131B"
-      />
-
-      {/* Subtle architectural perspective grid + glowing horizon */}
+    <footer className="relative bg-[#F8FAFC] px-3 pt-8 pb-4 sm:px-6 sm:pb-6">
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-20"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-          maskImage: 'radial-gradient(ellipse 80% 70% at 50% 60%, black, transparent)',
-        }}
-      />
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        className="relative mx-auto flex min-h-[82dvh] max-w-[1440px] flex-col justify-between overflow-hidden rounded-[28px] border border-[#293746]/80 bg-[#0D131B] px-6 pt-10 pb-6 text-[#EDF3F8] shadow-[0_28px_80px_rgba(13,19,27,0.22)] sm:px-10 sm:pt-12"
+      >
+        {/* Animated NEAT fluid wave background */}
+        <NeatBackground
+          buildConfig={createFooterNeatConfig}
+          fallbackGradient="radial-gradient(60rem 40rem at 20% 25%, rgba(52, 87, 213, 0.45), transparent 60%), radial-gradient(52rem 38rem at 80% 70%, rgba(154, 140, 242, 0.35), transparent 58%), #0D131B"
+        />
 
-      <motion.div
-        aria-hidden="true"
-        style={{ background: mouseGlow }}
-        className="pointer-events-none absolute inset-0"
-      />
+        {/* Subtle dark readability scrim at top */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0D131B]/72 via-[#0D131B]/25 to-[#0D131B]/55"
+        />
 
-      {/* Glowing Horizon Line */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#62C9C2]/65 to-transparent shadow-[0_0_28px_rgba(98,201,194,0.65)]"
-      />
+        {/* Giant display brand typography layered behind reeded glass */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-12 sm:bottom-10 flex items-center justify-center overflow-hidden px-4 select-none"
+        >
+          <span className="whitespace-nowrap text-center font-semibold tracking-tighter leading-none text-white/[0.16] text-[clamp(3rem,11.2vw,10.5rem)]">
+            Magic Approvals
+          </span>
+        </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-[#293746] bg-[#141D28]/78 p-8 sm:p-12 shadow-[0_24px_70px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl">
-          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-            {/* Brand Column */}
-            <div className="lg:col-span-5 space-y-4">
-              <motion.div
-                whileHover={{ scale: 1.03 }}
-                transition={{ duration: 0.2 }}
-                className="inline-flex items-center gap-3"
-              >
-                <BrandMark />
-                <span className="text-lg font-semibold tracking-tight text-white">
-                  Magic Approvals
-                </span>
-              </motion.div>
+        {/* Vertical reeded/fluted glass columns creating refraction over NEAT + giant text */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 grid grid-cols-6 sm:grid-cols-12 lg:grid-cols-18"
+        >
+          {REEDED_COLUMNS.map((col) => (
+            <div
+              key={col}
+              className={`h-full border-r border-white/[0.045] bg-gradient-to-r from-white/[0.03] via-transparent to-black/[0.12] backdrop-blur-[8px] ${
+                col >= 6 ? 'hidden sm:block' : ''
+              } ${col >= 12 ? 'sm:hidden lg:block' : ''}`}
+            />
+          ))}
+        </div>
 
-              <p className="text-xl font-medium tracking-tight text-[#8EA7FF]">
-                Approve. Automate. Accelerate.
-              </p>
+        {/* Pointer-reactive ambient spotlight */}
+        <motion.div
+          aria-hidden="true"
+          style={{ background: mouseGlow }}
+          className="pointer-events-none absolute inset-0"
+        />
 
-              <p className="max-w-sm text-sm leading-relaxed text-[#AAB7C4]">
-                Institutional workflow automation with structured requirements, cryptographic RSA-PSS signatures, and mobile biometric sign-off.
-              </p>
+        {/* Subtle coordinate crosshair readout on hover (desktop) */}
+        {coords && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none hidden md:flex items-center gap-2 absolute bottom-16 right-8 z-20 rounded-md border border-white/10 bg-[#0D131B]/55 px-2.5 py-1 text-[10px] font-mono tabular-nums text-[#AAB7C4] backdrop-blur-md"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#62C9C2]" />
+            <span>
+              {coords.x}, {coords.y}
+            </span>
+          </div>
+        )}
 
-              {socialLinks.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-2">
-                  {socialLinks.map((s) => (
-                    <a
-                      key={s.id}
-                      href={s.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[#28C5E8]/50 hover:bg-white/10"
-                    >
-                      <span>{s.label}</span>
-                      <ArrowUpRight size={12} />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
+        {/* Top Footer Grid */}
+        <div className="relative z-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
+          {/* Brand Column */}
+          <div className="lg:col-span-4 space-y-4">
+            <motion.div
+              whileHover={{ scale: 1.02 }}
+              transition={{ duration: 0.2 }}
+              className="inline-flex items-center gap-3"
+            >
+              <BrandMark compact />
+              <span className="text-base font-semibold tracking-tight text-white">
+                Magic Approvals
+              </span>
+            </motion.div>
 
-            {/* Navigation, Product & Legal Columns */}
-            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7">
-              <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Navigation
-                </div>
-                <ul className="space-y-2.5 text-sm text-slate-200">
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                      className="transition hover:text-[#28C5E8]"
-                    >
-                      Home
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => onScrollToSection('features')}
-                      className="transition hover:text-[#28C5E8]"
-                    >
-                      Features
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => onScrollToSection('tutorials')}
-                      className="transition hover:text-[#28C5E8]"
-                    >
-                      Tutorials
-                    </button>
-                  </li>
-                  <li>
-                    <Link to="/pricing" className="transition hover:text-[#28C5E8]">
-                      Pricing
-                    </Link>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => onScrollToSection('contact')}
-                      className="transition hover:text-[#28C5E8]"
-                    >
-                      Contact
-                    </button>
-                  </li>
-                </ul>
-              </div>
+            <p className="max-w-xs text-sm leading-relaxed text-[#AAB7C4]">
+              Approve. Automate. Accelerate. Institutional approval workflows for organizations that ship.
+            </p>
 
-              <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Product
-                </div>
-                <ul className="space-y-2.5 text-sm text-slate-200">
-                  <li>
-                    <Link
-                      to={isAuthenticated ? '/org' : '/register'}
-                      className="transition hover:text-[#28C5E8]"
-                    >
-                      {isAuthenticated ? 'Workspaces' : 'Get Started'}
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/login" className="transition hover:text-[#28C5E8]">
-                      Login
-                    </Link>
-                  </li>
-                  <li>
-                    <a
-                      href="mailto:support@magicapprovals.in"
-                      className="transition hover:text-[#28C5E8]"
-                    >
-                      Help / Support
-                    </a>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Legal
-                </div>
-                <ul className="space-y-2.5 text-sm text-slate-200">
-                  <li>
-                    <Link to="/terms-of-service" className="transition hover:text-[#28C5E8]">
-                      Terms of Service
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/privacy-policy" className="transition hover:text-[#28C5E8]">
-                      Privacy Policy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/subscription-policy" className="transition hover:text-[#28C5E8]">
-                      Subscription Policy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link to="/refund-policy" className="transition hover:text-[#28C5E8]">
-                      Refund Policy
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-[#EDF3F8]">
+              <span className="h-2 w-2 rounded-full bg-[#34B883] shadow-[0_0_8px_#34B883]" />
+              <span>All systems operational</span>
             </div>
           </div>
-        </div>
-      </div>
 
-      <div className="relative z-10 mx-auto mt-10 flex w-full max-w-7xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-300/80 sm:flex-row sm:px-6 lg:px-8">
-        <div>
-          © {year} Magic Approvals · Operated by Satyam Samal. All rights reserved.
+          {/* Link Columns */}
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-5">
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-[#7E8E9E]">Navigation</div>
+              <ul className="space-y-2 text-sm text-[#EDF3F8]/90">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    className="transition hover:text-[#8EA7FF]"
+                  >
+                    Home
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onScrollToSection('features')}
+                    className="transition hover:text-[#8EA7FF]"
+                  >
+                    Features
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onScrollToSection('tutorials')}
+                    className="transition hover:text-[#8EA7FF]"
+                  >
+                    Tutorials
+                  </button>
+                </li>
+                <li>
+                  <Link to="/pricing" className="transition hover:text-[#8EA7FF]">
+                    Pricing
+                  </Link>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onScrollToSection('contact')}
+                    className="transition hover:text-[#8EA7FF]"
+                  >
+                    Contact
+                  </button>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-[#7E8E9E]">Product</div>
+              <ul className="space-y-2 text-sm text-[#EDF3F8]/90">
+                <li>
+                  <Link
+                    to={isAuthenticated ? '/org' : '/register'}
+                    className="transition hover:text-[#8EA7FF]"
+                  >
+                    {isAuthenticated ? 'Workspaces' : 'Get Started'}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/login" className="transition hover:text-[#8EA7FF]">
+                    Login
+                  </Link>
+                </li>
+                <li>
+                  <a
+                    href="mailto:support@magicapprovals.in"
+                    className="transition hover:text-[#8EA7FF]"
+                  >
+                    Help / Support
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-[#7E8E9E]">Legal</div>
+              <ul className="space-y-2 text-sm text-[#EDF3F8]/90">
+                <li>
+                  <Link to="/terms-of-service" className="transition hover:text-[#8EA7FF]">
+                    Terms of Service
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy-policy" className="transition hover:text-[#8EA7FF]">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/subscription-policy" className="transition hover:text-[#8EA7FF]">
+                    Subscription Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/refund-policy" className="transition hover:text-[#8EA7FF]">
+                    Refund Policy
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Right Action & Socials Column */}
+          <div className="lg:col-span-3 space-y-4">
+            <div className="text-xs font-medium text-[#AAB7C4]">
+              Ready to streamline your approvals?
+            </div>
+            <Link
+              to={isAuthenticated ? '/org' : '/register'}
+              className="group flex h-11 w-full items-center justify-between rounded-xl border border-white/15 bg-white/[0.08] px-4 text-sm font-medium text-white backdrop-blur-md transition hover:border-[#8EA7FF]/60 hover:bg-white/[0.14]"
+            >
+              <span>{isAuthenticated ? 'Open Workspaces' : 'Get Started Free'}</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#3457D5] text-white transition-transform group-hover:translate-x-0.5">
+                <ArrowRight size={14} weight="bold" />
+              </span>
+            </Link>
+
+            {socialLinks.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {socialLinks.map((s) => (
+                  <a
+                    key={s.id}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-medium text-[#EDF3F8] transition hover:border-[#62C9C2]/50 hover:bg-white/[0.1]"
+                  >
+                    <span>{s.label}</span>
+                    <ArrowUpRight size={11} />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div>
-          Institutional Workflow & Cryptographic Approval Platform
+
+        {/* Bottom Copyright Row */}
+        <div className="relative z-10 mt-28 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-[#AAB7C4] sm:flex-row">
+          <div>
+            © {year} Magic Approvals · Operated by Satyam Samal. All rights reserved.
+          </div>
+          <div>
+            Institutional Workflow & Cryptographic Approval Platform
+          </div>
         </div>
       </div>
     </footer>
