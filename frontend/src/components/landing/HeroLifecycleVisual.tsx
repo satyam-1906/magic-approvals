@@ -24,6 +24,7 @@ const STAGES: Array<{
   meta: string;
   badge: string;
   accent: string;
+  softBg: string;
 }> = [
   {
     id: 'created',
@@ -32,7 +33,8 @@ const STAGES: Array<{
     actor: 'Student Council · Event Lead',
     meta: 'Proposal PDF parsed · 9 requirements extracted',
     badge: 'Draft & Submitted',
-    accent: '#28C5E8',
+    accent: '#3567A8',
+    softBg: '#EAF2FC',
   },
   {
     id: 'review',
@@ -41,7 +43,8 @@ const STAGES: Array<{
     actor: 'Faculty Advisor · Stage 2 of 3',
     meta: 'Budget & auditorium clearance verified in thread',
     badge: 'Active Review',
-    accent: '#8247FF',
+    accent: '#3457D5',
+    softBg: '#EAF0FF',
   },
   {
     id: 'approved',
@@ -50,7 +53,8 @@ const STAGES: Array<{
     actor: 'Dean of Student Affairs',
     meta: 'Biometric challenge passed · RSA-PSS sealed',
     badge: 'Signed & Locked',
-    accent: '#34D399',
+    accent: '#16845B',
+    softBg: '#E8F6EF',
   },
 ];
 
@@ -62,8 +66,8 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
   const smoothX = useSpring(mouseX, { stiffness: 120, damping: 24 });
   const smoothY = useSpring(mouseY, { stiffness: 120, damping: 24 });
 
-  const rotateY = useTransform(smoothX, [-0.5, 0.5], [-6, 6]);
-  const rotateX = useTransform(smoothY, [-0.5, 0.5], [5, -5]);
+  const rotateY = useTransform(smoothX, [-0.5, 0.5], [-5, 5]);
+  const rotateX = useTransform(smoothY, [-0.5, 0.5], [4, -4]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -85,24 +89,19 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
       onPointerLeave={handlePointerLeave}
       className="relative mx-auto w-full max-w-[600px] [perspective:1200px]"
     >
-      {/* Subtle orbital rings */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-6 rounded-[36px] border border-white/10 opacity-50"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-4 -top-4 h-24 w-24 rounded-full border border-[#28C5E8]/30 bg-[#28C5E8]/10 blur-xl"
+        className="pointer-events-none absolute -inset-4 rounded-[32px] border border-[var(--line-strong)]/60 opacity-70"
       />
 
       <motion.div
         style={{ rotateX, rotateY, transformStyle: 'preserve-3d' }}
-        className="relative overflow-hidden rounded-3xl border border-white/18 bg-[#0E0B29]/75 p-4 sm:p-5 shadow-[0_30px_90px_rgba(8,7,25,0.75),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl"
+        className="liquid-glass-strong relative overflow-hidden rounded-3xl p-4 sm:p-5"
       >
         {/* Mirrored NEAT gradient depth inside the glass card — zero extra WebGL contexts */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden opacity-45"
+          className="pointer-events-none absolute inset-0 overflow-hidden opacity-35"
         >
           <NeatMirrorCanvas
             sourceCanvas={heroCanvas}
@@ -110,32 +109,30 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
             cy={0.42}
             zoom={1.8}
             fps={24}
-            opacity={0.55}
-            blurPx={34}
+            opacity={0.45}
+            blurPx={32}
           />
         </div>
 
         <div className="relative z-10 space-y-4">
-          {/* Card Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#8247FF]/40 bg-[#8247FF]/20 text-[#C4A8FF]">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                 <FileText size={16} weight="duotone" />
               </div>
               <div>
-                <div className="text-xs font-semibold text-white">
+                <div className="text-xs font-semibold text-[var(--ink)]">
                   Annual Tech Symposium · MA-2026-4092
                 </div>
-                <div className="text-[11px] text-slate-300/80">
+                <div className="text-[11px] text-[var(--ink-secondary)]">
                   SAC Institutional Council · 3-Stage Chain
                 </div>
               </div>
             </div>
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
               style={{
-                borderColor: `${currentStage.accent}55`,
-                backgroundColor: `${currentStage.accent}1A`,
+                backgroundColor: currentStage.softBg,
                 color: currentStage.accent,
               }}
             >
@@ -147,7 +144,6 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
             </span>
           </div>
 
-          {/* Interactive Lifecycle Pipeline: Request Created -> Under Review -> Approved */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {STAGES.map((stage, idx) => {
               const isSelected = stage.id === activeStage;
@@ -158,32 +154,32 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
                   onClick={() => setActiveStage(stage.id)}
                   className={`relative rounded-2xl border p-3 text-left transition-all ${
                     isSelected
-                      ? 'border-white/30 bg-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                      : 'border-white/10 bg-white/[0.04] hover:border-white/20 hover:bg-white/[0.07]'
+                      ? 'border-[var(--brand)]/40 bg-[var(--surface)] shadow-[var(--shadow-card)]'
+                      : 'border-[var(--line)] bg-[var(--surface-subtle)]/85 hover:border-[var(--line-strong)] hover:bg-[var(--surface)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                       Stage {stage.step}
                     </span>
                     {idx < 2 ? (
                       <Clock
                         size={13}
                         weight="bold"
-                        style={{ color: isSelected ? stage.accent : '#94A3B8' }}
+                        style={{ color: isSelected ? stage.accent : '#7C8996' }}
                       />
                     ) : (
                       <CheckCircle
                         size={13}
                         weight="bold"
-                        style={{ color: isSelected ? stage.accent : '#94A3B8' }}
+                        style={{ color: isSelected ? stage.accent : '#7C8996' }}
                       />
                     )}
                   </div>
-                  <div className="mt-1.5 text-xs font-semibold text-white">
+                  <div className="mt-1.5 text-xs font-semibold text-[var(--ink)]">
                     {stage.label}
                   </div>
-                  <div className="mt-1 text-[11px] leading-snug text-slate-300/80">
+                  <div className="mt-1 text-[11px] leading-snug text-[var(--ink-secondary)]">
                     {stage.actor}
                   </div>
                   {isSelected && (
@@ -199,31 +195,30 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
             })}
           </div>
 
-          {/* Floating Context Sub-Cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-white/12 bg-[#080719]/65 p-3.5">
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#28C5E8]">
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--brand)]">
                 <Sparkle size={13} weight="bold" />
                 <span>Stage Telemetry</span>
               </div>
-              <div className="mt-1.5 text-xs font-medium text-white">
+              <div className="mt-1.5 text-xs font-medium text-[var(--ink)]">
                 {currentStage.label}
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-300/85">
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
                 {currentStage.meta}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/12 bg-[#080719]/65 p-3.5">
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#C4A8FF]">
+            <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--success)]">
                 <ShieldCheck size={13} weight="bold" />
                 <span>Cryptographic Guard</span>
               </div>
-              <div className="mt-1.5 flex items-center gap-2 text-xs font-medium text-white">
-                <Fingerprint size={15} className="text-[#28C5E8]" />
+              <div className="mt-1.5 flex items-center gap-2 text-xs font-medium text-[var(--ink)]">
+                <Fingerprint size={15} className="text-[var(--brand)]" />
                 <span>Mobile Biometric + RSA-PSS</span>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-300/85">
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
                 AES-256-GCM encrypted dossier ready for PDF export.
               </p>
             </div>

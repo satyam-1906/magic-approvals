@@ -19,7 +19,7 @@ export function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-[100dvh] bg-[#080719] text-white selection:bg-[#8247FF]/40 selection:text-white">
+    <div className="min-h-[100dvh] bg-[var(--canvas)] text-[var(--ink)] selection:bg-[var(--brand)]/20 selection:text-[var(--ink)]">
       <CustomCursor />
       <LandingNav
         isAuthenticated={isAuthenticated}

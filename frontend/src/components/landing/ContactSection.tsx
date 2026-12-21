@@ -84,29 +84,29 @@ export function ContactSection() {
   };
 
   const inputClass =
-    'h-11 w-full rounded-xl border border-white/15 bg-[#080719]/70 px-3.5 text-sm text-white placeholder:text-slate-400 focus:border-[#28C5E8] focus:outline-none focus:ring-2 focus:ring-[#28C5E8]/25 transition';
+    'h-11 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/20 transition';
 
   return (
     <section
       id="contact"
-      className="relative overflow-hidden bg-[#0B0920] py-20 sm:py-28 text-white"
+      className="relative overflow-hidden border-t border-[var(--line)] bg-[var(--surface-subtle)] py-20 sm:py-28 text-[var(--ink)]"
     >
-      {/* Localized ambient gradient */}
+      {/* Localized ambient gradient per DESIGN.md */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 60% 55% at 50% 50%, rgba(84, 37, 199, 0.25), rgba(40, 197, 232, 0.08) 45%, transparent 72%)',
+            'radial-gradient(56rem 36rem at 20% 25%, rgba(98, 201, 194, 0.14), transparent 62%), radial-gradient(52rem 36rem at 82% 75%, rgba(154, 140, 242, 0.14), transparent 62%)',
         }}
       />
 
       <div className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-3">
-          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--ink)] sm:text-4xl lg:text-5xl">
             Have Something Specific in Mind?
           </h2>
-          <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-300">
+          <p className="mx-auto max-w-2xl text-base leading-relaxed text-[var(--ink-secondary)]">
             Every organization works differently. Tell us what you need, and let's explore how Magic Approvals can help streamline your processes.
           </p>
         </div>
@@ -116,10 +116,9 @@ export function ContactSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-60px' }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-10 rounded-3xl border border-white/15 bg-[#0E0B29]/75 p-6 sm:p-8 shadow-[0_28px_80px_rgba(8,7,25,0.65),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl"
+          className="liquid-glass-strong mt-10 rounded-3xl p-6 sm:p-8"
         >
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-            {/* Honeypot field for spam bots */}
             <div className="hidden" aria-hidden="true">
               <label htmlFor="contact-website">Website</label>
               <input
@@ -134,7 +133,7 @@ export function ContactSection() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label htmlFor="contact-name" className="block text-xs font-medium text-slate-200">
+                <label htmlFor="contact-name" className="block text-xs font-medium text-[var(--ink-secondary)]">
                   Full Name
                 </label>
                 <input
@@ -149,7 +148,7 @@ export function ContactSection() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="contact-email" className="block text-xs font-medium text-slate-200">
+                <label htmlFor="contact-email" className="block text-xs font-medium text-[var(--ink-secondary)]">
                   Work Email
                 </label>
                 <input
@@ -166,7 +165,7 @@ export function ContactSection() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <label htmlFor="contact-org" className="block text-xs font-medium text-slate-200">
+                <label htmlFor="contact-org" className="block text-xs font-medium text-[var(--ink-secondary)]">
                   Organization Name
                 </label>
                 <input
@@ -181,7 +180,7 @@ export function ContactSection() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="contact-org-type" className="block text-xs font-medium text-slate-200">
+                <label htmlFor="contact-org-type" className="block text-xs font-medium text-[var(--ink-secondary)]">
                   Organization Type
                 </label>
                 <select
@@ -191,7 +190,7 @@ export function ContactSection() {
                   className={inputClass}
                 >
                   {ORG_TYPES.map((t) => (
-                    <option key={t} value={t} className="bg-[#0E0B29] text-white">
+                    <option key={t} value={t}>
                       {t}
                     </option>
                   ))}
@@ -200,7 +199,7 @@ export function ContactSection() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="contact-subject" className="block text-xs font-medium text-slate-200">
+              <label htmlFor="contact-subject" className="block text-xs font-medium text-[var(--ink-secondary)]">
                 Subject / Requirement Category
               </label>
               <select
@@ -210,7 +209,7 @@ export function ContactSection() {
                 className={inputClass}
               >
                 {SUBJECT_CATEGORIES.map((c) => (
-                  <option key={c} value={c} className="bg-[#0E0B29] text-white">
+                  <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
@@ -218,7 +217,7 @@ export function ContactSection() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="contact-message" className="block text-xs font-medium text-slate-200">
+              <label htmlFor="contact-message" className="block text-xs font-medium text-[var(--ink-secondary)]">
                 Message
               </label>
               <textarea
@@ -228,16 +227,16 @@ export function ContactSection() {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Tell us about your approval layers, expected monthly volume, or custom requirements..."
-                className="w-full rounded-xl border border-white/15 bg-[#080719]/70 p-3.5 text-sm text-white placeholder:text-slate-400 focus:border-[#28C5E8] focus:outline-none focus:ring-2 focus:ring-[#28C5E8]/25 transition"
+                className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] p-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/20 transition"
               />
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200"
+                className="flex items-center gap-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--danger)]"
               >
-                <WarningCircle size={16} className="shrink-0 text-rose-400" />
+                <WarningCircle size={16} className="shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -245,9 +244,9 @@ export function ContactSection() {
             {submittedMsg && (
               <div
                 role="status"
-                className="flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2.5 text-xs text-emerald-200"
+                className="flex items-center gap-2 rounded-xl border border-[var(--success)]/30 bg-[var(--success-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--success)]"
               >
-                <CheckCircle size={16} className="shrink-0 text-emerald-400" />
+                <CheckCircle size={16} className="shrink-0" />
                 <span>{submittedMsg}</span>
               </div>
             )}
@@ -256,7 +255,7 @@ export function ContactSection() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#8247FF] px-6 text-sm font-semibold text-white shadow-[0_0_28px_rgba(130,71,255,0.45)] transition hover:bg-[#6E34F2] active:scale-[0.98] disabled:opacity-60"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--brand)] px-6 text-sm font-semibold text-white shadow-[0_8px_24px_rgba(52,87,213,0.25)] transition hover:bg-[var(--brand-strong)] active:scale-[0.98] disabled:opacity-60"
               >
                 {submitting ? (
                   <>

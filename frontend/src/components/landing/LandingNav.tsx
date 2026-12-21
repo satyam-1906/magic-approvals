@@ -22,16 +22,16 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
       <div className="mx-auto max-w-7xl">
         <nav
           aria-label="Primary navigation"
-          className="relative flex h-16 items-center justify-between rounded-2xl border border-white/15 bg-[#080719]/65 px-4 sm:px-5 shadow-[0_12px_40px_rgba(8,7,25,0.45),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-xl"
+          className="liquid-glass-strong relative flex h-16 items-center justify-between rounded-2xl px-4 sm:px-5"
         >
           <Link
             to="/"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
             aria-label="Magic Approvals home"
-            className="flex items-center gap-2.5 shrink-0 text-white"
+            className="flex items-center gap-2.5 shrink-0 text-[var(--ink)]"
           >
             <BrandMark compact />
-            <span className="text-sm font-semibold tracking-tight text-white">
+            <span className="text-sm font-semibold tracking-tight text-[var(--ink)]">
               Magic Approvals
             </span>
           </Link>
@@ -40,27 +40,27 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
             <button
               type="button"
               onClick={() => handleNavClick('features')}
-              className="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
             >
               Features
             </button>
             <button
               type="button"
               onClick={() => handleNavClick('tutorials')}
-              className="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
             >
               Tutorials
             </button>
             <Link
               to="/pricing"
-              className="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
             >
               Pricing
             </Link>
             <button
               type="button"
               onClick={() => handleNavClick('contact')}
-              className="rounded-xl px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
             >
               Contact
             </button>
@@ -70,7 +70,7 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
             {isAuthenticated ? (
               <Link
                 to="/org"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#8247FF] px-4 text-sm font-semibold text-white shadow-[0_0_24px_rgba(130,71,255,0.45)] transition hover:bg-[#6E34F2] active:scale-[0.98] whitespace-nowrap"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)] active:scale-[0.98] whitespace-nowrap"
               >
                 <span>Open Workspaces</span>
                 <ArrowRight size={15} weight="bold" />
@@ -79,13 +79,13 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
               <>
                 <Link
                   to="/login"
-                  className="inline-flex h-10 items-center rounded-xl px-3.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/10 hover:text-white whitespace-nowrap"
+                  className="inline-flex h-10 items-center rounded-xl px-3.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] whitespace-nowrap"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#8247FF] px-4 text-sm font-semibold text-white shadow-[0_0_24px_rgba(130,71,255,0.45)] transition hover:bg-[#6E34F2] active:scale-[0.98] whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)] active:scale-[0.98] whitespace-nowrap"
                 >
                   <span>Get Started</span>
                   <ArrowRight size={15} weight="bold" />
@@ -99,7 +99,7 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-white md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] md:hidden"
           >
             {mobileOpen ? <X size={18} /> : <List size={18} />}
           </button>
@@ -112,44 +112,44 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.98 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-2 rounded-2xl border border-white/15 bg-[#0E0B29]/95 p-4 shadow-2xl backdrop-blur-xl md:hidden"
+              className="liquid-glass-strong mt-2 rounded-2xl p-4 md:hidden"
             >
               <div className="flex flex-col gap-1">
                 <button
                   type="button"
                   onClick={() => handleNavClick('features')}
-                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-200 hover:bg-white/10"
+                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
                   Features
                 </button>
                 <button
                   type="button"
                   onClick={() => handleNavClick('tutorials')}
-                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-200 hover:bg-white/10"
+                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
                   Tutorials
                 </button>
                 <Link
                   to="/pricing"
                   onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-3 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/10"
+                  className="rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
                   Pricing
                 </Link>
                 <button
                   type="button"
                   onClick={() => handleNavClick('contact')}
-                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-200 hover:bg-white/10"
+                  className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                 >
                   Contact
                 </button>
               </div>
-              <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-3">
+              <div className="mt-3 flex flex-col gap-2 border-t border-[var(--line)] pt-3">
                 {isAuthenticated ? (
                   <Link
                     to="/org"
                     onClick={() => setMobileOpen(false)}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#8247FF] px-4 text-sm font-semibold text-white"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white"
                   >
                     <span>Open Workspaces</span>
                     <ArrowRight size={15} weight="bold" />
@@ -159,14 +159,14 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
                     <Link
                       to="/login"
                       onClick={() => setMobileOpen(false)}
-                      className="inline-flex h-10 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-medium text-white"
+                      className="inline-flex h-10 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)]"
                     >
                       Sign In
                     </Link>
                     <Link
                       to="/register"
                       onClick={() => setMobileOpen(false)}
-                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#8247FF] px-4 text-sm font-semibold text-white"
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white"
                     >
                       <span>Get Started</span>
                       <ArrowRight size={15} weight="bold" />

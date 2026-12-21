@@ -20,7 +20,7 @@ export function ImmersiveFooter({
 
   const pointerX = useMotionValue(50);
   const pointerY = useMotionValue(35);
-  const mouseGlow = useMotionTemplate`radial-gradient(600px circle at ${pointerX}% ${pointerY}%, rgba(40, 197, 232, 0.16), transparent 65%)`;
+  const mouseGlow = useMotionTemplate`radial-gradient(600px circle at ${pointerX}% ${pointerY}%, rgba(98, 201, 194, 0.14), transparent 65%)`;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -31,9 +31,12 @@ export function ImmersiveFooter({
   return (
     <footer
       onPointerMove={handlePointerMove}
-      className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[#080719] pt-24 pb-12 text-white"
+      className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[#0D131B] pt-24 pb-12 text-[#EDF3F8]"
     >
-      <NeatBackground buildConfig={createFooterNeatConfig} />
+      <NeatBackground
+        buildConfig={createFooterNeatConfig}
+        fallbackGradient="radial-gradient(60rem 40rem at 20% 20%, rgba(52, 87, 213, 0.25), transparent 60%), radial-gradient(52rem 38rem at 80% 75%, rgba(98, 201, 194, 0.18), transparent 58%), #0D131B"
+      />
 
       {/* Subtle architectural perspective grid + glowing horizon */}
       <div
@@ -56,11 +59,11 @@ export function ImmersiveFooter({
       {/* Glowing Horizon Line */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#28C5E8]/70 to-transparent shadow-[0_0_32px_rgba(40,197,232,0.8)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#62C9C2]/65 to-transparent shadow-[0_0_28px_rgba(98,201,194,0.65)]"
       />
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl border border-white/15 bg-[#080719]/55 p-8 sm:p-12 shadow-[0_30px_90px_rgba(8,7,25,0.65),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl">
+        <div className="rounded-3xl border border-[#293746] bg-[#141D28]/78 p-8 sm:p-12 shadow-[0_24px_70px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
             {/* Brand Column */}
             <div className="lg:col-span-5 space-y-4">
@@ -75,11 +78,11 @@ export function ImmersiveFooter({
                 </span>
               </motion.div>
 
-              <p className="text-xl font-medium tracking-tight text-[#C4A8FF]">
+              <p className="text-xl font-medium tracking-tight text-[#8EA7FF]">
                 Approve. Automate. Accelerate.
               </p>
 
-              <p className="max-w-sm text-sm leading-relaxed text-slate-300/90">
+              <p className="max-w-sm text-sm leading-relaxed text-[#AAB7C4]">
                 Institutional workflow automation with structured requirements, cryptographic RSA-PSS signatures, and mobile biometric sign-off.
               </p>
 

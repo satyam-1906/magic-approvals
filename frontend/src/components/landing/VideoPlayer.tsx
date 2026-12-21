@@ -100,9 +100,9 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
     <div
       ref={containerRef}
       data-cursor="video"
-      className="group relative overflow-hidden rounded-2xl border border-white/15 bg-[#0B0920] shadow-[0_24px_70px_rgba(8,7,25,0.65),inset_0_1px_0_rgba(255,255,255,0.12)]"
+      className="group relative overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--surface)] shadow-[var(--shadow-elevated)]"
     >
-      <div className="relative aspect-video w-full bg-[#080719]">
+      <div className="relative aspect-video w-full bg-[#0D131B]">
         <video
           ref={videoRef}
           src={hasStarted ? src : undefined}
@@ -133,9 +133,9 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
             type="button"
             onClick={() => void togglePlay()}
             aria-label={`Play ${title}`}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-[#080719]/90 via-[#080719]/35 to-[#160B35]/40 p-6 text-center transition hover:bg-[#080719]/50"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-t from-[#0D131B]/88 via-[#0D131B]/35 to-[#141D28]/35 p-6 text-center transition hover:bg-[#0D131B]/50"
           >
-            <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-[#8247FF]/90 text-white shadow-[0_0_36px_rgba(130,71,255,0.65)] transition-transform duration-200 group-hover:scale-105">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--brand)] text-white shadow-[0_12px_32px_rgba(52,87,213,0.45)] transition-transform duration-200 group-hover:scale-105">
               <Play size={26} weight="fill" className="ml-0.5" />
             </span>
             <div className="space-y-1">
@@ -169,18 +169,18 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
       </div>
 
       {/* Accessible Controls Bar */}
-      <div className="border-t border-white/10 bg-[#0E0B29]/90 px-3.5 py-2.5 backdrop-blur-md">
+      <div className="border-t border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => void togglePlay()}
             aria-label={isPlaying ? 'Pause video' : 'Play video'}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition hover:bg-[#8247FF]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)] transition hover:bg-[var(--brand)] hover:text-white"
           >
             {isPlaying ? <Pause size={15} weight="fill" /> : <Play size={15} weight="fill" />}
           </button>
 
-          <span className="w-10 shrink-0 text-[11px] font-medium tabular-nums text-slate-300">
+          <span className="w-10 shrink-0 text-[11px] font-medium tabular-nums text-[var(--ink-secondary)]">
             {formatSeconds(currentTime)}
           </span>
 
@@ -194,14 +194,14 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
               value={currentTime}
               onChange={handleSeek}
               disabled={!duration}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-[#28C5E8] disabled:cursor-default"
+              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--line)] accent-[var(--brand)] disabled:cursor-default"
               style={{
-                background: `linear-gradient(to right, #8247FF ${progressPct}%, rgba(255,255,255,0.16) ${progressPct}%)`,
+                background: `linear-gradient(to right, #3457D5 ${progressPct}%, #E4EAF0 ${progressPct}%)`,
               }}
             />
           </div>
 
-          <span className="w-10 shrink-0 text-right text-[11px] font-medium tabular-nums text-slate-400">
+          <span className="w-10 shrink-0 text-right text-[11px] font-medium tabular-nums text-[var(--ink-muted)]">
             {duration > 0 ? formatSeconds(duration) : durationLabel}
           </span>
 
@@ -209,7 +209,7 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
             type="button"
             onClick={() => setMuted((m) => !m)}
             aria-label={muted ? 'Unmute video' : 'Mute video'}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
             {muted || volume === 0 ? <SpeakerSlash size={15} /> : <SpeakerHigh size={15} />}
           </button>
@@ -226,14 +226,14 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
               setVolume(v);
               setMuted(v === 0);
             }}
-            className="hidden sm:block h-1 w-14 cursor-pointer appearance-none rounded-full bg-white/20 accent-[#28C5E8]"
+            className="hidden sm:block h-1 w-14 cursor-pointer appearance-none rounded-full bg-[var(--line)] accent-[var(--brand)]"
           />
 
           <button
             type="button"
             onClick={cycleSpeed}
             aria-label={`Playback speed ${SPEEDS[speedIdx]}x`}
-            className="inline-flex h-7 items-center rounded-md border border-white/15 bg-white/5 px-2 text-[11px] font-semibold tabular-nums text-slate-200 transition hover:bg-white/10"
+            className="inline-flex h-7 items-center rounded-md border border-[var(--line-strong)] bg-[var(--surface-subtle)] px-2 text-[11px] font-semibold tabular-nums text-[var(--ink)] transition hover:border-[var(--brand)]"
           >
             {SPEEDS[speedIdx]}x
           </button>
@@ -242,7 +242,7 @@ export function VideoPlayer({ src, poster, title, durationLabel }: VideoPlayerPr
             type="button"
             onClick={() => void toggleFullscreen()}
             aria-label="Toggle fullscreen"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ink-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
             <ArrowsOut size={15} />
           </button>

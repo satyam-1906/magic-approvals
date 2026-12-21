@@ -90,22 +90,22 @@ export function CustomCursor() {
           height: ringSize,
           borderColor:
             mode === 'video'
-              ? 'rgba(40, 197, 232, 0.85)'
+              ? 'rgba(98, 201, 194, 0.85)'
               : mode === 'button'
-                ? 'rgba(130, 71, 255, 0.85)'
-                : 'rgba(255, 255, 255, 0.28)',
+                ? 'rgba(52, 87, 213, 0.85)'
+                : 'rgba(23, 33, 43, 0.24)',
           backgroundColor:
             mode === 'video'
-              ? 'rgba(40, 197, 232, 0.16)'
+              ? 'rgba(98, 201, 194, 0.16)'
               : mode === 'button'
-                ? 'rgba(130, 71, 255, 0.14)'
-                : 'rgba(255, 255, 255, 0.03)',
+                ? 'rgba(52, 87, 213, 0.12)'
+                : 'rgba(255, 255, 255, 0.08)',
         }}
         transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
         className="fixed top-0 left-0 flex items-center justify-center rounded-full border backdrop-blur-[2px]"
       >
         {mode === 'video' && (
-          <Play size={16} weight="fill" className="text-[#28C5E8] ml-0.5" />
+          <Play size={16} weight="fill" className="text-[#3457D5] ml-0.5" />
         )}
       </motion.div>
 
@@ -118,10 +118,10 @@ export function CustomCursor() {
         }}
         animate={{
           scale: mode === 'video' ? 0 : mode === 'button' ? 0.65 : 1,
-          backgroundColor: mode === 'button' ? '#28C5E8' : '#FFFFFF',
+          backgroundColor: mode === 'button' ? '#3457D5' : '#17212B',
         }}
         transition={{ duration: 0.14 }}
-        className="fixed top-0 left-0 h-2 w-2 rounded-full shadow-[0_0_12px_rgba(130,71,255,0.9)]"
+        className="fixed top-0 left-0 h-2 w-2 rounded-full shadow-[0_0_8px_rgba(52,87,213,0.45)]"
       />
     </div>
   );

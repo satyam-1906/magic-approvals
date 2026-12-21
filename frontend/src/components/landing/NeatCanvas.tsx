@@ -108,7 +108,7 @@ export function NeatBackground({
   eager = false,
   className = '',
   onCanvasReady,
-  fallbackGradient = 'radial-gradient(ellipse 80% 70% at 25% 20%, rgba(130, 71, 255, 0.36), transparent 60%), radial-gradient(ellipse 70% 60% at 80% 75%, rgba(40, 197, 232, 0.24), transparent 58%), linear-gradient(160deg, #080719 0%, #160B35 52%, #080719 100%)',
+  fallbackGradient = 'radial-gradient(60rem 40rem at 8% 0%, rgba(98, 201, 194, 0.18), transparent 60%), radial-gradient(52rem 38rem at 92% 4%, rgba(154, 140, 242, 0.18), transparent 58%), var(--canvas, #F5F7FA)',
 }: NeatBackgroundProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

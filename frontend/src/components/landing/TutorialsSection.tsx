@@ -7,27 +7,27 @@ export function TutorialsSection() {
   return (
     <section
       id="tutorials"
-      className="relative overflow-hidden bg-[#080719] py-20 sm:py-28 text-white"
+      className="relative overflow-hidden bg-[var(--canvas)] py-20 sm:py-28 text-[var(--ink)]"
     >
-      {/* Low-intensity ambient radial atmosphere — keeps tutorial text crisp */}
+      {/* Low-intensity ambient radial wash per DESIGN.md */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-40"
+        className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 65% 45% at 15% 25%, rgba(84, 37, 199, 0.24), transparent 70%), radial-gradient(ellipse 55% 40% at 85% 70%, rgba(40, 197, 232, 0.14), transparent 70%)',
+            'radial-gradient(60rem 40rem at 8% 12%, rgba(98, 201, 194, 0.12), transparent 60%), radial-gradient(52rem 38rem at 92% 72%, rgba(154, 140, 242, 0.12), transparent 58%)',
         }}
       />
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl space-y-3">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#8247FF]/35 bg-[#8247FF]/10 px-3 py-1 text-xs font-semibold text-[#C4A8FF]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--brand)]">
             Interactive Product Walkthroughs
           </div>
-          <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
+          <h2 className="text-3xl font-semibold tracking-tight text-[var(--ink)] sm:text-4xl lg:text-5xl">
             Everything You Need. Nothing Complicated.
           </h2>
-          <p className="text-base leading-relaxed text-slate-300">
+          <p className="text-base leading-relaxed text-[var(--ink-secondary)]">
             Discover how Magic Approvals helps your organization create, manage, and automate approval workflows.
           </p>
         </div>
@@ -58,18 +58,18 @@ export function TutorialsSection() {
                     videoOnRight ? 'lg:order-1' : 'lg:order-2'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-[#28C5E8]">
-                    <span className="rounded-md border border-[#28C5E8]/35 bg-[#28C5E8]/10 px-2 py-0.5 tabular-nums">
+                  <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--brand)]">
+                    <span className="rounded-md bg-[var(--brand-soft)] px-2 py-0.5 tabular-nums text-[var(--brand)]">
                       {item.step}
                     </span>
                     <span>{item.subtitle}</span>
                   </div>
 
-                  <h3 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px] leading-snug">
+                  <h3 className="text-2xl font-semibold tracking-tight text-[var(--ink)] sm:text-[28px] leading-snug">
                     {item.title}
                   </h3>
 
-                  <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
+                  <p className="text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
                     {item.description}
                   </p>
 
@@ -77,9 +77,9 @@ export function TutorialsSection() {
                     {item.highlights.map((hl) => (
                       <li
                         key={hl}
-                        className="flex items-center gap-2.5 text-sm text-slate-200"
+                        className="flex items-center gap-2.5 text-sm text-[var(--ink)]"
                       >
-                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#8247FF]/25 text-[#C4A8FF]">
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-[var(--brand)]">
                           <Check size={12} weight="bold" />
                         </span>
                         <span>{hl}</span>
