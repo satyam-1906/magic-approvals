@@ -600,4 +600,24 @@ export const api = {
     listPayments: () => apiRequest<SubscriptionPayment[]>('/subscriptions/payments'),
     listInvoices: () => apiRequest<SubscriptionInvoice[]>('/subscriptions/invoices'),
   },
+  contact: {
+    submit: (body: {
+      full_name: string;
+      work_email: string;
+      organization_name: string;
+      organization_type: string;
+      subject_category: string;
+      message: string;
+      website?: string;
+    }) =>
+      apiRequest<{
+        id: string;
+        status: string;
+        message: string;
+        created_at: string;
+      }>('/contact', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+  },
 };

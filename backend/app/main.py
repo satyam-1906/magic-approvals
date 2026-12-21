@@ -17,6 +17,7 @@ from app.core.redis import redis_client
 from app.core.security import get_encryption_keys, get_signing_keys
 from app.modules.approvals.routes import router as approvals_router
 from app.modules.auth.routes import router as auth_router
+from app.modules.contact.routes import router as contact_router
 from app.modules.metrics.routes import router as metrics_router
 from app.modules.notifications.routes import router as notifications_router
 from app.modules.organizations.routes import router as organizations_router
@@ -137,3 +138,4 @@ app.include_router(signatures_router, prefix=prefix)
 app.include_router(notifications_router, prefix=prefix)
 app.include_router(metrics_router, prefix=prefix)
 app.include_router(subscriptions_router, prefix=prefix)
+app.include_router(contact_router, prefix=prefix)

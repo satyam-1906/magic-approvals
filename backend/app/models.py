@@ -40,3 +40,4 @@ from app.modules.subscriptions.models import (  # noqa: F401
     SubscriptionWebhookEvent,
     UserSubscription,
 )
+from app.modules.contact.models import ContactInquiry  # noqa: F401
