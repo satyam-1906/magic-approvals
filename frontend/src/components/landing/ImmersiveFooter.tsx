@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useMotionTemplate, useMotionValue } from 'motion/react';
 import { ArrowRight, ArrowUpRight } from '@phosphor-icons/react';
@@ -23,31 +22,19 @@ export function ImmersiveFooter({
 
   const pointerX = useMotionValue(50);
   const pointerY = useMotionValue(60);
-  const [coords, setCoords] = useState<{ x: number; y: number } | null>(null);
 
   const mouseGlow = useMotionTemplate`radial-gradient(520px circle at ${pointerX}% ${pointerY}%, rgba(98, 201, 194, 0.2), rgba(154, 140, 242, 0.12) 40%, transparent 70%)`;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * 100;
-    const py = ((e.clientY - rect.top) / rect.height) * 100;
-    pointerX.set(px);
-    pointerY.set(py);
-    setCoords({
-      x: Math.round(e.clientX - rect.left),
-      y: Math.round(e.clientY - rect.top),
-    });
-  };
-
-  const handlePointerLeave = () => {
-    setCoords(null);
+    pointerX.set(((e.clientX - rect.left) / rect.width) * 100);
+    pointerY.set(((e.clientY - rect.top) / rect.height) * 100);
   };
 
   return (
     <footer className="relative bg-[#F8FAFC] px-3 pt-8 pb-4 sm:px-6 sm:pb-6">
       <div
         onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
         className="relative mx-auto flex min-h-[82dvh] max-w-[1440px] flex-col justify-between overflow-hidden rounded-[28px] border border-[#293746]/80 bg-[#0D131B] px-6 pt-10 pb-6 text-[#EDF3F8] shadow-[0_28px_80px_rgba(13,19,27,0.22)] sm:px-10 sm:pt-12"
       >
         {/* Animated NEAT fluid wave background */}
@@ -94,19 +81,6 @@ export function ImmersiveFooter({
           className="pointer-events-none absolute inset-0"
         />
 
-        {/* Subtle coordinate crosshair readout on hover (desktop) */}
-        {coords && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none hidden md:flex items-center gap-2 absolute bottom-16 right-8 z-20 rounded-md border border-white/10 bg-[#0D131B]/55 px-2.5 py-1 text-[10px] font-mono tabular-nums text-[#AAB7C4] backdrop-blur-md"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#62C9C2]" />
-            <span>
-              {coords.x}, {coords.y}
-            </span>
-          </div>
-        )}
-
         {/* Top Footer Grid */}
         <div className="relative z-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
           {/* Brand Column */}
@@ -125,11 +99,6 @@ export function ImmersiveFooter({
             <p className="max-w-xs text-sm leading-relaxed text-[#AAB7C4]">
               Approve. Automate. Accelerate. Institutional approval workflows for organizations that ship.
             </p>
-
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-[11px] font-medium text-[#EDF3F8]">
-              <span className="h-2 w-2 rounded-full bg-[#34B883] shadow-[0_0_8px_#34B883]" />
-              <span>All systems operational</span>
-            </div>
           </div>
 
           {/* Link Columns */}
