@@ -37,18 +37,18 @@
 }
 
 [data-theme="dark"] {
-  --canvas: #0D131B;
-  --surface: #141D28;
-  --surface-subtle: #1B2734;
-  --surface-glass: rgba(20, 29, 40, 0.76);
-  --surface-glass-strong: rgba(27, 39, 52, 0.88);
+  --canvas: #000000;
+  --surface: #0A0A0D;
+  --surface-subtle: #121216;
+  --surface-glass: rgba(10, 10, 13, 0.78);
+  --surface-glass-strong: rgba(14, 14, 18, 0.88);
 
-  --ink: #EDF3F8;
-  --ink-secondary: #AAB7C4;
-  --ink-muted: #7E8E9E;
+  --ink: #F5F7FA;
+  --ink-secondary: #A1A8B3;
+  --ink-muted: #6E7681;
 
-  --line: #293746;
-  --line-strong: #37485B;
+  --line: #1D1D24;
+  --line-strong: #2B2B34;
 
   --brand: #8EA7FF;
   --brand-strong: #A6BAFF;
@@ -64,9 +64,9 @@
   --info-soft: rgba(116, 167, 232, 0.14);
 
   --glass-border: rgba(255, 255, 255, 0.1);
-  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.45);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {

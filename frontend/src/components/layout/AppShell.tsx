@@ -21,6 +21,7 @@ import {
 import { useAppState } from '../../context/AppStateContext';
 import { getInitials } from '../../utils/format';
 import { BrandMark } from '../ui/BrandMark';
+import { WorkspaceAmbientBackground } from '../ui/WorkspaceAmbientBackground';
 
 interface AppShellProps {
   children: ReactNode;
@@ -356,8 +357,9 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   return (
-    <div className="ambient-canvas min-h-[100dvh] flex flex-col lg:flex-row text-[var(--ink)]">
-      <header className="liquid-glass sticky top-0 z-30 flex h-14 items-center justify-between px-4 lg:hidden">
+    <div className="relative min-h-[100dvh] flex flex-col lg:flex-row bg-[var(--canvas)] text-[var(--ink)]">
+      <WorkspaceAmbientBackground />
+      <header className="liquid-glass-strong sticky top-0 z-30 flex h-14 items-center justify-between px-4 lg:hidden">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -404,16 +406,16 @@ export function AppShell({ children }: AppShellProps) {
       </AnimatePresence>
 
       <aside
-        className={`hidden lg:block shrink-0 sticky top-0 h-[100dvh] p-3 pr-0 transition-[width] duration-200 ease-in-out ${
+        className={`relative z-20 hidden lg:block shrink-0 sticky top-0 h-[100dvh] p-3 pr-0 transition-[width] duration-200 ease-in-out ${
           collapsed ? 'w-[84px]' : 'w-[256px]'
         }`}
       >
-        <div className="liquid-glass h-full rounded-2xl">
+        <div className="liquid-glass-strong h-full rounded-2xl">
           <SidebarContent />
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+      <main className="relative z-10 min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
         <div className="mx-auto max-w-[1440px]">{children}</div>
       </main>
     </div>

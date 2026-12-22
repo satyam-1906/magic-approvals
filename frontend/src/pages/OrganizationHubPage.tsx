@@ -14,6 +14,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { InvitationsDropdown } from '../components/ui/InvitationsDropdown';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
+import { WorkspaceAmbientBackground } from '../components/ui/WorkspaceAmbientBackground';
 import {
   parseSubscriptionLimitError,
   UpgradePromptModal,
@@ -75,8 +76,9 @@ export function OrganizationHubPage() {
   };
 
   return (
-    <div className="ambient-canvas min-h-[100dvh] text-[var(--ink)]">
-      <header className="liquid-glass sticky top-0 z-30 border-b border-[var(--line)]">
+    <div className="relative min-h-[100dvh] bg-[var(--canvas)] text-[var(--ink)]">
+      <WorkspaceAmbientBackground />
+      <header className="liquid-glass-strong sticky top-0 z-30 border-b border-[var(--line)]">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link to="/" aria-label="Magic Approvals home">
             <BrandMark />
@@ -106,7 +108,7 @@ export function OrganizationHubPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 space-y-8">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium text-[var(--ink-muted)]">

@@ -154,3 +154,91 @@ export function createFooterNeatConfig(
     renderScale: isMobile ? 0.55 : 0.8,
   };
 }
+
+/**
+ * Restrained, low-speed NEAT ambient background for operational workspace pages.
+ * Keeps dense tables, forms, and approval documents calm and highly legible.
+ */
+export function createWorkspaceNeatConfig(
+  isMobile: boolean,
+  licenseKey?: string,
+  theme: LandingTheme = 'light'
+): Omit<NeatConfig, 'ref'> {
+  if (theme === 'dark') {
+    return {
+      ...(licenseKey ? { licenseKey } : {}),
+      colors: [
+        { color: '#000000', enabled: true },
+        { color: '#0A0A0D', enabled: true },
+        { color: '#3457D5', enabled: true, influence: 0.45 },
+        { color: '#62C9C2', enabled: true, influence: 0.3 },
+        { color: '#9A8CF2', enabled: true, influence: 0.35 },
+      ],
+      speed: isMobile ? 0.65 : 0.95,
+      horizontalPressure: 3,
+      verticalPressure: 3,
+      waveFrequencyX: 2.2,
+      waveFrequencyY: 2.5,
+      waveAmplitude: isMobile ? 1.5 : 2.2,
+      shadows: 5,
+      highlights: 3,
+      colorBrightness: 0.92,
+      colorSaturation: 0.4,
+      colorBlending: 7,
+      grainScale: 2,
+      grainIntensity: 0.04,
+      grainSparsity: 0.05,
+      grainSpeed: 0.04,
+      wireframe: false,
+      backgroundColor: '#000000',
+      backgroundAlpha: 1,
+      flowEnabled: true,
+      flowDistortionA: 0.8,
+      flowDistortionB: 0.7,
+      flowScale: 1.0,
+      flowEase: 0.3,
+      vignetteIntensity: 0.25,
+      vignetteRadius: 0.9,
+      resolution: isMobile ? 0.4 : 0.6,
+      renderScale: isMobile ? 0.5 : 0.7,
+    };
+  }
+
+  return {
+    ...(licenseKey ? { licenseKey } : {}),
+    colors: [
+      { color: '#F5F7FA', enabled: true },
+      { color: '#E8F0FE', enabled: true },
+      { color: '#C6D7F8', enabled: true, influence: 0.65 },
+      { color: '#62C9C2', enabled: true, influence: 0.35 },
+      { color: '#9A8CF2', enabled: true, influence: 0.35 },
+    ],
+    speed: isMobile ? 0.65 : 0.95,
+    horizontalPressure: 3,
+    verticalPressure: 3,
+    waveFrequencyX: 2.2,
+    waveFrequencyY: 2.5,
+    waveAmplitude: isMobile ? 1.4 : 2.0,
+    shadows: 0,
+    highlights: 2,
+    colorBrightness: 1.04,
+    colorSaturation: 0.6,
+    colorBlending: 6,
+    grainScale: 2,
+    grainIntensity: 0.03,
+    grainSparsity: 0.05,
+    grainSpeed: 0.04,
+    wireframe: false,
+    backgroundColor: '#F5F7FA',
+    backgroundAlpha: 1,
+    flowEnabled: true,
+    flowDistortionA: 0.8,
+    flowDistortionB: 0.7,
+    flowScale: 1.0,
+    flowEase: 0.3,
+    vignetteIntensity: 0.04,
+    vignetteRadius: 0.92,
+    resolution: isMobile ? 0.4 : 0.6,
+    renderScale: isMobile ? 0.5 : 0.7,
+  };
+}
