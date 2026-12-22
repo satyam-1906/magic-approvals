@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   Buildings,
   Gear,
+  Moon,
   Plus,
   SignOut,
+  Sun,
   Users,
   X,
 } from '@phosphor-icons/react';
@@ -32,6 +35,8 @@ export function OrganizationHubPage() {
     orgsLoading,
     orgsError,
     refreshOrganizations,
+    personalSettings,
+    updatePersonalSettings,
     logout,
   } = useAppState();
 
@@ -78,33 +83,90 @@ export function OrganizationHubPage() {
   return (
     <div className="relative min-h-[100dvh] bg-[var(--canvas)] text-[var(--ink)]">
       <WorkspaceAmbientBackground />
-      <header className="liquid-glass-strong sticky top-0 z-30 border-b border-[var(--line)]">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" aria-label="Magic Approvals home">
-            <BrandMark />
-          </Link>
-
-          <div className="flex items-center gap-2.5">
-            <InvitationsDropdown />
+      <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4">
+        <div className="mx-auto max-w-6xl">
+          <nav
+            aria-label="Organization hub navigation"
+            className="liquid-glass-strong relative flex h-16 items-center justify-between rounded-2xl px-4 sm:px-5"
+          >
             <Link
-              to="/settings"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+              to="/"
+              aria-label="Magic Approvals home"
+              className="flex items-center gap-2.5 shrink-0 text-[var(--ink)]"
             >
-              <Gear size={15} />
-              <span className="hidden sm:inline">Personal Settings</span>
+              <BrandMark compact />
+              <span className="text-sm font-semibold tracking-tight text-[var(--ink)]">
+                Magic Approvals
+              </span>
             </Link>
-            <button
-              type="button"
-              onClick={async () => {
-                await logout();
-                navigate('/login');
-              }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--danger)]"
-            >
-              <SignOut size={15} />
-              <span className="hidden sm:inline">Sign Out</span>
-            </button>
-          </div>
+
+            <div className="flex items-center gap-2">
+              <InvitationsDropdown />
+              <button
+                type="button"
+                onClick={() =>
+                  updatePersonalSettings({
+                    theme: personalSettings.theme === 'dark' ? 'light' : 'dark',
+                  })
+                }
+                aria-label={
+                  personalSettings.theme === 'dark'
+                    ? 'Switch to light mode'
+                    : 'Switch to dark mode'
+                }
+                title={
+                  personalSettings.theme === 'dark'
+                    ? 'Switch to light mode'
+                    : 'Switch to dark mode'
+                }
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)]/80 text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--brand)] active:scale-[0.95]"
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  {personalSettings.theme === 'dark' ? (
+                    <motion.span
+                      key="sun"
+                      initial={{ rotate: -60, opacity: 0, scale: 0.7 }}
+                      animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                      exit={{ rotate: 60, opacity: 0, scale: 0.7 }}
+                      transition={{ duration: 0.18 }}
+                      className="inline-flex"
+                    >
+                      <Sun size={16} weight="duotone" />
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="moon"
+                      initial={{ rotate: 60, opacity: 0, scale: 0.7 }}
+                      animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                      exit={{ rotate: -60, opacity: 0, scale: 0.7 }}
+                      transition={{ duration: 0.18 }}
+                      className="inline-flex"
+                    >
+                      <Moon size={16} weight="duotone" />
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </button>
+              <Link
+                to="/settings"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)]/85 px-3 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
+              >
+                <Gear size={15} />
+                <span className="hidden sm:inline">Personal Settings</span>
+              </Link>
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  navigate('/login');
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)]/85 px-3 text-xs font-medium text-[var(--ink-secondary)] transition hover:text-[var(--danger)]"
+              >
+                <SignOut size={15} />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          </nav>
         </div>
       </header>
 
