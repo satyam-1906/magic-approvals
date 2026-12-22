@@ -9,7 +9,7 @@ export function TrustStrip() {
     <section
       id="features"
       aria-label="Core platform capabilities"
-      className="relative bg-gradient-to-b from-[#F5F7FA] via-[#FFFFFF] to-[#F5F7FA] py-16 text-[var(--ink)]"
+      className="relative bg-[var(--canvas)] py-16 text-[var(--ink)]"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

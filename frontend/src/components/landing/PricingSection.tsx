@@ -100,7 +100,7 @@ export function PricingSection({ isAuthenticated }: PricingSectionProps) {
   return (
     <section
       id="pricing"
-      className="relative overflow-hidden bg-gradient-to-b from-[#F5F7FA] via-[#FFFFFF] to-[#F5F7FA] py-20 sm:py-28 text-[var(--ink)]"
+      className="relative overflow-hidden bg-[var(--canvas)] py-20 sm:py-28 text-[var(--ink)]"
     >
       <div
         aria-hidden="true"

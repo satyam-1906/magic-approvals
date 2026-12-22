@@ -1,15 +1,23 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, List, X } from '@phosphor-icons/react';
+import { ArrowRight, List, Moon, Sun, X } from '@phosphor-icons/react';
 import { BrandMark } from '../ui/BrandMark';
+import type { LandingTheme } from './neatConfigs';
 
 interface LandingNavProps {
   isAuthenticated: boolean;
+  theme: LandingTheme;
+  onToggleTheme: () => void;
   onScrollToSection: (sectionId: string) => void;
 }
 
-export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavProps) {
+export function LandingNav({
+  isAuthenticated,
+  theme,
+  onToggleTheme,
+  onScrollToSection,
+}: LandingNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNavClick = (sectionId: string) => {
@@ -67,43 +75,79 @@ export function LandingNav({ isAuthenticated, onScrollToSection }: LandingNavPro
             </button>
           </div>
 
-          <div className="hidden md:flex items-center gap-2.5 shrink-0">
-            {isAuthenticated ? (
-              <Link
-                to="/org"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)] active:scale-[0.98] whitespace-nowrap"
-              >
-                <span>Open Workspaces</span>
-                <ArrowRight size={15} weight="bold" />
-              </Link>
-            ) : (
-              <>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)]/80 text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--brand)] active:scale-[0.95]"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                {theme === 'dark' ? (
+                  <motion.span
+                    key="sun"
+                    initial={{ rotate: -60, opacity: 0, scale: 0.7 }}
+                    animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                    exit={{ rotate: 60, opacity: 0, scale: 0.7 }}
+                    transition={{ duration: 0.18 }}
+                    className="inline-flex"
+                  >
+                    <Sun size={18} weight="duotone" />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="moon"
+                    initial={{ rotate: 60, opacity: 0, scale: 0.7 }}
+                    animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                    exit={{ rotate: -60, opacity: 0, scale: 0.7 }}
+                    transition={{ duration: 0.18 }}
+                    className="inline-flex"
+                  >
+                    <Moon size={18} weight="duotone" />
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+
+            <div className="hidden md:flex items-center gap-2">
+              {isAuthenticated ? (
                 <Link
-                  to="/login"
-                  className="inline-flex h-10 items-center rounded-xl px-3.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] whitespace-nowrap"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  to="/register"
+                  to="/org"
                   className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)] active:scale-[0.98] whitespace-nowrap"
                 >
-                  <span>Get Started</span>
+                  <span>Open Workspaces</span>
                   <ArrowRight size={15} weight="bold" />
                 </Link>
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="inline-flex h-10 items-center rounded-xl px-3.5 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] whitespace-nowrap"
+                  >
+                    Sign In
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)] active:scale-[0.98] whitespace-nowrap"
+                  >
+                    <span>Get Started</span>
+                    <ArrowRight size={15} weight="bold" />
+                  </Link>
+                </>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] md:hidden"
-          >
-            {mobileOpen ? <X size={18} /> : <List size={18} />}
-          </button>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileOpen}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] md:hidden"
+            >
+              {mobileOpen ? <X size={18} /> : <List size={18} />}
+            </button>
+          </div>
         </nav>
 
         <AnimatePresence>

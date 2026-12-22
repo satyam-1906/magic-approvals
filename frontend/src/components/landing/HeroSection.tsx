@@ -3,19 +3,32 @@ import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowRight, PlayCircle } from '@phosphor-icons/react';
 import { NeatBackground } from './NeatCanvas';
-import { createHeroNeatConfig } from './neatConfigs';
+import { createHeroNeatConfig, type LandingTheme } from './neatConfigs';
 import { HeroLifecycleVisual } from './HeroLifecycleVisual';
 
 interface HeroSectionProps {
   isAuthenticated: boolean;
+  theme: LandingTheme;
   onWatchDemo: () => void;
 }
 
-export function HeroSection({ isAuthenticated, onWatchDemo }: HeroSectionProps) {
+export function HeroSection({
+  isAuthenticated,
+  theme,
+  onWatchDemo,
+}: HeroSectionProps) {
   const [heroCanvas, setHeroCanvas] = useState<HTMLCanvasElement | null>(null);
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement | null) => {
     setHeroCanvas(canvas);
   }, []);
+
+  const buildHeroConfig = useCallback(
+    (isMobile: boolean, licenseKey?: string) =>
+      createHeroNeatConfig(isMobile, licenseKey, theme),
+    [theme]
+  );
+
+  const isDark = theme === 'dark';
 
   return (
     <section
@@ -23,21 +36,36 @@ export function HeroSection({ isAuthenticated, onWatchDemo }: HeroSectionProps) 
       className="relative flex min-h-[100dvh] items-center overflow-hidden bg-[var(--canvas)] pt-24 pb-16 text-[var(--ink)]"
     >
       <NeatBackground
-        buildConfig={createHeroNeatConfig}
+        buildConfig={buildHeroConfig}
         eager
         onCanvasReady={handleCanvasReady}
+        fallbackGradient={
+          isDark
+            ? 'radial-gradient(60rem 40rem at 20% 25%, rgba(52, 87, 213, 0.35), transparent 60%), radial-gradient(52rem 38rem at 80% 70%, rgba(154, 140, 242, 0.25), transparent 58%), #000000'
+            : 'radial-gradient(60rem 40rem at 15% 15%, rgba(91, 141, 245, 0.35), transparent 60%), radial-gradient(52rem 38rem at 85% 75%, rgba(98, 201, 194, 0.28), transparent 58%), #F5F7FA'
+        }
       />
 
-      {/* Soft light scrim so primary ink stays crisp against the Clouds NEAT canvas */}
+      {/* Light scrim so the living NEAT gradient stays prominent while preserving text contrast */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_24%_38%,rgba(245,247,250,0.72),rgba(245,247,250,0.28)_58%,rgba(245,247,250,0.55)_100%)]"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: isDark
+            ? 'radial-gradient(circle at 24% 38%, rgba(0,0,0,0.45), rgba(0,0,0,0.18) 60%, rgba(0,0,0,0.45) 100%)'
+            : 'radial-gradient(circle at 24% 38%, rgba(245,247,250,0.34), rgba(245,247,250,0.12) 60%, rgba(245,247,250,0.28) 100%)',
+        }}
       />
 
       {/* Seamless bottom fade into TrustStrip — zero abrupt cut */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-[#F5F7FA]"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32"
+        style={{
+          background: isDark
+            ? 'linear-gradient(to bottom, transparent, #000000)'
+            : 'linear-gradient(to bottom, transparent, #F5F7FA)',
+        }}
       />
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">

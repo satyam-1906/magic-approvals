@@ -32,10 +32,10 @@ export function ImmersiveFooter({
   };
 
   return (
-    <footer className="relative bg-[#F8FAFC] px-3 pt-8 pb-4 sm:px-6 sm:pb-6">
+    <footer className="relative bg-[var(--canvas)] px-3 pt-8 pb-4 sm:px-6 sm:pb-6">
       <div
         onPointerMove={handlePointerMove}
-        className="relative mx-auto flex min-h-[82dvh] max-w-[1440px] flex-col justify-between overflow-hidden rounded-[28px] border border-[#293746]/80 bg-[#0D131B] px-6 pt-10 pb-6 text-[#EDF3F8] shadow-[0_28px_80px_rgba(13,19,27,0.22)] sm:px-10 sm:pt-12"
+        className="relative mx-auto flex min-h-[82dvh] max-w-[1440px] flex-col justify-between overflow-hidden rounded-[28px] border border-[var(--line-strong)] bg-[#000000] px-6 pt-10 pb-6 text-[#F5F7FA] shadow-[0_28px_80px_rgba(0,0,0,0.28)] sm:px-10 sm:pt-12"
       >
         {/* Animated NEAT fluid wave background */}
         <NeatBackground
