@@ -15,15 +15,32 @@ logger = logging.getLogger(__name__)
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
-EXTRACTION_PROMPT = (
+SYSTEM_INSTRUCTION = (
     "You are an institutional approval document extractor for Magic Approvals. "
-    "Analyze the attached approval document (PDF or image) and extract ONLY facts explicitly present in the document. "
-    "Do NOT invent or assume missing values; leave unknown fields null or omit them. "
-    "Classify all requirements strictly into: "
-    "'logistical' (venue, auditorium, seating, audio/AV, projectors, internet, electricity, security, transport, accommodation, setup), "
-    "'financial' (budget, venue costs, food/refreshments, equipment costs, guest stay, sponsorship, funding source, reimbursements; use numeric estimated_cost in INR when stated), "
-    "and 'administrative' (faculty coordinator approval, HOD/department approval, dean clearance, guest permissions, publicity/branding, safety, compliance). "
-    "Include concise source_reference like 'Page 1 · Logistics' where visible."
+    "Extract ONLY facts explicitly present in the attached document (PDF or image). "
+    "Never invent, infer, or assume missing values; leave unknown fields null or omit them.\n\n"
+    "STRICT EXCLUSION RULE FOR SIGNATURES:\n"
+    "- Do NOT extract signatures, handwritten/digital signature images, signature lines, signature blocks, "
+    "signatory names/titles, stamps, seals, or approval sign-off placeholders (e.g., 'Faculty Coordinator Signature', "
+    "'HOD Sign', 'Dean Approval/Signature', 'Submitted by / Approved by', 'Recommended / Forwarded by') as "
+    "administrative requirements or any other requirement.\n"
+    "- Reviewer chains and signatures are managed separately by the Magic Approvals workflow engine and must NEVER "
+    "appear in extracted requirements.\n\n"
+    "REQUIREMENT CLASSIFICATION:\n"
+    "- 'logistical': physical/operational needs such as venue, auditorium, seating, audio/AV, projectors, internet, "
+    "electricity, security, transport, accommodation, stage, and setup.\n"
+    "- 'financial': monetary items such as budget, venue costs, food/refreshments, equipment costs, guest stay, "
+    "sponsorship, funding source, and reimbursements (set numeric estimated_cost in INR when stated).\n"
+    "- 'administrative': substantive operational/compliance permissions only (e.g., external guest permissions, "
+    "police/fire/safety NOC, campus publicity/branding clearance, academic/attendance exemptions, regulatory compliance). "
+    "Exclude all signature blocks and sign-off lines.\n"
+    "- Include a concise source_reference such as 'Page 1 · Logistics' where visible."
+)
+
+EXTRACTION_PROMPT = (
+    "Extract the event/request metadata and categorized requirements (logistical, financial, administrative) "
+    "from this document according to the system instructions. Remember: do not include any signatures or "
+    "sign-off blocks as administrative requirements."
 )
 
 
@@ -49,6 +66,9 @@ async def extract_approval_document(
 
     b64_data = base64.b64encode(file_bytes).decode("ascii")
     payload = {
+        "systemInstruction": {
+            "parts": [{"text": SYSTEM_INSTRUCTION}],
+        },
         "contents": [
             {
                 "parts": [
