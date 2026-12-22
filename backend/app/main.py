@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
 
@@ -115,12 +116,26 @@ app.add_middleware(
 )
 
 
+_CORS_ORIGIN_REGEX = re.compile(
+    r"^https://([a-zA-Z0-9-]+\.)*(vercel\.app|onrender\.com|magicapprovals\.in)$"
+)
+
+
 @app.exception_handler(Exception)
-async def unhandled_exception_handler(_request: Request, exc: Exception):
+async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception("Unhandled server error: %s", exc)
+    headers = {}
+    origin = request.headers.get("origin", "")
+    if origin and (
+        origin in settings.cors_origins_list or _CORS_ORIGIN_REGEX.match(origin)
+    ):
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        headers["Vary"] = "Origin"
     return JSONResponse(
         status_code=500,
         content={"detail": "An internal server error occurred"},
+        headers=headers,
     )
 
 

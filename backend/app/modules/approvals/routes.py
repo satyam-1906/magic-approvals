@@ -1182,16 +1182,33 @@ async def download_approval_document(
         if presigned:
             return {"presigned_url": presigned}
 
-    raw_stored = storage.get_bytes(doc.storage_key)
+    try:
+        raw_stored = storage.get_bytes(doc.storage_key)
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document file could not be found in storage.",
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to retrieve document from storage: {exc}",
+        )
+
     plaintext = (
         decrypt_document_envelope(raw_stored, doc.wrapped_dek_b64)
         if doc.is_encrypted and doc.wrapped_dek_b64
         else raw_stored
     )
+    ascii_name = doc.filename.encode("ascii", "ignore").decode("ascii").replace('"', "") or "document"
+    from urllib.parse import quote
+    encoded_name = quote(doc.filename)
     return Response(
         content=plaintext,
         media_type=doc.mime_type,
-        headers={"Content-Disposition": f'inline; filename="{doc.filename}"'},
+        headers={
+            "Content-Disposition": f'inline; filename="{ascii_name}"; filename*=UTF-8\'\'{encoded_name}'
+        },
     )
 
 

@@ -532,10 +532,20 @@ export const api = {
       const { access } = getStoredTokens();
       const headers = new Headers();
       if (access) headers.set('Authorization', `Bearer ${access}`);
-      const res = await fetch(
+      let res = await fetch(
         `${API_BASE}/approvals/${approvalId}/documents/${docId}/download`,
         { headers, credentials: 'include' }
       );
+      if (res.status === 401) {
+        const refreshed = await refreshAccessToken();
+        if (refreshed) {
+          headers.set('Authorization', `Bearer ${refreshed}`);
+          res = await fetch(
+            `${API_BASE}/approvals/${approvalId}/documents/${docId}/download`,
+            { headers, credentials: 'include' }
+          );
+        }
+      }
       if (!res.ok) {
         const parsed = await parseErrorResponse(res);
         throw new ApiError(res.status, parsed.message, parsed.detailObj);
