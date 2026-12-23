@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, List, Moon, Sun, X } from '@phosphor-icons/react';
+import { ArrowRight, DownloadSimple, List, Moon, Sun, X } from '@phosphor-icons/react';
 import { BrandMark } from '../ui/BrandMark';
+import { ANDROID_APK_URL } from './landingConfig';
 import type { LandingTheme } from './neatConfigs';
 
 interface LandingNavProps {
@@ -76,6 +77,18 @@ export function LandingNav({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={ANDROID_APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              download="magic-approvals.apk"
+              aria-label="Download Magic Approvals Android App"
+              className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)]/80 px-3 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--brand)] active:scale-[0.98] whitespace-nowrap"
+            >
+              <DownloadSimple size={15} weight="bold" className="text-[var(--brand)]" />
+              <span>Download App</span>
+            </a>
+
             <button
               type="button"
               onClick={onToggleTheme}
@@ -190,6 +203,17 @@ export function LandingNav({
                 </button>
               </div>
               <div className="mt-3 flex flex-col gap-2 border-t border-[var(--line)] pt-3">
+                <a
+                  href={ANDROID_APK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  download="magic-approvals.apk"
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-sm font-medium text-[var(--ink)]"
+                >
+                  <DownloadSimple size={16} weight="bold" className="text-[var(--brand)]" />
+                  <span>Download Android App</span>
+                </a>
                 {isAuthenticated ? (
                   <Link
                     to="/org"

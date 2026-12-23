@@ -12,6 +12,9 @@ export interface TutorialItem {
 
 const ENV = import.meta.env as Record<string, string | undefined>;
 
+export const ANDROID_APK_URL =
+  'https://github.com/satyam-1906/magic-approvals/releases/download/v1.0.0/app-release.apk';
+
 export const TUTORIAL_ITEMS: TutorialItem[] = [
   {
     id: 'category-workflow',
