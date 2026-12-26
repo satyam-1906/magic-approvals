@@ -74,6 +74,12 @@ export function LandingNav({
             >
               Contact
             </button>
+            <Link
+              to="/docs"
+              className="rounded-xl px-3.5 py-2 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+            >
+              Docs
+            </Link>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -201,6 +207,13 @@ export function LandingNav({
                 >
                   Contact
                 </button>
+                <Link
+                  to="/docs"
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl px-3 py-2.5 text-sm font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                >
+                  Docs
+                </Link>
               </div>
               <div className="mt-3 flex flex-col gap-2 border-t border-[var(--line)] pt-3">
                 <a

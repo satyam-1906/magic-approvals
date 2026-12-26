@@ -15,6 +15,7 @@ import {
   ResetPasswordPage,
 } from './pages/AuthPages';
 import { BillingSettingsPage } from './pages/BillingSettingsPage';
+import { DocsPage } from './pages/DocsPage';
 import { LandingPage } from './pages/LandingPage';
 import { OrganizationCalendarPage } from './pages/OrganizationCalendarPage';
 import { OrganizationDashboardPage } from './pages/OrganizationDashboardPage';
@@ -71,6 +72,7 @@ function AnimatedRoutes() {
               element={<Navigate to="/refund-policy" replace />}
             />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/docs" element={<DocsPage />} />
             <Route
               path="/settings/billing"
               element={

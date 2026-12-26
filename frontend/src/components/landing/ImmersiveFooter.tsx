@@ -167,6 +167,11 @@ export function ImmersiveFooter({
                   </Link>
                 </li>
                 <li>
+                  <Link to="/docs" className="transition hover:text-[#8EA7FF]">
+                    Docs
+                  </Link>
+                </li>
+                <li>
                   <a
                     href="mailto:support@magicapprovals.in"
                     className="transition hover:text-[#8EA7FF]"
