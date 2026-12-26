@@ -71,20 +71,20 @@ export const approvalsApi = {
       });
     }
   },
-  approve: (approvalId: string, comment?: string) =>
+  approve: (approvalId: string, passcode: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
       method: 'POST',
-      body: JSON.stringify({ comment }),
+      body: JSON.stringify({ passcode, comment }),
     }),
-  reject: (approvalId: string, comment?: string) =>
+  reject: (approvalId: string, passcode: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/reject`, {
       method: 'POST',
-      body: JSON.stringify({ comment }),
+      body: JSON.stringify({ passcode, comment }),
     }),
-  requestChanges: (approvalId: string, comment?: string) =>
+  requestChanges: (approvalId: string, passcode: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/request-changes`, {
       method: 'POST',
-      body: JSON.stringify({ comment }),
+      body: JSON.stringify({ passcode, comment }),
     }),
   reassign: (
     approvalId: string,
@@ -119,21 +119,6 @@ export const approvalsApi = {
       method: 'POST',
       body: JSON.stringify({ body, parent_id }),
     }),
-  listMyVerificationChallenges: () =>
-    apiRequest<VerificationChallenge[]>('/approvals/verification-challenges/me'),
-  completeVerificationChallenge: (challengeId: string, verificationMethod: string) =>
-    apiRequest<VerificationChallenge>(
-      `/approvals/verification-challenges/${challengeId}/complete`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ verification_method: verificationMethod }),
-      }
-    ),
-  cancelVerificationChallenge: (challengeId: string) =>
-    apiRequest<VerificationChallenge>(
-      `/approvals/verification-challenges/${challengeId}/cancel`,
-      { method: 'POST' }
-    ),
   extractDocument: (file: { uri: string; name: string; mimeType: string }) => {
     const fd = new FormData();
     fd.append('file', {

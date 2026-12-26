@@ -55,11 +55,12 @@ Every approval request acts as a single source of truth containing:
 - **Custom Themed Date Selector**: Unified custom calendar/date picker across Web and Mobile matching the Magic Approvals design system.
 - **Owner-Only Editing & Deletion**: Only the approval owner can edit details, upload supporting documents, add/edit requirements, or delete a non-approved request. Reviewers and other members see read-only details and cannot alter the request's content.
 
-### 7. Current-Reviewer-Only Decisions & Mobile Biometric Verification
+### 7. Current-Reviewer-Only Decisions & 6-Digit Reviewer Passcode
 - **Strict Stage Ownership**: Only the team member assigned to the **current active stage** sees the **Approve**, **Reject**, and **Request Changes** actions. Everyone else sees the live stage status without action buttons.
-- **Two-Factor Mobile Biometric / PIN Verification**:
-  - **From Web**: Clicking Approve, Reject, or Request Changes creates a secure verification challenge and sends a high-priority push notification to the reviewer's mobile app. The web view waits until the reviewer authenticates on their phone.
-  - **From Mobile**: Tapping Approve, Reject, or Request Changes prompts immediately for device biometrics (Face ID / Fingerprint), pattern, or device PIN via `expo-local-authentication` before finalizing the decision on the backend.
+- **6-Digit Reviewer Passcode Verification**:
+  - **Onboarding Setup**: When first entering the workspace after account creation, users set a personal 6-digit reviewer passcode (hashed with Argon2id on the backend) used across all organizations.
+  - **Decision Authorization (Web & Mobile)**: Every Approve, Reject, or Request Changes action prompts for the reviewer's 6-digit passcode and verifies it on the backend before executing the decision and RSA-PSS digital signature.
+  - **Password-Verified Reset**: Users can reset their reviewer passcode in Personal Settings after verifying their account password.
 - **Locked Finalized Approvals & Owner Cancellation**:
   - Once all layers approve, the approval is **locked**—no further edits or deletions are permitted, even by the owner.
   - If an approved event must be called off, the **approval owner** has a single **Cancel Approval** action requiring confirmation and a written reason. Cancelling marks the request `Cancelled` and notifies every linked reviewer and commenter in-app and via push notification.
@@ -70,7 +71,7 @@ Every approval request acts as a single source of truth containing:
 - **Encrypted Document Storage**: Confidential approval documents are envelope-encrypted (`AES-256-GCM` + `RSA-OAEP-SHA256`) and stored privately in AWS S3—never in public CDNs.
 
 ### 9. Real-Time Notifications, Push Alerts & Metrics
-- **Mobile Push Notifications (Expo / FCM)**: Background and closed-app push notifications notify users of **New Invitations**, **Approval Changes & Cancellations**, **New Approvals**, and **Biometric Verification Requests** (suppressed when the app is actively open in the foreground).
+- **Mobile Push Notifications (Expo / FCM)**: Background and closed-app push notifications notify users of **New Invitations**, **Approval Changes & Cancellations**, and **New Approvals** (suppressed when the app is actively open in the foreground).
 - **Fine-Grained Notification Preferences**: Users can toggle each notification category on or off individually from Personal Settings.
 - **In-App Notifications Feed**: Includes unread badge counts and a one-tap **Mark all read** action.
 - **Organization Metrics**: Track completion rates, average turnaround time, pending vs. approved vs. rejected counts, department breakdowns, and reviewer activity.

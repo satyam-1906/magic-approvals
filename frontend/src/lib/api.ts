@@ -22,7 +22,6 @@ import type {
   SubscriptionPayment,
   SubscriptionPlan,
   UserSubscription,
-  VerificationChallenge,
 } from '../types/models';
 
 const API_BASE =
@@ -201,6 +200,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ token }),
       }),
+    sendVerificationOtp: () =>
+      apiRequest<{ message: string }>('/auth/send-verification-otp', {
+        method: 'POST',
+      }),
+    verifyEmailOtp: (otp: string) =>
+      apiRequest<User>('/auth/verify-email-otp', {
+        method: 'POST',
+        body: JSON.stringify({ otp }),
+      }),
 
     forgotPassword: (email: string) =>
       apiRequest<{ message: string }>('/auth/forgot-password', {
@@ -226,7 +234,7 @@ export const api = {
 
   users: {
     getMe: () => apiRequest<User>('/users/me'),
-    updateMe: (body: { full_name?: string; department?: string }) =>
+    updateMe: (body: { full_name?: string; department?: string; email?: string }) =>
       apiRequest<User>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify(body),
@@ -235,6 +243,21 @@ export const api = {
       apiRequest<User>('/users/me/set-password', {
         method: 'POST',
         body: JSON.stringify({ new_password }),
+      }),
+    setReviewerPasscode: (passcode: string) =>
+      apiRequest<User>('/users/me/reviewer-passcode', {
+        method: 'POST',
+        body: JSON.stringify({ passcode }),
+      }),
+    verifyPasswordForPasscodeReset: (password: string) =>
+      apiRequest<{ verified: boolean }>('/users/me/reviewer-passcode/verify-password', {
+        method: 'POST',
+        body: JSON.stringify({ password }),
+      }),
+    resetReviewerPasscode: (password: string, new_passcode: string) =>
+      apiRequest<User>('/users/me/reviewer-passcode/reset', {
+        method: 'POST',
+        body: JSON.stringify({ password, new_passcode }),
       }),
     changePassword: (current_password: string, new_password: string) =>
       apiRequest<User>('/users/me/change-password', {
@@ -478,20 +501,20 @@ export const api = {
       a.remove();
       URL.revokeObjectURL(url);
     },
-    approve: (approvalId: string, comment?: string) =>
+    approve: (approvalId: string, passcode: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/approve`, {
         method: 'POST',
-        body: JSON.stringify({ comment }),
+        body: JSON.stringify({ passcode, comment }),
       }),
-    reject: (approvalId: string, comment?: string) =>
+    reject: (approvalId: string, passcode: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/reject`, {
         method: 'POST',
-        body: JSON.stringify({ comment }),
+        body: JSON.stringify({ passcode, comment }),
       }),
-    requestChanges: (approvalId: string, comment?: string) =>
+    requestChanges: (approvalId: string, passcode: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/request-changes`, {
         method: 'POST',
-        body: JSON.stringify({ comment }),
+        body: JSON.stringify({ passcode, comment }),
       }),
     postComment: (approvalId: string, body: string, parent_id?: string) =>
       apiRequest<CommentItem>(`/approvals/${approvalId}/comments`, {
@@ -559,21 +582,6 @@ export const api = {
     },
     verifySignature: (signatureId: string) =>
       apiRequest<SignatureVerification>(`/signatures/${signatureId}/verify`),
-    createVerificationChallenge: (
-      approvalId: string,
-      decision: 'approved' | 'rejected' | 'changes_requested',
-      comment?: string
-    ) =>
-      apiRequest<VerificationChallenge>(`/approvals/${approvalId}/verification-challenges`, {
-        method: 'POST',
-        body: JSON.stringify({ decision, comment }),
-      }),
-    getVerificationChallenge: (challengeId: string) =>
-      apiRequest<VerificationChallenge>(`/approvals/verification-challenges/${challengeId}`),
-    cancelVerificationChallenge: (challengeId: string) =>
-      apiRequest<VerificationChallenge>(`/approvals/verification-challenges/${challengeId}/cancel`, {
-        method: 'POST',
-      }),
   },
   subscriptions: {
     listPlans: () => apiRequest<SubscriptionPlan[]>('/subscriptions/plans'),

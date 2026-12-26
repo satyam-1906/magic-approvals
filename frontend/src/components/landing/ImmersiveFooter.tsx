@@ -97,7 +97,7 @@ export function ImmersiveFooter({
             </motion.div>
 
             <p className="max-w-xs text-sm leading-relaxed text-[#AAB7C4]">
-              Approve. Automate. Accelerate. Institutional approval workflows for organizations that ship.
+              Approve. Automate. Accelerate. Institutional approval workflows with 6-digit reviewer passcode verification and RSA-PSS signatures.
             </p>
           </div>
 

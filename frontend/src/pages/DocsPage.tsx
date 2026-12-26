@@ -16,8 +16,8 @@ import {
   UsersThree,
 } from '@phosphor-icons/react';
 import {
-  BiometricSigningDiagram,
   ExtractionPipelineDiagram,
+  PasscodeSigningDiagram,
   PlatformArchitectureDiagram,
   WorkflowStateDiagram,
 } from '../components/docs/ArchitectureDiagrams';
@@ -77,7 +77,7 @@ const SECTIONS = [
   { id: 'organizations', label: '3. Orgs, RBAC & Invites', Icon: UsersThree },
   { id: 'workflow', label: '4. Approval Workflow Engine', Icon: GitBranch },
   { id: 'ai-extraction', label: '5. AI Document Extraction', Icon: Cpu },
-  { id: 'biometrics-signing', label: '6. Biometrics & RSA-PSS', Icon: Fingerprint },
+  { id: 'passcode-signing', label: '6. Passcode & RSA-PSS', Icon: Fingerprint },
   { id: 'encryption-deletion', label: '7. Encryption & Privacy', Icon: LockKey },
   { id: 'calendar-billing', label: '8. Calendar, Push & Billing', Icon: CalendarBlank },
 ] as const;
@@ -193,7 +193,7 @@ export function DocsPage() {
             Technical Architecture Brief
           </h1>
           <p className="text-base leading-relaxed text-[var(--ink-secondary)]">
-            A section-by-section engineering overview of how Magic Approvals orchestrates institutional workflows, AI document parsing, mobile biometric verification, cryptographic signing, and encrypted storage.
+            A section-by-section engineering overview of how Magic Approvals orchestrates institutional workflows, AI document parsing, 6-digit reviewer passcode verification, cryptographic signing, and encrypted storage.
           </p>
         </div>
 
@@ -227,7 +227,7 @@ export function DocsPage() {
                 1. Platform Architecture &amp; Client-Server Topology
               </h2>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-                Magic Approvals runs as a unified multi-platform system serving Web, Android, and iOS clients from a single modular application core. The web workspace is built with React, TypeScript, Vite, and Tailwind CSS using TanStack Query for resilient server-state caching and Motion for fluid transitions. The native mobile app runs on React Native and Expo with hardware-backed SecureStore, native Reanimated physics, LocalAuthentication biometrics, and background push notifications.
+                Magic Approvals runs as a unified multi-platform system serving Web, Android, and iOS clients from a single modular application core. The web workspace is built with React, TypeScript, Vite, and Tailwind CSS using TanStack Query for resilient server-state caching and Motion for fluid transitions. The native mobile app runs on React Native and Expo with hardware-backed SecureStore, native Reanimated physics, and background push notifications.
               </p>
               <PlatformArchitectureDiagram />
             </section>
@@ -281,14 +281,14 @@ export function DocsPage() {
               <ExtractionPipelineDiagram />
             </section>
 
-            <section id="biometrics-signing" className="scroll-mt-24 space-y-4 border-t border-[var(--line)] pt-10">
+            <section id="passcode-signing" className="scroll-mt-24 space-y-4 border-t border-[var(--line)] pt-10">
               <h2 className="text-2xl font-semibold tracking-tight">
-                6. Mobile Biometric Guard &amp; RSA-PSS Digital Signatures
+                6. 6-Digit Reviewer Passcode &amp; RSA-PSS Digital Signatures
               </h2>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-                Approval, rejection, and change-request actions initiated on the web dispatch a time-bound verification challenge to the reviewer&apos;s mobile app. Only after authenticating via native biometrics (Face ID, Fingerprint) or device passcode does the backend seal the canonical decision payload with an RSA-PSS digital signature. Authorized reviewers, owners, and admins can export a unified PDF dossier containing the source document, attachments, comments, and saved reviewer signature images.
+                During workspace onboarding, every user creates a personal 6-digit reviewer passcode, which is hashed with Argon2id and stored securely. Every approve, reject, and change-request action across all organizations requires entering this 6-digit passcode on web or mobile before the backend seals the canonical decision payload with an RSA-PSS digital signature. Users can reset their reviewer passcode in Personal Settings after verifying their account password. Authorized reviewers, owners, and admins can export a unified PDF dossier containing the source document, attachments, comments, and saved reviewer signature images.
               </p>
-              <BiometricSigningDiagram />
+              <PasscodeSigningDiagram />
             </section>
 
             <section id="encryption-deletion" className="scroll-mt-24 space-y-4 border-t border-[var(--line)] pt-10">
@@ -316,7 +316,7 @@ export function DocsPage() {
                 8. Shared Calendar, Push Notifications &amp; Subscription Billing
               </h2>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-                Fully approved events are automatically plotted on each organization&apos;s shared calendar. Mobile push notifications deliver alerts for invitations, approval updates, new uploads, and biometric verification challenges when the app is inactive, respecting per-category user preferences. Account-owned Razorpay subscriptions scale four workspace capacity limits (organizations owned, team members, workflows, and monthly approvals) while keeping all security, AI, and signature features unlocked on every tier.
+                Fully approved events are automatically plotted on each organization&apos;s shared calendar. Mobile push notifications deliver alerts for invitations, approval updates, and new uploads when the app is inactive, respecting per-category user preferences. Account-owned Razorpay subscriptions scale four workspace capacity limits (organizations owned, team members, workflows, and monthly approvals) while keeping all security, AI, and signature features unlocked on every tier.
               </p>
             </section>
           </div>

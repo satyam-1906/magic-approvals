@@ -40,6 +40,10 @@ export default function PersonalSettingsScreen() {
   const queryClient = useQueryClient();
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [department, setDepartment] = useState(user?.department ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [checkingDelete, setCheckingDelete] = useState(false);
   const [soloAdminOrgs, setSoloAdminOrgs] = useState<
@@ -55,6 +59,12 @@ export default function PersonalSettingsScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
+
+  const [resetFlowStep, setResetFlowStep] = useState<'idle' | 'verify_password' | 'new_passcode'>('idle');
+  const [resetAccountPw, setResetAccountPw] = useState('');
+  const [resetNewPasscode, setResetNewPasscode] = useState('');
+  const [resetConfirmPasscode, setResetConfirmPasscode] = useState('');
+  const [resetPasscodeBusy, setResetPasscodeBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -154,19 +164,67 @@ export default function PersonalSettingsScreen() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      usersApi.updateMe({
+    mutationFn: () => {
+      const trimmedEmail = email.trim().toLowerCase();
+      const emailChanged = Boolean(trimmedEmail && trimmedEmail !== user?.email?.toLowerCase());
+      return usersApi.updateMe({
         full_name: fullName.trim(),
         department: department.trim(),
-      }),
+        ...(emailChanged ? { email: trimmedEmail } : {}),
+      });
+    },
     onSuccess: (updated) => {
+      const changed = updated.email !== user?.email;
       setUser(updated);
-      Alert.alert('Saved', 'Your profile has been updated.');
+      setEmail(updated.email);
+      Alert.alert(
+        'Saved',
+        changed
+          ? `Profile updated. A 6-digit verification code was sent to ${updated.email}.`
+          : 'Your profile has been updated.'
+      );
     },
     onError: (err) => {
       Alert.alert('Update failed', err instanceof ApiError ? err.message : 'Unable to save profile.');
     },
   });
+
+  const handleSendOtp = async () => {
+    setOtpSending(true);
+    try {
+      const res = await authApi.sendVerificationOtp();
+      Alert.alert('Code Sent', res.message);
+    } catch (err) {
+      Alert.alert(
+        'Failed',
+        err instanceof ApiError ? err.message : 'Unable to send verification code.'
+      );
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const clean = otpCode.trim();
+    if (!/^\d{6}$/.test(clean)) {
+      Alert.alert('Invalid Code', 'Please enter the 6-digit verification code.');
+      return;
+    }
+    setOtpVerifying(true);
+    try {
+      const updated = await authApi.verifyEmailOtp(clean);
+      setUser(updated);
+      setOtpCode('');
+      Alert.alert('Verified', 'Your email address has been verified.');
+    } catch (err) {
+      Alert.alert(
+        'Verification Failed',
+        err instanceof ApiError ? err.message : 'Invalid or expired verification code.'
+      );
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
 
   const handleUpdatePassword = async () => {
     if (user?.has_password !== false && !currentPassword) {
@@ -285,18 +343,36 @@ export default function PersonalSettingsScreen() {
           ]}
         >
           <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Account Profile</Text>
-          <Text style={[styles.label, { color: theme.textSecondary }]}>Email</Text>
-          <Text
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text style={[styles.label, { color: theme.textSecondary }]}>Email</Text>
+            <Text
+              style={{
+                fontSize: 11,
+                fontWeight: '700',
+                color: user?.is_email_verified ? theme.success : theme.warning,
+              }}
+            >
+              {user?.is_email_verified ? 'Verified' : 'Verification Required'}
+            </Text>
+          </View>
+          <TextInput
             style={[
-              styles.readonly,
+              styles.input,
               {
-                color: theme.textMuted,
-                backgroundColor: theme.surfaceSubtle,
                 borderColor: theme.border,
+                color: theme.textPrimary,
+                backgroundColor: theme.surfaceSubtle,
               },
             ]}
-          >
-            {user?.email ?? '—'}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            placeholder="Email Address"
+            placeholderTextColor={theme.textMuted}
+          />
+          <Text style={[styles.switchSub, { color: theme.textMuted }]}>
+            Changing your email requires automatic OTP re-verification.
           </Text>
 
           <Text style={[styles.label, { color: theme.textSecondary }]}>Full Name</Text>
@@ -342,6 +418,82 @@ export default function PersonalSettingsScreen() {
               <Text style={styles.saveBtnText}>Save Profile</Text>
             )}
           </Pressable>
+
+          {user && !user.is_email_verified && (
+            <View
+              style={{
+                marginTop: spacing[3],
+                padding: spacing[3],
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: theme.border,
+                backgroundColor: theme.surfaceSubtle,
+                gap: spacing[2],
+              }}
+            >
+              <Text style={[styles.switchLabel, { color: theme.textPrimary }]}>
+                Verify Your Email Address
+              </Text>
+              <Text style={[styles.switchSub, { color: theme.textSecondary }]}>
+                Enter the 6-digit OTP sent to {user.email}.
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surface,
+                    letterSpacing: 4,
+                  },
+                ]}
+                value={otpCode}
+                onChangeText={(t) => setOtpCode(t.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="6-digit OTP"
+                placeholderTextColor={theme.textMuted}
+              />
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    { flex: 1, backgroundColor: theme.brand, opacity: otpVerifying ? 0.6 : 1 },
+                  ]}
+                  disabled={otpVerifying}
+                  onPress={() => void handleVerifyOtp()}
+                >
+                  {otpVerifying ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.saveBtnText}>Verify Email</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    {
+                      flex: 1,
+                      backgroundColor: theme.surface,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      opacity: otpSending ? 0.6 : 1,
+                    },
+                  ]}
+                  disabled={otpSending}
+                  onPress={() => void handleSendOtp()}
+                >
+                  {otpSending ? (
+                    <ActivityIndicator color={theme.brand} />
+                  ) : (
+                    <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                      Resend OTP
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* 2. Notification Settings */}
@@ -613,6 +765,218 @@ export default function PersonalSettingsScreen() {
               </Text>
             )}
           </Pressable>
+        </View>
+
+        {/* 5b. Reviewer Passcode */}
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+            Reviewer Passcode
+          </Text>
+          <Text style={[styles.sessionDesc, { color: theme.textSecondary }]}>
+            Your 6-digit reviewer passcode authorizes approve, reject, and change-request actions across all organizations.
+          </Text>
+
+          {resetFlowStep === 'idle' && (
+            <Pressable
+              style={[
+                styles.saveBtn,
+                {
+                  backgroundColor: theme.surfaceSubtle,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+              ]}
+              onPress={() => {
+                setResetFlowStep('verify_password');
+                setResetAccountPw('');
+                setResetNewPasscode('');
+                setResetConfirmPasscode('');
+              }}
+            >
+              <Text style={[styles.saveBtnText, { color: theme.textPrimary }]}>
+                Reset Reviewer Passcode
+              </Text>
+            </Pressable>
+          )}
+
+          {resetFlowStep === 'verify_password' && (
+            <View style={{ gap: spacing[2] }}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Step 1 of 2 — Enter Account Password
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceSubtle,
+                  },
+                ]}
+                secureTextEntry
+                autoCapitalize="none"
+                value={resetAccountPw}
+                onChangeText={setResetAccountPw}
+                placeholder="Account password"
+                placeholderTextColor={theme.textMuted}
+              />
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    { flex: 1, backgroundColor: theme.brand, opacity: resetPasscodeBusy ? 0.65 : 1 },
+                  ]}
+                  disabled={resetPasscodeBusy}
+                  onPress={async () => {
+                    if (!resetAccountPw) {
+                      Alert.alert('Required', 'Please enter your account password.');
+                      return;
+                    }
+                    setResetPasscodeBusy(true);
+                    try {
+                      await usersApi.verifyPasswordForPasscodeReset(resetAccountPw);
+                      setResetFlowStep('new_passcode');
+                    } catch (err) {
+                      Alert.alert(
+                        'Verification Failed',
+                        err instanceof ApiError ? err.message : 'Incorrect account password.'
+                      );
+                    } finally {
+                      setResetPasscodeBusy(false);
+                    }
+                  }}
+                >
+                  {resetPasscodeBusy ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.saveBtnText}>Verify Password</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    {
+                      flex: 1,
+                      backgroundColor: theme.surfaceSubtle,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => setResetFlowStep('idle')}
+                >
+                  <Text style={[styles.saveBtnText, { color: theme.textSecondary }]}>Cancel</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
+
+          {resetFlowStep === 'new_passcode' && (
+            <View style={{ gap: spacing[2] }}>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>
+                Step 2 of 2 — Enter New 6-Digit Reviewer Passcode
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceSubtle,
+                    letterSpacing: 4,
+                  },
+                ]}
+                secureTextEntry
+                keyboardType="number-pad"
+                maxLength={6}
+                value={resetNewPasscode}
+                onChangeText={(t) => setResetNewPasscode(t.replace(/\D/g, '').slice(0, 6))}
+                placeholder="New 6-digit passcode"
+                placeholderTextColor={theme.textMuted}
+              />
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                    backgroundColor: theme.surfaceSubtle,
+                    letterSpacing: 4,
+                  },
+                ]}
+                secureTextEntry
+                keyboardType="number-pad"
+                maxLength={6}
+                value={resetConfirmPasscode}
+                onChangeText={(t) => setResetConfirmPasscode(t.replace(/\D/g, '').slice(0, 6))}
+                placeholder="Confirm 6-digit passcode"
+                placeholderTextColor={theme.textMuted}
+              />
+              <View style={{ flexDirection: 'row', gap: spacing[2] }}>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    { flex: 1, backgroundColor: theme.brand, opacity: resetPasscodeBusy ? 0.65 : 1 },
+                  ]}
+                  disabled={resetPasscodeBusy}
+                  onPress={async () => {
+                    if (!/^\d{6}$/.test(resetNewPasscode)) {
+                      Alert.alert('Invalid Passcode', 'New passcode must be exactly 6 digits.');
+                      return;
+                    }
+                    if (resetNewPasscode !== resetConfirmPasscode) {
+                      Alert.alert('Mismatch', 'Passcodes do not match.');
+                      return;
+                    }
+                    setResetPasscodeBusy(true);
+                    try {
+                      const updated = await usersApi.resetReviewerPasscode(
+                        resetAccountPw,
+                        resetNewPasscode
+                      );
+                      setUser(updated);
+                      setResetFlowStep('idle');
+                      setResetAccountPw('');
+                      setResetNewPasscode('');
+                      setResetConfirmPasscode('');
+                      Alert.alert('Saved', 'Your reviewer passcode has been updated.');
+                    } catch (err) {
+                      Alert.alert(
+                        'Reset Failed',
+                        err instanceof ApiError ? err.message : 'Unable to reset reviewer passcode.'
+                      );
+                    } finally {
+                      setResetPasscodeBusy(false);
+                    }
+                  }}
+                >
+                  {resetPasscodeBusy ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.saveBtnText}>Save New Passcode</Text>
+                  )}
+                </Pressable>
+                <Pressable
+                  style={[
+                    styles.saveBtn,
+                    {
+                      flex: 1,
+                      backgroundColor: theme.surfaceSubtle,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={() => setResetFlowStep('idle')}
+                >
+                  <Text style={[styles.saveBtnText, { color: theme.textSecondary }]}>Cancel</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* 6. Subscription & Upgrade */}

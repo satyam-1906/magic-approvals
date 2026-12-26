@@ -6,7 +6,8 @@ import httpx
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 import jwt
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -23,6 +24,7 @@ from app.core.security import (
     verify_password,
 )
 from app.integrations.resend.service import dispatch_outbox_item, enqueue_email
+from app.modules.auth.otp_service import hash_email_otp, issue_email_verification_otp
 from app.modules.auth.schemas import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -32,10 +34,11 @@ from app.modules.auth.schemas import (
     ResetPasswordRequest,
     TokenPairResponse,
     UserPublic,
+    VerifyEmailOtpRequest,
     VerifyEmailRequest,
 )
 from app.modules.notifications.models import AuditLog
-from app.modules.users.models import AuthToken, User, UserSession
+from app.modules.users.models import AuthToken, EmailVerificationOtp, User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -129,7 +132,7 @@ async def register(
 
     email_norm = payload.email.strip().lower()
 
-    existing = await db.execute(select(User).where(User.email == email_norm))
+    existing = await db.execute(select(User).where(func.lower(User.email) == email_norm))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -146,17 +149,14 @@ async def register(
         tos_accepted_at=datetime.now(timezone.utc),
     )
     db.add(user)
-    await db.flush()
-
-    raw_verify = generate_random_token()
-    db.add(
-        AuthToken(
-            user_id=user.id,
-            purpose="email_verify",
-            token_hash=hash_token(raw_verify),
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
+    try:
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
         )
-    )
 
     session_id = uuid.uuid4()
     refresh_tok, refresh_exp = create_refresh_token(str(user.id), str(session_id))
@@ -171,19 +171,7 @@ async def register(
         )
     )
 
-    settings = get_settings()
-    outbox = await enqueue_email(
-        db,
-        recipient_email=user.email,
-        template_name="email_verify",
-        subject="Verify your Magic Approvals account",
-        payload={
-            "title": "Confirm your email address",
-            "body": f"Welcome to Magic Approvals, {user.full_name}. Verify your email to activate institutional notifications.",
-            "action_url": f"{settings.FRONTEND_URL.rstrip('/')}/verify-email?token={raw_verify}",
-            "action_label": "Verify Email",
-        },
-    )
+    outbox = await issue_email_verification_otp(db, user, user.email)
 
     db.add(
         AuditLog(
@@ -195,7 +183,14 @@ async def register(
         )
     )
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        )
     await db.refresh(user)
     await dispatch_outbox_item(db, outbox)
     await db.commit()
@@ -232,6 +227,71 @@ async def verify_email(payload: VerifyEmailRequest, db: AsyncSession = Depends(g
     record.used_at = now
     await db.commit()
     return {"message": "Email verified successfully"}
+
+
+@router.post("/send-verification-otp")
+async def send_verification_otp(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _rate_limit_auth(request, "send-otp")
+    if current_user.is_email_verified:
+        return {"message": "Email is already verified"}
+    outbox = await issue_email_verification_otp(db, current_user, current_user.email)
+    await db.commit()
+    await dispatch_outbox_item(db, outbox)
+    await db.commit()
+    return {"message": f"Verification code sent to {current_user.email}"}
+
+
+@router.post("/verify-email-otp", response_model=UserPublic)
+async def verify_email_otp(
+    payload: VerifyEmailOtpRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _rate_limit_auth(request, "verify-otp")
+    now = datetime.now(timezone.utc)
+    email_norm = current_user.email.strip().lower()
+
+    res = await db.execute(
+        select(EmailVerificationOtp)
+        .where(
+            EmailVerificationOtp.user_id == current_user.id,
+            EmailVerificationOtp.email == email_norm,
+            EmailVerificationOtp.used_at.is_(None),
+        )
+        .order_by(EmailVerificationOtp.created_at.desc())
+        .limit(1)
+    )
+    record = res.scalar_one_or_none()
+    if (
+        record is None
+        or record.attempts >= 5
+        or record.expires_at.replace(tzinfo=timezone.utc) < now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code is invalid or expired. Please request a new code.",
+        )
+
+    expected_hash = hash_email_otp(str(current_user.id), email_norm, payload.otp)
+    if expected_hash != record.otp_hash:
+        record.attempts += 1
+        await db.commit()
+        remaining = max(0, 5 - record.attempts)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid verification code. {remaining} attempt(s) remaining.",
+        )
+
+    record.used_at = now
+    current_user.is_email_verified = True
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
 
 
 @router.post("/login", response_model=TokenPairResponse)

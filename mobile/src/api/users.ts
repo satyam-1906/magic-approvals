@@ -5,7 +5,7 @@ import { API_BASE_URL, ApiError, apiRequest } from './client';
 
 export const usersApi = {
   getMe: () => apiRequest<User>('/users/me'),
-  updateMe: (body: { full_name?: string; department?: string }) =>
+  updateMe: (body: { full_name?: string; department?: string; email?: string }) =>
     apiRequest<User>('/users/me', {
       method: 'PATCH',
       body: JSON.stringify(body),
@@ -24,6 +24,21 @@ export const usersApi = {
     apiRequest<User>('/users/me/set-password', {
       method: 'POST',
       body: JSON.stringify({ new_password }),
+    }),
+  setReviewerPasscode: (passcode: string) =>
+    apiRequest<User>('/users/me/reviewer-passcode', {
+      method: 'POST',
+      body: JSON.stringify({ passcode }),
+    }),
+  verifyPasswordForPasscodeReset: (password: string) =>
+    apiRequest<{ verified: boolean }>('/users/me/reviewer-passcode/verify-password', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+  resetReviewerPasscode: (password: string, new_passcode: string) =>
+    apiRequest<User>('/users/me/reviewer-passcode/reset', {
+      method: 'POST',
+      body: JSON.stringify({ password, new_passcode }),
     }),
   changePassword: (current_password: string, new_password: string) =>
     apiRequest<User>('/users/me/change-password', {

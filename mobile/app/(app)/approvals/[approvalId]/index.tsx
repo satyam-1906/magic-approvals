@@ -10,12 +10,10 @@ import { organizationsApi } from '../../../../src/api/organizations';
 import { ApprovalStepper } from '../../../../src/components/ApprovalStepper';
 import { ErrorState, LoadingState } from '../../../../src/components/ScreenState';
 import { StatusBadge } from '../../../../src/components/StatusBadge';
-import { VerificationBanner } from '../../../../src/components/VerificationBanner';
 import { useAuthStore } from '../../../../src/store/authStore';
 import { radius, spacing, type ThemeColors } from '../../../../src/theme/tokens';
 import { useThemedStyles } from '../../../../src/theme/useThemedStyles';
 import type { OrganizationMember, WorkflowStep } from '../../../../src/types/models';
-import { verifyDeviceIdentity } from '../../../../src/utils/biometricAuth';
 
 type DecisionAction = 'approve' | 'request-changes' | 'reject';
 
@@ -27,6 +25,7 @@ export default function ApprovalDetailScreen() {
 
   const [decisionModal, setDecisionModal] = useState<DecisionAction | null>(null);
   const [decisionComment, setDecisionComment] = useState('');
+  const [decisionPasscode, setDecisionPasscode] = useState('');
   const [reassignStep, setReassignStep] = useState<WorkflowStep | null>(null);
   const [selectedMember, setSelectedMember] = useState<OrganizationMember | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -61,27 +60,25 @@ export default function ApprovalDetailScreen() {
   };
 
   const decisionMutation = useMutation({
-    mutationFn: async ({ action, comment }: { action: DecisionAction; comment?: string }) => {
-      const label =
-        action === 'approve'
-          ? 'Approve'
-          : action === 'request-changes'
-            ? 'Request Changes on'
-            : 'Reject';
-      const auth = await verifyDeviceIdentity(
-        `Verify with biometrics or device PIN to ${label} ${approval?.request_code ?? 'approval'}`
-      );
-      if (!auth.verified) {
-        throw new Error(auth.error || 'Device verification cancelled.');
-      }
-      if (action === 'approve') return approvalsApi.approve(approvalId!, comment);
-      if (action === 'request-changes') return approvalsApi.requestChanges(approvalId!, comment);
-      return approvalsApi.reject(approvalId!, comment);
+    mutationFn: async ({
+      action,
+      passcode,
+      comment,
+    }: {
+      action: DecisionAction;
+      passcode: string;
+      comment?: string;
+    }) => {
+      if (action === 'approve') return approvalsApi.approve(approvalId!, passcode, comment);
+      if (action === 'request-changes')
+        return approvalsApi.requestChanges(approvalId!, passcode, comment);
+      return approvalsApi.reject(approvalId!, passcode, comment);
     },
     onSuccess: async () => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setDecisionModal(null);
       setDecisionComment('');
+      setDecisionPasscode('');
       refreshAll();
     },
     onError: async (err) => {
@@ -248,7 +245,6 @@ export default function ApprovalDetailScreen() {
           <RefreshControl refreshing={detailQuery.isRefetching} onRefresh={() => detailQuery.refetch()} />
         }
       >
-        <VerificationBanner approvalId={approval.id} />
         {/* Header Overview */}
         <View style={styles.card}>
           <View style={styles.topRow}>
@@ -619,8 +615,24 @@ export default function ApprovalDetailScreen() {
               value={decisionComment}
               onChangeText={setDecisionComment}
             />
+            <TextInput
+              style={[styles.modalInput, { minHeight: 46, marginTop: spacing[2], letterSpacing: 4 }]}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="6-digit reviewer passcode"
+              placeholderTextColor={colors.textMuted}
+              value={decisionPasscode}
+              onChangeText={(t) => setDecisionPasscode(t.replace(/\D/g, '').slice(0, 6))}
+            />
             <View style={styles.modalBtns}>
-              <Pressable style={styles.modalCancel} onPress={() => setDecisionModal(null)}>
+              <Pressable
+                style={styles.modalCancel}
+                onPress={() => {
+                  setDecisionModal(null);
+                  setDecisionPasscode('');
+                }}
+              >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
@@ -638,8 +650,16 @@ export default function ApprovalDetailScreen() {
                     Alert.alert('Comment required', 'Please enter a comment before submitting.');
                     return;
                   }
+                  if (!/^\d{6}$/.test(decisionPasscode)) {
+                    Alert.alert(
+                      'Passcode required',
+                      'Please enter your 6-digit reviewer passcode.'
+                    );
+                    return;
+                  }
                   decisionMutation.mutate({
                     action: decisionModal!,
+                    passcode: decisionPasscode,
                     comment: decisionComment.trim() || undefined,
                   });
                 }}

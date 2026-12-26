@@ -16,8 +16,11 @@ Health & keepalive check is served at `GET /health`.
 
 ## Users & Preferences
 - `GET /api/v1/users/me`, `PATCH /api/v1/users/me`, `POST /api/v1/users/me/avatar`
+- `POST /api/v1/auth/send-verification-otp`, `POST /api/v1/auth/verify-email-otp` — Issue and verify 6-digit email verification OTPs (including automatic re-verification on email change).
 - `POST /api/v1/users/me/set-password` — Set an initial password for OAuth-registered accounts (`has_password`).
-- `GET /api/v1/users/me/notification-preferences`, `PATCH /api/v1/users/me/notification-preferences` — Fine-grained toggles (`invitations`, `approval_changes`, `new_approvals`, `biometric_verification`).
+- `POST /api/v1/users/me/reviewer-passcode` — Set initial 6-digit reviewer passcode (`has_reviewer_passcode`).
+- `POST /api/v1/users/me/reviewer-passcode/verify-password`, `POST /api/v1/users/me/reviewer-passcode/reset` — Verify account password and reset the 6-digit reviewer passcode.
+- `GET /api/v1/users/me/notification-preferences`, `PATCH /api/v1/users/me/notification-preferences` — Fine-grained toggles (`invitations`, `approval_changes`, `new_approvals`).
 
 ## Organizations, Roles, Categories & Invitations
 - `GET /api/v1/organizations`, `POST /api/v1/organizations`
@@ -30,7 +33,7 @@ Health & keepalive check is served at `GET /health`.
 - `GET /api/v1/organizations/invitations/me`, `POST /api/v1/organizations/invitations/{invitation_id}/respond` (`accept` / `reject`), `POST /api/v1/organizations/invitations/{token}/accept`
 - `GET /api/v1/organizations/{org_id}/metrics`
 
-## Approvals, AI Extraction, Verification Challenges & Signatures
+## Approvals, AI Extraction, Reviewer Passcode & Signatures
 - `GET /api/v1/organizations/{org_id}/approvals` (supports `search`, `status`, `sort`, `limit`, `offset`)
 - `POST /api/v1/organizations/{org_id}/approvals`
 - `POST /api/v1/approvals/extract-document` — Gemini VLM document extraction (`gemini-3.8-flash-lite` -> `3.5` -> `3.1`) returning structured event metadata and categorized requirements.
@@ -38,9 +41,7 @@ Health & keepalive check is served at `GET /health`.
 - `POST /api/v1/approvals/{approval_id}/submit`, `/resubmit`
 - `POST /api/v1/approvals/{approval_id}/cancel` — Owner cancellation (requires `reason` when cancelling an approved/locked request; notifies all linked users).
 - `PUT /api/v1/approvals/{approval_id}/workflow`
-- `POST /api/v1/approvals/{approval_id}/approve`, `/reject`, `/request-changes`, `/reassign` (decision endpoints restricted to current stage reviewer)
-- `POST /api/v1/approvals/{approval_id}/verification-challenges` — Create a mobile biometric/passcode verification challenge for a web decision.
-- `GET /api/v1/approvals/verification-challenges/me`, `GET /api/v1/approvals/verification-challenges/{challenge_id}`, `POST /api/v1/approvals/verification-challenges/{challenge_id}/complete`, `POST /api/v1/approvals/verification-challenges/{challenge_id}/cancel`
+- `POST /api/v1/approvals/{approval_id}/approve`, `/reject`, `/request-changes`, `/reassign` (decision endpoints restricted to current stage reviewer and require valid 6-digit `passcode`)
 - `POST /api/v1/approvals/{approval_id}/requirements`, `PATCH /api/v1/approvals/{approval_id}/requirements/{req_id}` (owner-only; locked once `approved`)
 - `POST /api/v1/approvals/{approval_id}/comments`
 - `POST /api/v1/approvals/{approval_id}/documents` (triggers non-overwriting Gemini VLM autofill), `GET /api/v1/approvals/{approval_id}/documents/{doc_id}/download`

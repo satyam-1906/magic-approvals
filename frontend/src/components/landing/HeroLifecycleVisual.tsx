@@ -51,7 +51,7 @@ const STAGES: Array<{
     step: '03',
     label: 'Approved',
     actor: 'Dean of Student Affairs',
-    meta: 'Biometric challenge passed · RSA-PSS sealed',
+    meta: 'Reviewer passcode verified · RSA-PSS sealed',
     badge: 'Signed & Locked',
     accent: '#16845B',
     softBg: '#E8F6EF',
@@ -216,7 +216,7 @@ export function HeroLifecycleVisual({ heroCanvas }: HeroLifecycleVisualProps) {
               </div>
               <div className="mt-1.5 flex items-center gap-2 text-xs font-medium text-[var(--ink)]">
                 <Fingerprint size={15} className="text-[var(--brand)]" />
-                <span>Mobile Biometric + RSA-PSS</span>
+                <span>Reviewer Passcode + RSA-PSS</span>
               </div>
               <p className="mt-1 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
                 AES-256-GCM encrypted dossier ready for PDF export.

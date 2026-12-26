@@ -53,6 +53,31 @@ def _sync_missing_columns(sync_conn) -> None:
             sync_conn.execute(text(stmt))
 
 
+def _sync_startup_migrations(sync_conn) -> None:
+    """
+    Apply idempotent startup schema/index migrations for features added after
+    initial table creation (e.g., case-insensitive email uniqueness, new columns).
+    """
+    dialect = sync_conn.dialect.name
+    try:
+        if dialect == "postgresql":
+            sync_conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_lower_unique "
+                    "ON users (LOWER(email))"
+                )
+            )
+        else:
+            sync_conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_email_lower_unique "
+                    "ON users (LOWER(email))"
+                )
+            )
+    except Exception as exc:
+        logger.warning("Skipping ix_users_email_lower_unique creation: %s", exc)
+
+
 async def init_db_tables() -> None:
     """
     Create any missing database tables and add any missing columns non-destructively
@@ -62,6 +87,7 @@ async def init_db_tables() -> None:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
             await conn.run_sync(_sync_missing_columns)
+            await conn.run_sync(_sync_startup_migrations)
         logger.info(
             "Database schema verified/migrated (%d tables)",
             len(Base.metadata.tables),

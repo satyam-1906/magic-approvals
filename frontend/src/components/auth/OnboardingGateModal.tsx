@@ -21,12 +21,18 @@ export function OnboardingGateModal() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
 
+  const [passcode, setPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [passcodeSaving, setPasscodeSaving] = useState(false);
+  const [passcodeError, setPasscodeError] = useState('');
+
   if (!user) return null;
 
   const needsDob = !user.date_of_birth;
   const needsPassword = !needsDob && user.has_password === false;
+  const needsPasscode = !needsDob && !needsPassword && user.has_reviewer_passcode === false;
 
-  if (!needsDob && !needsPassword) return null;
+  if (!needsDob && !needsPassword && !needsPasscode) return null;
 
   return (
     <div
@@ -171,7 +177,7 @@ export function OnboardingGateModal() {
               </>
             )}
           </>
-        ) : (
+        ) : needsPassword ? (
           <>
             <div>
               <h2 id="onboarding-gate-title" className="text-base font-semibold">
@@ -269,6 +275,99 @@ export function OnboardingGateModal() {
                     <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
                   )}
                   <span>{pwSaving ? 'Saving...' : 'Set Password & Continue'}</span>
+                </button>
+              </div>
+            </form>
+          </>
+        ) : (
+          <>
+            <div>
+              <h2 id="onboarding-gate-title" className="text-base font-semibold">
+                Set Your 6-Digit Reviewer Passcode
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                This 6-digit passcode is hashed and stored securely. You will be asked for it whenever you approve, reject, or request changes on any approval across all organizations.
+              </p>
+            </div>
+
+            {passcodeError && <InlineError message={passcodeError} />}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPasscodeError('');
+                if (!/^\d{6}$/.test(passcode)) {
+                  setPasscodeError('Passcode must be exactly 6 digits.');
+                  return;
+                }
+                if (passcode !== confirmPasscode) {
+                  setPasscodeError('Passcodes do not match.');
+                  return;
+                }
+                setPasscodeSaving(true);
+                try {
+                  const updated = await api.users.setReviewerPasscode(passcode);
+                  setUser(updated);
+                  setPasscode('');
+                  setConfirmPasscode('');
+                } catch (err) {
+                  setPasscodeError(
+                    err instanceof ApiError ? err.message : 'Unable to save reviewer passcode.'
+                  );
+                } finally {
+                  setPasscodeSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label
+                  htmlFor="onboarding-passcode"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  6-Digit Reviewer Passcode
+                </label>
+                <input
+                  id="onboarding-passcode"
+                  type="password"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="••••••"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm tracking-widest tabular-nums text-[var(--ink)]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="onboarding-confirm-passcode"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Confirm 6-Digit Passcode
+                </label>
+                <input
+                  id="onboarding-confirm-passcode"
+                  type="password"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  value={confirmPasscode}
+                  onChange={(e) => setConfirmPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="••••••"
+                  className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm tracking-widest tabular-nums text-[var(--ink)]"
+                />
+              </div>
+              <div className="flex items-center justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={passcodeSaving || passcode.length !== 6}
+                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                >
+                  {passcodeSaving && (
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  )}
+                  <span>{passcodeSaving ? 'Saving...' : 'Save Passcode & Continue'}</span>
                 </button>
               </div>
             </form>

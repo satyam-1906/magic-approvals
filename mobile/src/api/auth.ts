@@ -40,6 +40,17 @@ export const authApi = {
       false
     ),
 
+  sendVerificationOtp: () =>
+    apiRequest<{ message: string }>('/auth/send-verification-otp', {
+      method: 'POST',
+    }),
+
+  verifyEmailOtp: (otp: string) =>
+    apiRequest<import('../types/models').User>('/auth/verify-email-otp', {
+      method: 'POST',
+      body: JSON.stringify({ otp }),
+    }),
+
   forgotPassword: (email: string) =>
     apiRequest<{ message: string }>(
       '/auth/forgot-password',

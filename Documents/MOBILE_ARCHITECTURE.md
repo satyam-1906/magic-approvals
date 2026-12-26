@@ -39,11 +39,11 @@ mobile/
 ├── assets/                            # Adaptive app icons (MagicApprovalsLogo.png on #F5F7FA), splash & checkmark icons
 └── src/
     ├── api/                           # Domain API modules + single-flight 401 refresh client
-    ├── components/                    # BrandMark, StatusBadge, ApprovalStepper, CustomDatePicker, InvitationsModal, VerificationBanner, ScreenState
+    ├── components/                    # BrandMark, StatusBadge, ApprovalStepper, CustomDatePicker, InvitationsModal, AnimatedSwitch, ScreenState
     ├── hooks/                         # Push notification registration & foreground suppression (AppState)
     ├── store/                         # Zustand stores (useAuthStore + Expo SecureStore, useThemeStore)
     ├── theme/                         # Light & Dark theme design tokens (DESIGN.md)
-    ├── utils/                         # Biometric/PIN device authentication (expo-local-authentication)
+    ├── utils/                         # Shared formatting, calendar date helpers, and validation utilities
     └── types/                         # Shared TypeScript interfaces for /api/v1 schemas
 ```
 
@@ -51,6 +51,6 @@ mobile/
 - **Server State**: Managed with `@tanstack/react-query` (`staleTime: 30s`, `retry: 1`) for caching, pull-to-refresh, and mutation-driven cache invalidation.
 - **Session & Theme State**: Managed with `zustand` (`useAuthStore` backed by `expo-secure-store` for `ma_access_token`, `ma_refresh_token`, and `ma_active_org_id`; `useThemeStore` for Light/Dark mode).
 
-## Push Notifications & Biometric Verification
+## Push Notifications & Reviewer Passcode Verification
 - **Expo / FCM Push Notifications**: `expo-notifications` registers the device's Expo Push Token with `POST /api/v1/notifications/device-token` and configures Android notification channels (`default`) and `POST_NOTIFICATIONS` permission. Foreground push banners are suppressed when `AppState.currentState === 'active'` so alerts only fire when the app is backgrounded or closed.
-- **Biometric / Device Passcode Verification**: Formal approval decisions (`approve`, `reject`, `request-changes`)—whether initiated directly on Mobile or requested from Web via `DecisionVerificationChallenge`—require `expo-local-authentication` (Face ID / Fingerprint / Pattern / PIN) before calling the backend.
+- **6-Digit Reviewer Passcode Verification**: Formal approval decisions (`approve`, `reject`, `request-changes`) require entering the reviewer's 6-digit passcode, which is verified against its Argon2id hash on the backend before recording the decision and RSA-PSS signature.

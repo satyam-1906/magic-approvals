@@ -32,6 +32,7 @@ export interface User {
   is_email_verified: boolean;
   has_password?: boolean;
   has_signature_image?: boolean;
+  has_reviewer_passcode?: boolean;
   date_of_birth?: string | null;
   created_at?: string;
 }

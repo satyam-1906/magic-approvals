@@ -39,11 +39,17 @@ export function OnboardingGateModal() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
 
+  const [passcode, setPasscode] = useState('');
+  const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [passcodeSaving, setPasscodeSaving] = useState(false);
+  const [passcodeError, setPasscodeError] = useState<string | null>(null);
+
   if (!user) return null;
 
   const needsDob = !user.date_of_birth;
   const needsPassword = !needsDob && user.has_password === false;
-  const visible = needsDob || needsPassword;
+  const needsPasscode = !needsDob && !needsPassword && user.has_reviewer_passcode === false;
+  const visible = needsDob || needsPassword || needsPasscode;
 
   if (!visible) return null;
 
@@ -117,6 +123,31 @@ export function OnboardingGateModal() {
       );
     } finally {
       setPwSaving(false);
+    }
+  };
+
+  const handleSubmitPasscode = async () => {
+    setPasscodeError(null);
+    if (!/^\d{6}$/.test(passcode)) {
+      setPasscodeError('Passcode must be exactly 6 digits.');
+      return;
+    }
+    if (passcode !== confirmPasscode) {
+      setPasscodeError('Passcodes do not match.');
+      return;
+    }
+    setPasscodeSaving(true);
+    try {
+      const updated = await usersApi.setReviewerPasscode(passcode);
+      setUser(updated);
+      setPasscode('');
+      setConfirmPasscode('');
+    } catch (err) {
+      setPasscodeError(
+        err instanceof ApiError ? err.message : 'Unable to save reviewer passcode.'
+      );
+    } finally {
+      setPasscodeSaving(false);
     }
   };
 
@@ -229,7 +260,7 @@ export function OnboardingGateModal() {
                   </Pressable>
                 </View>
               </>
-            ) : (
+            ) : needsPassword ? (
               <>
                 <Text style={[styles.title, { color: theme.textPrimary }]}>
                   Set a Password to Continue
@@ -320,6 +351,105 @@ export function OnboardingGateModal() {
                       <ActivityIndicator color="#FFFFFF" />
                     ) : (
                       <Text style={styles.primaryText}>Set Password</Text>
+                    )}
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.title, { color: theme.textPrimary }]}>
+                  Set Your 6-Digit Reviewer Passcode
+                </Text>
+                <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+                  This 6-digit code is hashed and stored securely. You will enter it whenever you approve, reject, or request changes on any approval across all organizations.
+                </Text>
+
+                {passcodeError && (
+                  <View
+                    style={[
+                      styles.errorBox,
+                      { backgroundColor: theme.dangerBg, borderColor: theme.danger },
+                    ]}
+                  >
+                    <Text style={[styles.errorText, { color: theme.danger }]}>
+                      {passcodeError}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    6-Digit Reviewer Passcode
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        borderColor: theme.border,
+                        color: theme.textPrimary,
+                        backgroundColor: theme.surfaceSubtle,
+                        letterSpacing: 4,
+                      },
+                    ]}
+                    secureTextEntry
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    value={passcode}
+                    onChangeText={(t) => setPasscode(t.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    placeholderTextColor={theme.textMuted}
+                  />
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>
+                    Confirm 6-Digit Passcode
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        borderColor: theme.border,
+                        color: theme.textPrimary,
+                        backgroundColor: theme.surfaceSubtle,
+                        letterSpacing: 4,
+                      },
+                    ]}
+                    secureTextEntry
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    value={confirmPasscode}
+                    onChangeText={(t) => setConfirmPasscode(t.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="••••••"
+                    placeholderTextColor={theme.textMuted}
+                  />
+                </View>
+
+                <View style={styles.actions}>
+                  <Pressable
+                    style={[
+                      styles.secondaryBtn,
+                      { borderColor: theme.border, backgroundColor: theme.surfaceSubtle },
+                    ]}
+                    disabled={passcodeSaving}
+                    onPress={() => void handleSignOut()}
+                  >
+                    <Text style={[styles.secondaryText, { color: theme.textSecondary }]}>
+                      Sign Out
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={[
+                      styles.primaryBtn,
+                      { backgroundColor: theme.brand, opacity: passcodeSaving ? 0.65 : 1 },
+                    ]}
+                    disabled={passcodeSaving}
+                    onPress={() => void handleSubmitPasscode()}
+                  >
+                    {passcodeSaving ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.primaryText}>Save Passcode</Text>
                     )}
                   </Pressable>
                 </View>

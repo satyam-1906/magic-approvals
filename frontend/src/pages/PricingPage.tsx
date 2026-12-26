@@ -129,7 +129,7 @@ export function PricingPage() {
             Simple, Transparent Institutional Pricing
           </h1>
           <p className="text-sm text-[var(--ink-secondary)]">
-            Every tier includes full access to AI document extraction, RSA-PSS digital signatures, mobile biometric verification, PDF exports, and shared calendars. Plans only scale workspace capacity.
+            Every tier includes full access to AI document extraction, RSA-PSS digital signatures, 6-digit reviewer passcode verification, PDF exports, and shared calendars. Plans only scale workspace capacity.
           </p>
         </div>
 

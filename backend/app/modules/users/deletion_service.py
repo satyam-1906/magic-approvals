@@ -289,6 +289,7 @@ async def request_account_deletion(
     user.department = ""
     user.avatar_url = None
     user.signature_image_key = None
+    user.reviewer_passcode_hash = None
     user.password_hash = ""
     user.has_password = False
     user.is_email_verified = False

@@ -40,6 +40,7 @@ class ApprovalUpdateRequest(BaseModel):
 
 class DecisionRequest(BaseModel):
     comment: Optional[str] = Field(default=None, max_length=2000)
+    passcode: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
 class CancelApprovalRequest(BaseModel):

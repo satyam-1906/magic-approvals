@@ -6,9 +6,9 @@
 - Access tokens, refresh tokens, and PII are never logged to the console.
 - On logout, the mobile client unregisters the device push token (`DELETE /api/v1/notifications/device-token`) and invokes `POST /api/v1/auth/logout` to revoke the refresh session on the backend before clearing local SecureStore keys.
 
-## Device Biometric & Passcode Verification
-- All approval decisions (`approve`, `reject`, `request-changes`) executed on mobile—and all remote `DecisionVerificationChallenge` prompts initiated from the web app—require local OS authentication via `expo-local-authentication` (`authenticateAsync` supporting biometrics, pattern, or device PIN/passcode).
-- Decisions are only submitted to `/api/v1` after local verification succeeds; if verification fails or is cancelled, no backend state changes.
+## 6-Digit Reviewer Passcode Verification
+- All approval decisions (`approve`, `reject`, `request-changes`) executed on mobile require the reviewer's 6-digit passcode, which is verified against its Argon2id hash on the backend before recording the decision and generating the RSA-PSS signature.
+- Passcode reset in Personal Settings requires verifying the user's account password first.
 
 ## Document Confidentiality
 - No AWS S3 credentials or decryption keys are embedded in the mobile bundle.

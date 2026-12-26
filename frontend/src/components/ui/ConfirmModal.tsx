@@ -8,10 +8,11 @@ interface ConfirmModalProps {
   confirmLabel: string;
   tone?: 'brand' | 'warning' | 'danger';
   requireComment?: boolean;
+  requirePasscode?: boolean;
   commentLabel?: string;
   commentPlaceholder?: string;
   onCancel: () => void;
-  onConfirm: (comment: string) => Promise<void> | void;
+  onConfirm: (comment: string, passcode?: string) => Promise<void> | void;
 }
 
 export function ConfirmModal({
@@ -21,18 +22,21 @@ export function ConfirmModal({
   confirmLabel,
   tone = 'brand',
   requireComment = false,
+  requirePasscode = false,
   commentLabel = 'Decision note',
   commentPlaceholder = 'Add context for the organizer and downstream reviewers...',
   onCancel,
   onConfirm,
 }: ConfirmModalProps) {
   const [comment, setComment] = useState('');
+  const [passcode, setPasscode] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setComment('');
+      setPasscode('');
       setError('');
       setSubmitting(false);
       return;
@@ -52,9 +56,16 @@ export function ConfirmModal({
       setError('Please provide a brief reason before confirming this decision.');
       return;
     }
+    if (requirePasscode && !/^\d{6}$/.test(passcode)) {
+      setError('Please enter your 6-digit reviewer passcode.');
+      return;
+    }
+    setError('');
     setSubmitting(true);
     try {
-      await onConfirm(comment);
+      await onConfirm(comment, requirePasscode ? passcode : undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to complete action.');
     } finally {
       setSubmitting(false);
     }
@@ -117,6 +128,30 @@ export function ConfirmModal({
               <p className="mt-1.5 text-xs text-[var(--danger)]">{error}</p>
             )}
           </div>
+
+          {requirePasscode && (
+            <div>
+              <label
+                htmlFor="reviewer-passcode-input"
+                className="block text-xs font-medium text-[var(--ink-secondary)] mb-1.5"
+              >
+                6-Digit Reviewer Passcode (required)
+              </label>
+              <input
+                id="reviewer-passcode-input"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={passcode}
+                onChange={(e) => {
+                  setPasscode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (error) setError('');
+                }}
+                placeholder="Enter 6-digit passcode"
+                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm tracking-widest tabular-nums text-[var(--ink)] placeholder:text-[var(--ink-muted)] placeholder:tracking-normal focus:border-[var(--brand)] focus:outline-none"
+              />
+            </div>
+          )}
 
           <div className="rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
             This action is validated by the backend, recorded in the immutable audit log, and signed with RSA-PSS when approved.

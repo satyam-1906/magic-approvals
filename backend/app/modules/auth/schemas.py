@@ -27,6 +27,10 @@ class VerifyEmailRequest(BaseModel):
     token: str
 
 
+class VerifyEmailOtpRequest(BaseModel):
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
@@ -50,12 +54,18 @@ class UserPublic(BaseModel):
     has_password: bool = True
     date_of_birth: Optional[date] = None
     signature_image_key: Optional[str] = Field(default=None, exclude=True)
+    reviewer_passcode_hash: Optional[str] = Field(default=None, exclude=True)
     created_at: datetime
 
     @computed_field
     @property
     def has_signature_image(self) -> bool:
         return bool(self.signature_image_key)
+
+    @computed_field
+    @property
+    def has_reviewer_passcode(self) -> bool:
+        return bool(self.reviewer_passcode_hash)
 
     model_config = {"from_attributes": True}
 

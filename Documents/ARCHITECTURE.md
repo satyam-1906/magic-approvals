@@ -4,7 +4,7 @@
 Magic Approvals is a modular, API-first institutional approval workflow platform.
 
 - **Frontend (`frontend/`)**: React 19 + TypeScript + Vite + Tailwind CSS v4 SPA communicating with the backend over `/api/v1` (with 30-day `HttpOnly` refresh cookies, Web Google OAuth, CustomDatePicker, and Gemini VLM autofill).
-- **Mobile (`mobile/`)**: Native React Native + Expo (SDK 52) + TypeScript + Expo Router iOS/Android app consuming the same `/api/v1` backend with `Expo SecureStore` token management, `expo-local-authentication` biometric/PIN verification, Expo Push Notifications (FCM), and Light/Dark theming (see [MOBILE_ARCHITECTURE.md](./MOBILE_ARCHITECTURE.md)).
+- **Mobile (`mobile/`)**: Native React Native + Expo (SDK 52) + TypeScript + Expo Router iOS/Android app consuming the same `/api/v1` backend with `Expo SecureStore` token management, 6-digit reviewer passcode decision verification, Expo Push Notifications (FCM), and Light/Dark theming (see [MOBILE_ARCHITECTURE.md](./MOBILE_ARCHITECTURE.md)).
 - **Backend (`backend/`)**: Python FastAPI modular monolith with clean separation between HTTP routers, business services, SQLAlchemy 2.0 async models, startup schema auto-migration (`db_init.py`), a 10-minute `/health` keepalive task, and external service adapters.
 - **Database**: Supabase-hosted PostgreSQL via `asyncpg` + SQLAlchemy 2.0 + Alembic migrations + non-destructive startup schema verification (`init_db_tables`), with SQLite `aiosqlite` support for isolated local tests.
 - **Cache**: Redis (`redis.asyncio`, `rediss://` TLS supported) for metrics caching and auth rate-limiting, with graceful fail-open fallback.

@@ -797,9 +797,15 @@ export function PersonalSettingsPage() {
     useAppState();
   const [fullName, setFullName] = useState(user?.full_name ?? '');
   const [department, setDepartment] = useState(user?.department ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpMessage, setOtpMessage] = useState('');
+  const [otpError, setOtpError] = useState('');
 
   const [checkingDelete, setCheckingDelete] = useState(false);
   const [soloAdminOrgs, setSoloAdminOrgs] = useState<
@@ -822,6 +828,14 @@ export function PersonalSettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwError, setPwError] = useState('');
   const [pwSaved, setPwSaved] = useState(false);
+
+  const [resetFlowStep, setResetFlowStep] = useState<'idle' | 'verify_password' | 'new_passcode'>('idle');
+  const [resetAccountPw, setResetAccountPw] = useState('');
+  const [resetNewPasscode, setResetNewPasscode] = useState('');
+  const [resetConfirmPasscode, setResetConfirmPasscode] = useState('');
+  const [resetPasscodeBusy, setResetPasscodeBusy] = useState(false);
+  const [resetPasscodeError, setResetPasscodeError] = useState('');
+  const [resetPasscodeSuccess, setResetPasscodeSuccess] = useState('');
 
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
   const [usage, setUsage] = useState<AccountUsage | null>(null);
@@ -881,18 +895,62 @@ export function PersonalSettingsPage() {
     e.preventDefault();
     setSaving(true);
     setError('');
+    setOtpMessage('');
+    setOtpError('');
     try {
+      const trimmedEmail = email.trim().toLowerCase();
+      const emailChanged = Boolean(trimmedEmail && trimmedEmail !== user?.email?.toLowerCase());
       const updated = await api.users.updateMe({
         full_name: fullName.trim(),
         department: department.trim(),
+        ...(emailChanged ? { email: trimmedEmail } : {}),
       });
       setUser(updated);
+      setEmail(updated.email);
       setSaved(true);
+      if (emailChanged) {
+        setOtpMessage(`A 6-digit verification code was sent to ${updated.email}.`);
+      }
       setTimeout(() => setSaved(false), 2500);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update profile.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendOtp = async () => {
+    setOtpSending(true);
+    setOtpError('');
+    setOtpMessage('');
+    try {
+      const res = await api.auth.sendVerificationOtp();
+      setOtpMessage(res.message);
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Unable to send verification code.');
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    const clean = otpCode.trim();
+    if (!/^\d{6}$/.test(clean)) {
+      setOtpError('Please enter the 6-digit verification code.');
+      return;
+    }
+    setOtpVerifying(true);
+    setOtpError('');
+    setOtpMessage('');
+    try {
+      const updated = await api.auth.verifyEmailOtp(clean);
+      setUser(updated);
+      setOtpCode('');
+      setOtpMessage('Email verified successfully.');
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : 'Invalid verification code.');
+    } finally {
+      setOtpVerifying(false);
     }
   };
 
@@ -983,8 +1041,17 @@ export function PersonalSettingsPage() {
               <div className="text-sm font-semibold text-[var(--ink)]">
                 {user?.full_name}
               </div>
-              <div className="text-xs text-[var(--ink-secondary)]">
-                {user?.email}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                <span>{user?.email}</span>
+                <span
+                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    user?.is_email_verified
+                      ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                      : 'bg-[var(--warning-soft)] text-[var(--warning)]'
+                  }`}
+                >
+                  {user?.is_email_verified ? 'Verified' : 'Verification Required'}
+                </span>
               </div>
             </div>
           </div>
@@ -992,6 +1059,24 @@ export function PersonalSettingsPage() {
           {error && <InlineError message={error} />}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="prof-email"
+                className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+              >
+                Email Address
+              </label>
+              <input
+                id="prof-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+              />
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                Changing your email address requires automatic OTP re-verification.
+              </p>
+            </div>
             <div>
               <label
                 htmlFor="prof-name"
@@ -1041,6 +1126,53 @@ export function PersonalSettingsPage() {
               {saving ? 'Saving...' : 'Save Profile'}
             </button>
           </div>
+
+          {user && !user.is_email_verified && (
+            <div className="mt-4 rounded-xl border border-[var(--warning)]/35 bg-[var(--warning-soft)]/50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-[var(--ink)]">
+                    Verify Your Email Address
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-secondary)]">
+                    Enter the 6-digit OTP sent to <strong>{user.email}</strong>.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={otpSending}
+                  onClick={() => void handleSendOtp()}
+                  className="h-8 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:border-[var(--brand)] disabled:opacity-60"
+                >
+                  {otpSending ? 'Sending...' : 'Send / Resend OTP'}
+                </button>
+              </div>
+              {otpError && <InlineError message={otpError} />}
+              {otpMessage && (
+                <div className="text-xs font-medium text-[var(--success)]">{otpMessage}</div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Enter 6-digit OTP"
+                  aria-label="6-digit email verification OTP"
+                  className="h-9 w-44 rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm tracking-widest tabular-nums text-[var(--ink)]"
+                />
+                <button
+                  type="button"
+                  disabled={otpVerifying || otpCode.length !== 6}
+                  onClick={() => void handleVerifyOtp()}
+                  className="h-9 rounded-lg bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                >
+                  {otpVerifying ? 'Verifying...' : 'Verify Email'}
+                </button>
+              </div>
+            </div>
+          )}
         </form>
 
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
@@ -1399,6 +1531,205 @@ export function PersonalSettingsPage() {
               </button>
             </div>
           </form>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Reviewer Passcode
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                Your 6-digit reviewer passcode authorizes approve, reject, and change-request decisions before RSA-PSS signing.
+              </p>
+            </div>
+            {resetFlowStep === 'idle' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setResetFlowStep('verify_password');
+                  setResetAccountPw('');
+                  setResetNewPasscode('');
+                  setResetConfirmPasscode('');
+                  setResetPasscodeError('');
+                  setResetPasscodeSuccess('');
+                }}
+                className="h-9 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--brand)] transition"
+              >
+                Reset Reviewer Passcode
+              </button>
+            )}
+          </div>
+
+          {resetPasscodeSuccess && (
+            <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--success)]">
+              <Check size={14} weight="bold" />
+              <span>{resetPasscodeSuccess}</span>
+            </div>
+          )}
+
+          {resetFlowStep === 'verify_password' && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setResetPasscodeError('');
+                if (!resetAccountPw) {
+                  setResetPasscodeError('Please enter your account password.');
+                  return;
+                }
+                setResetPasscodeBusy(true);
+                try {
+                  await api.users.verifyPasswordForPasscodeReset(resetAccountPw);
+                  setResetFlowStep('new_passcode');
+                } catch (err) {
+                  setResetPasscodeError(
+                    err instanceof Error ? err.message : 'Incorrect account password.'
+                  );
+                } finally {
+                  setResetPasscodeBusy(false);
+                }
+              }}
+              className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4 space-y-3"
+            >
+              <div className="text-xs font-semibold text-[var(--ink)]">
+                Step 1 of 2 — Verify Your Account Password
+              </div>
+              {resetPasscodeError && <InlineError message={resetPasscodeError} />}
+              <div>
+                <label
+                  htmlFor="reset-passcode-pw"
+                  className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                >
+                  Account Password
+                </label>
+                <input
+                  id="reset-passcode-pw"
+                  type="password"
+                  required
+                  value={resetAccountPw}
+                  onChange={(e) => setResetAccountPw(e.target.value)}
+                  placeholder="Enter your account password"
+                  className="h-10 w-full max-w-sm rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={resetPasscodeBusy}
+                  className="h-9 rounded-xl bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                >
+                  {resetPasscodeBusy ? 'Verifying...' : 'Verify Password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetFlowStep('idle')}
+                  className="h-9 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink-secondary)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {resetFlowStep === 'new_passcode' && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setResetPasscodeError('');
+                if (!/^\d{6}$/.test(resetNewPasscode)) {
+                  setResetPasscodeError('New passcode must be exactly 6 digits.');
+                  return;
+                }
+                if (resetNewPasscode !== resetConfirmPasscode) {
+                  setResetPasscodeError('Passcodes do not match.');
+                  return;
+                }
+                setResetPasscodeBusy(true);
+                try {
+                  const updated = await api.users.resetReviewerPasscode(
+                    resetAccountPw,
+                    resetNewPasscode
+                  );
+                  setUser(updated);
+                  setResetFlowStep('idle');
+                  setResetAccountPw('');
+                  setResetNewPasscode('');
+                  setResetConfirmPasscode('');
+                  setResetPasscodeSuccess('Reviewer passcode updated successfully.');
+                } catch (err) {
+                  setResetPasscodeError(
+                    err instanceof Error ? err.message : 'Unable to reset reviewer passcode.'
+                  );
+                } finally {
+                  setResetPasscodeBusy(false);
+                }
+              }}
+              className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-4 space-y-3"
+            >
+              <div className="text-xs font-semibold text-[var(--ink)]">
+                Step 2 of 2 — Enter New 6-Digit Reviewer Passcode
+              </div>
+              {resetPasscodeError && <InlineError message={resetPasscodeError} />}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-lg">
+                <div>
+                  <label
+                    htmlFor="reset-new-passcode"
+                    className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                  >
+                    New 6-Digit Passcode
+                  </label>
+                  <input
+                    id="reset-new-passcode"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={resetNewPasscode}
+                    onChange={(e) =>
+                      setResetNewPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder="••••••"
+                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm tracking-widest tabular-nums text-[var(--ink)]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="reset-confirm-passcode"
+                    className="block text-xs font-medium text-[var(--ink-secondary)] mb-1"
+                  >
+                    Confirm 6-Digit Passcode
+                  </label>
+                  <input
+                    id="reset-confirm-passcode"
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={resetConfirmPasscode}
+                    onChange={(e) =>
+                      setResetConfirmPasscode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                    }
+                    placeholder="••••••"
+                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm tracking-widest tabular-nums text-[var(--ink)]"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={resetPasscodeBusy || resetNewPasscode.length !== 6}
+                  className="h-9 rounded-xl bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                >
+                  {resetPasscodeBusy ? 'Saving...' : 'Save New Passcode'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetFlowStep('idle')}
+                  className="h-9 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink-secondary)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
         </section>
 
         <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)]">

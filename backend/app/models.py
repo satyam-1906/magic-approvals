@@ -3,6 +3,7 @@ from app.core.database import Base  # noqa: F401
 from app.modules.users.models import (  # noqa: F401
     AuthToken,
     DevicePushToken,
+    EmailVerificationOtp,
     LegalRetentionRecord,
     User,
     UserSession,

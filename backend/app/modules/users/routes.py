@@ -3,8 +3,9 @@ from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from PIL import Image
-from pydantic import BaseModel, Field
-from sqlalchemy import delete, func
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -13,6 +14,8 @@ from app.core.permissions import get_current_user
 from app.core.security import hash_password, verify_password
 from app.integrations.aws_s3.service import get_storage_backend
 from app.integrations.cloudinary.service import upload_public_media
+from app.integrations.resend.service import dispatch_outbox_item
+from app.modules.auth.otp_service import issue_email_verification_otp
 from app.modules.auth.schemas import UserPublic
 from app.modules.notifications.models import Notification, NotificationOutbox
 from app.modules.notifications.push_service import resolve_notification_prefs
@@ -29,6 +32,7 @@ router = APIRouter(prefix="/users", tags=["Users"])
 class UpdateProfileRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=160)
     department: str | None = Field(default=None, max_length=160)
+    email: EmailStr | None = None
 
 
 class NotificationPreferencesOut(BaseModel):
@@ -52,6 +56,19 @@ class SetPasswordRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+class SetReviewerPasscodeRequest(BaseModel):
+    passcode: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class VerifyPasswordForPasscodeResetRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ResetReviewerPasscodeRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    new_passcode: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
 class CompleteDobRequest(BaseModel):
@@ -95,6 +112,63 @@ async def get_me(current_user: User = Depends(get_current_user)):
     return UserPublic.model_validate(current_user)
 
 
+@router.post("/me/reviewer-passcode", response_model=UserPublic)
+async def set_initial_reviewer_passcode(
+    payload: SetReviewerPasscodeRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if current_user.reviewer_passcode_hash:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Reviewer passcode is already set. Use reset passcode instead.",
+        )
+    current_user.reviewer_passcode_hash = hash_password(payload.passcode)
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
+
+
+@router.post("/me/reviewer-passcode/verify-password")
+async def verify_password_for_passcode_reset(
+    payload: VerifyPasswordForPasscodeResetRequest,
+    current_user: User = Depends(get_current_user),
+):
+    if not current_user.has_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please set an account password first before resetting your reviewer passcode.",
+        )
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect account password.",
+        )
+    return {"verified": True}
+
+
+@router.post("/me/reviewer-passcode/reset", response_model=UserPublic)
+async def reset_reviewer_passcode(
+    payload: ResetReviewerPasscodeRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not current_user.has_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please set an account password first before resetting your reviewer passcode.",
+        )
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect account password.",
+        )
+    current_user.reviewer_passcode_hash = hash_password(payload.new_passcode)
+    await db.commit()
+    await db.refresh(current_user)
+    return UserPublic.model_validate(current_user)
+
+
 @router.patch("/me", response_model=UserPublic)
 async def update_me(
     payload: UpdateProfileRequest,
@@ -105,7 +179,39 @@ async def update_me(
         current_user.full_name = payload.full_name.strip()
     if payload.department is not None:
         current_user.department = payload.department.strip()
-    await db.commit()
+
+    outbox = None
+    if payload.email is not None:
+        new_email = str(payload.email).strip().lower()
+        if new_email != current_user.email.lower():
+            existing = await db.execute(
+                select(User.id).where(
+                    func.lower(User.email) == new_email,
+                    User.id != current_user.id,
+                )
+            )
+            if existing.scalar_one_or_none() is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="An account with this email already exists",
+                )
+            current_user.email = new_email
+            current_user.is_email_verified = False
+            outbox = await issue_email_verification_otp(db, current_user, new_email)
+
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email already exists",
+        )
+
+    if outbox is not None:
+        await dispatch_outbox_item(db, outbox)
+        await db.commit()
+
     await db.refresh(current_user)
     return UserPublic.model_validate(current_user)
 

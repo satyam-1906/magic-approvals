@@ -71,7 +71,7 @@ const FALLBACK_PLANS: SubscriptionPlan[] = [
 const INCLUDED_ALL_TIERS = [
   'AI document requirement extraction',
   'RSA-PSS cryptographic signatures',
-  'Mobile biometric decision sign-off',
+  '6-digit reviewer passcode sign-off',
   'Shared org calendar & PDF dossier export',
 ];
 
@@ -117,7 +117,7 @@ export function PricingSection({ isAuthenticated }: PricingSectionProps) {
             Simple Plans That Scale With Your Institution
           </h2>
           <p className="text-base leading-relaxed text-[var(--ink-secondary)]">
-            Every tier includes full security, AI extraction, digital signatures, and mobile biometric verification. Upgrade only when your workspace capacity grows.
+            Every tier includes full security, AI extraction, digital signatures, and 6-digit reviewer passcode verification. Upgrade only when your workspace capacity grows.
           </p>
         </div>
 

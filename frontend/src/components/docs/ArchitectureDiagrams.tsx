@@ -174,13 +174,13 @@ export function ExtractionPipelineDiagram() {
   );
 }
 
-export function BiometricSigningDiagram() {
+export function PasscodeSigningDiagram() {
   return (
     <DiagramFrame
-      title="Mobile Biometric Guard & RSA-PSS Cryptographic Signing"
-      caption="Decisions initiated on the web require hardware-backed biometric confirmation on the reviewer's mobile app before signing."
+      title="6-Digit Reviewer Passcode & RSA-PSS Cryptographic Signing"
+      caption="Every approve, reject, or change-request action requires verifying the reviewer's hashed 6-digit passcode before RSA-PSS signing."
     >
-      <svg viewBox="0 0 760 150" className="w-full min-w-[600px] h-auto" role="img" aria-label="Biometric signing sequence diagram">
+      <svg viewBox="0 0 760 150" className="w-full min-w-[600px] h-auto" role="img" aria-label="Reviewer passcode signing sequence diagram">
         <defs>
           <marker id="arrow-sig" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)" />
@@ -192,12 +192,12 @@ export function BiometricSigningDiagram() {
         <text x="87" y="86" textAnchor="middle" fill="var(--ink-muted)" fontSize="9.5">Approve / Reject / Edit</text>
 
         <rect x="202" y="42" width="154" height="62" rx="12" fill="var(--brand-soft)" stroke="var(--brand)" strokeWidth="1.5" />
-        <text x="279" y="68" textAnchor="middle" fill="var(--brand)" fontSize="11.5" fontWeight="600">2. Push Challenge</text>
-        <text x="279" y="86" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9.5">Time-Bound Request</text>
+        <text x="279" y="68" textAnchor="middle" fill="var(--brand)" fontSize="11.5" fontWeight="600">2. 6-Digit Passcode</text>
+        <text x="279" y="86" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9.5">Reviewer Input (Web/App)</text>
 
         <rect x="400" y="42" width="160" height="62" rx="12" fill="var(--brand-soft)" stroke="var(--brand)" strokeWidth="1.5" />
-        <text x="480" y="68" textAnchor="middle" fill="var(--ink)" fontSize="11.5" fontWeight="600">3. Device Biometrics</text>
-        <text x="480" y="86" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9.5">Face ID · Fingerprint · PIN</text>
+        <text x="480" y="68" textAnchor="middle" fill="var(--ink)" fontSize="11.5" fontWeight="600">3. Argon2id Verify</text>
+        <text x="480" y="86" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9.5">Server Hash Verification</text>
 
         <rect x="604" y="42" width="140" height="62" rx="12" fill="var(--success-soft)" stroke="var(--success)" strokeWidth="1.5" />
         <text x="674" y="68" textAnchor="middle" fill="var(--success)" fontSize="11.5" fontWeight="700">4. RSA-PSS Seal</text>

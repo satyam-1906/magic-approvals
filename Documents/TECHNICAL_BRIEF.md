@@ -9,7 +9,7 @@
 Magic Approvals is built as a unified multi-platform system serving Web, Android, and iOS clients from a single modular application core:
 
 - **Web Application:** Built with React, TypeScript, Vite, and Tailwind CSS. Uses TanStack Query for server-state caching, Motion for fluid transitions, and hardware-accelerated WebGL gradients (`@firecms/neat`) for ambient depth.
-- **Native Mobile Application:** Built with React Native, Expo, and Expo Router. Uses hardware-backed SecureStore for token persistence, Reanimated for native-thread UI physics, LocalAuthentication for device biometrics, and Expo Notifications for background push alerts.
+- **Native Mobile Application:** Built with React Native, Expo, and Expo Router. Uses hardware-backed SecureStore for token persistence, Reanimated for native-thread UI physics, and Expo Notifications for background push alerts.
 - **Application Core & Persistence:** A modular Python asynchronous backend backed by relational PostgreSQL storage, Redis for distributed caching and rate-limiting, object storage for encrypted documents, and a media CDN for non-confidential assets.
 
 ```mermaid
@@ -30,7 +30,7 @@ flowchart TB
         ORG["Organizations & RBAC"]
         WF["Approval Workflow Engine"]
         AI["Gemini VLM Extractor"]
-        SIG["RSA-PSS Signing & Biometric Guard"]
+        SIG["RSA-PSS Signing & Reviewer Passcode"]
         BILL["Subscription & Entitlements"]
     end
 
@@ -129,29 +129,26 @@ flowchart LR
 
 ---
 
-## 6. Mobile Biometric Guard & RSA-PSS Digital Signatures
+## 6. 6-Digit Reviewer Passcode & RSA-PSS Digital Signatures
 
-To prevent unauthorized browser-session approvals, critical reviewer decisions (**Approve**, **Reject**, **Request Changes**) are protected by a two-device cryptographic flow:
+To prevent unauthorized approval actions from unattended sessions, critical reviewer decisions (**Approve**, **Reject**, **Request Changes**) are protected by a personal 6-digit reviewer passcode:
 
-1. **Challenge Creation:** Initiating a decision on the web creates a time-bound verification challenge and dispatches a push notification to the reviewer's mobile app.
-2. **Device Biometric Verification:** The reviewer authenticates on their mobile device using native biometrics (Face ID, Fingerprint) or device passcode/PIN.
-3. **RSA-PSS Signing:** Upon verified challenge completion, the backend generates an **RSA-PSS** digital signature over the canonical decision payload, binding reviewer identity, approval state, and timestamp.
-4. **PDF Dossier Export:** Authorized participants can export a unified PDF containing the original document, attachments, reviewer comments, and saved handwritten signature images.
+1. **Onboarding Setup:** After account creation and initial workspace entry, every user sets a 6-digit reviewer passcode, hashed with Argon2id and stored securely on the server.
+2. **Decision Verification:** Every time a reviewer approves, rejects, or requests changes on either web or mobile, they must enter their 6-digit reviewer passcode.
+3. **RSA-PSS Signing:** Upon passcode verification, the backend generates an **RSA-PSS** digital signature over the canonical decision payload, binding reviewer identity, approval state, and timestamp.
+4. **Password-Verified Reset & PDF Export:** Users can reset their reviewer passcode in Personal Settings after verifying their account password. Authorized participants can export a unified PDF containing the original document, attachments, reviewer comments, and saved handwritten signature images.
 
 ```mermaid
 sequenceDiagram
-    participant Web as Web Reviewer
+    participant Reviewer as Reviewer (Web / Mobile)
     participant Core as Application Engine
-    participant Mobile as Mobile App (Biometrics)
     participant Sig as RSA-PSS Signer
 
-    Web->>Core: Initiate Approve / Reject / Request Changes
-    Core-->>Mobile: Push Biometric Verification Challenge
-    Mobile->>Mobile: Verify Fingerprint / Face ID / Device PIN
-    Mobile->>Core: Confirm Verified Challenge
+    Reviewer->>Core: Submit Decision + 6-Digit Reviewer Passcode
+    Core->>Core: Verify Argon2id Reviewer Passcode Hash
     Core->>Sig: Sign Canonical Decision Payload (RSA-PSS)
     Sig-->>Core: Store Verifiable Signature Record
-    Core-->>Web: Update Workflow Stage & Activity Timeline
+    Core-->>Reviewer: Update Workflow Stage & Activity Timeline
 ```
 
 ---
@@ -169,5 +166,5 @@ sequenceDiagram
 ## 8. Shared Calendar, Push Notifications & Subscriptions
 
 - **Shared Organization Calendar:** Fully approved events are automatically plotted on the organization's shared calendar on their exact event date with direct navigation to the approval thread.
-- **Fine-Grained Push Notifications:** Mobile push alerts (via Expo Push + FCM) trigger for new invitations, approval updates, newly uploaded requests, and biometric challenges—only when the app is backgrounded or inactive—and respect per-category user toggles.
+- **Fine-Grained Push Notifications:** Mobile push alerts (via Expo Push + FCM) trigger for new invitations, approval updates, and newly uploaded requests—only when the app is backgrounded or inactive—and respect per-category user toggles.
 - **Account-Level Subscriptions:** Subscriptions belong to the organization creator's account and are powered by Razorpay recurring mandates (UPI AutoPay, Cards). Plans (`Free`, `Starter`, `Growth`, `Institution`) scale **only four capacity limits** (organizations owned, members per org, workflows per org, and monthly approvals per org)—all core security, AI, and signature features remain unlocked on every tier.

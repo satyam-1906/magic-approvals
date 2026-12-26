@@ -42,7 +42,7 @@ export const TUTORIAL_ITEMS: TutorialItem[] = [
     highlights: [
       'Automatic document requirement extraction',
       'Threaded clarification comments',
-      'Mobile biometric challenge & RSA-PSS sign-off',
+      '6-digit reviewer passcode & RSA-PSS sign-off',
     ],
     durationLabel: '02:05',
     videoUrl: ENV.VITE_TUTORIAL_VIDEO_2_URL || '/media/New%20Approval%20Creation.mp4',
@@ -65,7 +65,7 @@ export const TRUST_CAPABILITIES = [
   },
   {
     title: 'Transparent Approval Tracking',
-    detail: 'Chronological activity logs, RSA-PSS signatures, and mobile biometric sign-off.',
+    detail: 'Chronological activity logs, RSA-PSS signatures, and 6-digit reviewer passcode verification.',
   },
 ] as const;
 
