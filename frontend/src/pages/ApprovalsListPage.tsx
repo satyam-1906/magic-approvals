@@ -45,14 +45,9 @@ const SORT_OPTIONS: {
 
 const MORPH_SPRING = {
   type: 'spring' as const,
-  stiffness: 420,
-  damping: 32,
-  mass: 0.85,
-};
-
-const MENU_MORPH_TRANSITION = {
-  duration: 0.24,
-  ease: 'easeInOut' as const,
+  stiffness: 320,
+  damping: 21,
+  mass: 0.9,
 };
 
 export function ApprovalsListPage() {
@@ -336,164 +331,194 @@ export function ApprovalsListPage() {
 
             <div className="flex items-center gap-2">
               <div ref={filterMenuRef} className="relative">
-                {!filterMenuOpen ? (
-                  <motion.button
-                    key="filter-button"
-                    type="button"
-                    layoutId="approvals-filter-morph"
-                    transition={MENU_MORPH_TRANSITION}
-                    onClick={() => {
-                      setFilterMenuOpen(true);
-                      setSortMenuOpen(false);
-                    }}
-                    className={`inline-flex h-9 items-center gap-2 whitespace-nowrap overflow-hidden rounded-xl border px-3 text-xs font-medium active:scale-[0.98] transition-colors ${
-                      statusFilter !== 'all'
-                        ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]'
-                        : 'border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]'
-                    }`}
-                  >
-                    <FunnelSimple size={15} weight="bold" className="shrink-0" />
-                    <span>
-                      {statusFilter === 'all'
-                        ? 'Filter'
-                        : `Filter: ${STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}`}
-                    </span>
-                  </motion.button>
-                ) : (
-                  <>
-                    <div
-                      aria-hidden="true"
-                      className="invisible pointer-events-none inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border px-3 text-xs font-medium"
-                    >
-                      <FunnelSimple size={15} weight="bold" className="shrink-0" />
-                      <span>
-                        {statusFilter === 'all'
-                          ? 'Filter'
-                          : `Filter: ${STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}`}
-                      </span>
-                    </div>
-                    <motion.div
-                      key="filter-menu"
-                      layoutId="approvals-filter-morph"
-                      transition={MENU_MORPH_TRANSITION}
-                      className="absolute right-0 top-0 z-30 w-64 overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--surface)] p-2 shadow-lg"
-                    >
-                      <div className="flex items-center justify-between px-2 py-1.5 border-b border-[var(--line)] mb-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                          <FunnelSimple size={13} weight="bold" />
-                          Filter by status
+                {/* Invisible sizer keeps exact button footprint in toolbar so nothing shifts */}
+                <span
+                  aria-hidden="true"
+                  className="invisible pointer-events-none inline-flex h-9 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium select-none"
+                >
+                  <FunnelSimple size={15} weight="bold" className="shrink-0" />
+                  <span>
+                    {statusFilter === 'all'
+                      ? 'Filter'
+                      : `Filter: ${STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}`}
+                  </span>
+                </span>
+
+                <motion.div
+                  layout
+                  transition={{ layout: MORPH_SPRING }}
+                  style={{ borderRadius: filterMenuOpen ? 16 : 12 }}
+                  className={`absolute right-0 top-0 overflow-hidden border ${
+                    filterMenuOpen
+                      ? 'z-30 w-64 border-[var(--line-strong)] bg-[var(--surface)] p-2 shadow-lg'
+                      : statusFilter !== 'all'
+                        ? 'z-10 h-9 border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] hover:border-[var(--brand)]'
+                        : 'z-10 h-9 border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]'
+                  }`}
+                >
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    {!filterMenuOpen ? (
+                      <motion.button
+                        key="filter-button"
+                        type="button"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.12 }}
+                        onClick={() => {
+                          setFilterMenuOpen(true);
+                          setSortMenuOpen(false);
+                        }}
+                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium active:scale-[0.98] transition-transform"
+                      >
+                        <FunnelSimple size={15} weight="bold" className="shrink-0" />
+                        <span>
+                          {statusFilter === 'all'
+                            ? 'Filter'
+                            : `Filter: ${STATUS_FILTERS.find((f) => f.value === statusFilter)?.label ?? 'All'}`}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setFilterMenuOpen(false)}
-                          aria-label="Close filter menu"
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-                        >
-                          <X size={12} weight="bold" />
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 p-1">
-                        {STATUS_FILTERS.map((f) => {
-                          const active = statusFilter === f.value;
-                          return (
-                            <button
-                              key={f.value}
-                              type="button"
-                              onClick={() => {
-                                setStatusFilter(f.value);
-                                setFilterMenuOpen(false);
-                              }}
-                              className={`relative h-7 rounded-full px-3 text-xs font-medium transition-colors ${
-                                active
-                                  ? 'bg-[var(--brand)] text-white'
-                                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
-                              }`}
-                            >
-                              {f.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  </>
-                )}
+                      </motion.button>
+                    ) : (
+                      <motion.div
+                        key="filter-menu"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.14 }}
+                      >
+                        <div className="flex items-center justify-between px-2 py-1.5 border-b border-[var(--line)] mb-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                            <FunnelSimple size={13} weight="bold" />
+                            Filter by status
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setFilterMenuOpen(false)}
+                            aria-label="Close filter menu"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                          >
+                            <X size={12} weight="bold" />
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 p-1">
+                          {STATUS_FILTERS.map((f) => {
+                            const active = statusFilter === f.value;
+                            return (
+                              <button
+                                key={f.value}
+                                type="button"
+                                onClick={() => {
+                                  setStatusFilter(f.value);
+                                  setFilterMenuOpen(false);
+                                }}
+                                className={`relative h-7 rounded-full px-3 text-xs font-medium transition-colors ${
+                                  active
+                                    ? 'bg-[var(--brand)] text-white'
+                                    : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink)]'
+                                }`}
+                              >
+                                {f.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
               </div>
 
               <div ref={sortMenuRef} className="relative">
-                {!sortMenuOpen ? (
-                  <motion.button
-                    key="sort-button"
-                    type="button"
-                    layoutId="approvals-sort-morph"
-                    transition={MENU_MORPH_TRANSITION}
-                    onClick={() => {
-                      setSortMenuOpen(true);
-                      setFilterMenuOpen(false);
-                    }}
-                    className="inline-flex h-9 items-center gap-2 whitespace-nowrap overflow-hidden rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--ink)] hover:border-[var(--brand)] active:scale-[0.98] transition-colors"
-                  >
-                    <ArrowsDownUp size={15} className="shrink-0 text-[var(--ink-muted)]" />
-                    <span>
-                      Sort: {SORT_OPTIONS.find((s) => s.value === sortBy)?.label ?? 'Recently Updated'}
-                    </span>
-                  </motion.button>
-                ) : (
-                  <>
-                    <div
-                      aria-hidden="true"
-                      className="invisible pointer-events-none inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl border px-3 text-xs font-medium"
-                    >
-                      <ArrowsDownUp size={15} className="shrink-0" />
-                      <span>
-                        Sort: {SORT_OPTIONS.find((s) => s.value === sortBy)?.label ?? 'Recently Updated'}
-                      </span>
-                    </div>
-                    <motion.div
-                      key="sort-menu"
-                      layoutId="approvals-sort-morph"
-                      transition={MENU_MORPH_TRANSITION}
-                      className="absolute right-0 top-0 z-30 w-56 overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--surface)] p-2 shadow-lg"
-                    >
-                      <div className="flex items-center justify-between px-2 py-1.5 border-b border-[var(--line)] mb-1">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
-                          <ArrowsDownUp size={13} />
-                          Sort approvals
+                {/* Invisible sizer keeps exact button footprint in toolbar so nothing shifts */}
+                <span
+                  aria-hidden="true"
+                  className="invisible pointer-events-none inline-flex h-9 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium select-none"
+                >
+                  <ArrowsDownUp size={15} className="shrink-0" />
+                  <span>
+                    Sort: {SORT_OPTIONS.find((s) => s.value === sortBy)?.label ?? 'Recently Updated'}
+                  </span>
+                </span>
+
+                <motion.div
+                  layout
+                  transition={{ layout: MORPH_SPRING }}
+                  style={{ borderRadius: sortMenuOpen ? 16 : 12 }}
+                  className={`absolute right-0 top-0 overflow-hidden border ${
+                    sortMenuOpen
+                      ? 'z-30 w-56 border-[var(--line-strong)] bg-[var(--surface)] p-2 shadow-lg'
+                      : 'z-10 h-9 border-[var(--line-strong)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)]'
+                  }`}
+                >
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    {!sortMenuOpen ? (
+                      <motion.button
+                        key="sort-button"
+                        type="button"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.12 }}
+                        onClick={() => {
+                          setSortMenuOpen(true);
+                          setFilterMenuOpen(false);
+                        }}
+                        className="inline-flex h-9 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium active:scale-[0.98] transition-transform"
+                      >
+                        <ArrowsDownUp size={15} className="shrink-0 text-[var(--ink-muted)]" />
+                        <span>
+                          Sort: {SORT_OPTIONS.find((s) => s.value === sortBy)?.label ?? 'Recently Updated'}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setSortMenuOpen(false)}
-                          aria-label="Close sort menu"
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-                        >
-                          <X size={12} weight="bold" />
-                        </button>
-                      </div>
-                      <div className="space-y-0.5">
-                        {SORT_OPTIONS.map((opt) => {
-                          const active = sortBy === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => {
-                                setSortBy(opt.value);
-                                setSortMenuOpen(false);
-                              }}
-                              className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium transition-colors ${
-                                active
-                                  ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
-                                  : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
-                              }`}
-                            >
-                              <span>{opt.label}</span>
-                              {active && <Check size={14} weight="bold" />}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </motion.div>
-                  </>
-                )}
+                      </motion.button>
+                    ) : (
+                      <motion.div
+                        key="sort-menu"
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={{ duration: 0.14 }}
+                      >
+                        <div className="flex items-center justify-between px-2 py-1.5 border-b border-[var(--line)] mb-1">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                            <ArrowsDownUp size={13} />
+                            Sort approvals
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSortMenuOpen(false)}
+                            aria-label="Close sort menu"
+                            className="inline-flex h-5 w-5 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                          >
+                            <X size={12} weight="bold" />
+                          </button>
+                        </div>
+                        <div className="space-y-0.5">
+                          {SORT_OPTIONS.map((opt) => {
+                            const active = sortBy === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() => {
+                                  setSortBy(opt.value);
+                                  setSortMenuOpen(false);
+                                }}
+                                className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium transition-colors ${
+                                  active
+                                    ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                                    : 'text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
+                                }`}
+                              >
+                                <span>{opt.label}</span>
+                                {active && <Check size={14} weight="bold" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
               </div>
             </div>
           </div>
