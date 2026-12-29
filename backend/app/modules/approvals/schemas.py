@@ -138,6 +138,7 @@ class DocumentOut(BaseModel):
     id: uuid.UUID
     approval_id: uuid.UUID
     version: int
+    doc_type: str = "proposal"
     filename: str
     mime_type: str
     size_bytes: int
@@ -199,6 +200,8 @@ class ApprovalSummaryListItem(BaseModel):
     status: str
     owner_name: str
     current_reviewer: Optional[str] = None
+    post_event_report_required: bool = False
+    post_event_report_status: str = "not_required"
     submitted_at: Optional[datetime] = None
     updated_at: datetime
 
@@ -217,6 +220,13 @@ class ApprovalDetailOut(BaseModel):
     event_date: str
     venue: str
     status: str
+    post_event_report_required: bool = False
+    post_event_report_status: str = "not_required"
+    post_event_report_active: bool = False
+    post_event_reviewer_user_id: Optional[uuid.UUID] = None
+    post_event_reviewer_name: Optional[str] = None
+    post_event_reviewer_role: Optional[str] = None
+    post_event_report_comment: Optional[str] = None
     summary_json: Dict[str, Any]
     important_dates: List[Dict[str, str]]
     current_version: int

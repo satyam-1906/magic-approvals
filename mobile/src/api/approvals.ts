@@ -1,5 +1,6 @@
 import type {
   ApprovalDetail,
+  ApprovalDocument,
   ApprovalListItem,
   CommentItem,
   DocumentExtractionResult,
@@ -83,6 +84,44 @@ export const approvalsApi = {
     }),
   requestChanges: (approvalId: string, passcode: string, comment?: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/request-changes`, {
+      method: 'POST',
+      body: JSON.stringify({ passcode, comment }),
+    }),
+  uploadPostEventReport: (
+    approvalId: string,
+    file: { uri: string; name: string; mimeType: string }
+  ) => {
+    const fd = new FormData();
+    fd.append('file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType || 'application/pdf',
+    } as unknown as Blob);
+    return apiRequest<ApprovalDocument>(`/approvals/${approvalId}/post-event-report/upload`, {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  submitPostEventReport: (approvalId: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/submit`, {
+      method: 'POST',
+    }),
+  approvePostEventReport: (approvalId: string, passcode: string, comment?: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ passcode, comment }),
+    }),
+  rejectPostEventReport: (approvalId: string, passcode: string, comment?: string) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ passcode, comment }),
+    }),
+  requestChangesPostEventReport: (
+    approvalId: string,
+    passcode: string,
+    comment?: string
+  ) =>
+    apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/request-changes`, {
       method: 'POST',
       body: JSON.stringify({ passcode, comment }),
     }),

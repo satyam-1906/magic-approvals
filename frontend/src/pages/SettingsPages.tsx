@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowUpRight, Check, Plus, Trash, UploadSimple, X } from '@phosphor-icons/react';
+import { ArrowUpRight, Check, Plus, SignOut, Trash, UploadSimple, X } from '@phosphor-icons/react';
 import { motion } from 'motion/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
@@ -42,6 +42,8 @@ export function OrganizationSettingsPage() {
   const [layers, setLayers] = useState<{ layer_name: string; approver_user_id: string }[]>([
     { layer_name: '', approver_user_id: '' },
   ]);
+  const [postEventRequired, setPostEventRequired] = useState(false);
+  const [postEventReviewerId, setPostEventReviewerId] = useState('');
   const [catError, setCatError] = useState('');
   const [catSaving, setCatSaving] = useState(false);
 
@@ -142,6 +144,10 @@ export function OrganizationSettingsPage() {
       setCatError('Each approval layer must have a distinct approver.');
       return;
     }
+    if (postEventRequired && !postEventReviewerId) {
+      setCatError('Please select a reviewer for the post-event report.');
+      return;
+    }
 
     setCatSaving(true);
     setCatError('');
@@ -152,11 +158,15 @@ export function OrganizationSettingsPage() {
           layer_name: l.layer_name.trim(),
           approver_user_id: l.approver_user_id,
         })),
+        post_event_report_required: postEventRequired,
+        post_event_reviewer_user_id: postEventRequired ? postEventReviewerId : null,
       });
       setCategories((prev) => [...prev, created]);
       setCatModalOpen(false);
       setCatName('');
       setLayers([{ layer_name: '', approver_user_id: '' }]);
+      setPostEventRequired(false);
+      setPostEventReviewerId('');
     } catch (err) {
       setCatError(
         err instanceof Error ? err.message : 'Failed to create approval category.'
@@ -767,6 +777,45 @@ export function OrganizationSettingsPage() {
                 </div>
               </div>
 
+              <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3 space-y-2.5">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={postEventRequired}
+                    onChange={(e) => {
+                      setPostEventRequired(e.target.checked);
+                      if (!e.target.checked) setPostEventReviewerId('');
+                    }}
+                    className="h-4 w-4 rounded border-[var(--line)] accent-[var(--brand)]"
+                  />
+                  <span className="text-xs font-semibold text-[var(--ink)]">
+                    Post-Event Report Required
+                  </span>
+                </label>
+                <p className="text-[11px] text-[var(--ink-muted)]">
+                  Adds a locked post-event report stage that activates on the event date after all approvals are granted.
+                </p>
+                {postEventRequired && (
+                  <div className="pt-1">
+                    <label className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1">
+                      Post-Event Report Reviewer
+                    </label>
+                    <select
+                      value={postEventReviewerId}
+                      onChange={(e) => setPostEventReviewerId(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)] outline-none focus:border-[var(--brand)]"
+                    >
+                      <option value="">Select post-event reviewer…</option>
+                      {members.map((m) => (
+                        <option key={m.user_id} value={m.user_id}>
+                          {m.full_name} — {m.role}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -808,6 +857,7 @@ export function PersonalSettingsPage() {
   const [otpError, setOtpError] = useState('');
 
   const [checkingDelete, setCheckingDelete] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [soloAdminOrgs, setSoloAdminOrgs] = useState<
     Array<{ id: string; name: string; short_code: string }>
   >([]);
@@ -1768,6 +1818,36 @@ export function PersonalSettingsPage() {
                 Privacy Policy
               </Link>
             </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-[var(--shadow-card)]">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">
+                Session
+              </h2>
+              <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                Sign out of your Magic Approvals session on this browser.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={async () => {
+                setSigningOut(true);
+                try {
+                  await logout();
+                  navigate('/login', { replace: true });
+                } finally {
+                  setSigningOut(false);
+                }
+              }}
+              className="h-9 shrink-0 inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--ink)] hover:border-[var(--danger)] hover:text-[var(--danger)] transition disabled:opacity-60"
+            >
+              <SignOut size={14} weight="bold" />
+              {signingOut ? 'Signing out...' : 'Sign Out'}
+            </button>
           </div>
         </section>
 

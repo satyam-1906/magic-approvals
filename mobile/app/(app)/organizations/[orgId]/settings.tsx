@@ -66,6 +66,8 @@ export default function OrganizationSettingsScreen() {
   const [layers, setLayers] = useState<DraftLayer[]>([
     { layer_name: 'Faculty Review', approver_user_id: '' },
   ]);
+  const [postEventRequired, setPostEventRequired] = useState(false);
+  const [postEventReviewerId, setPostEventReviewerId] = useState('');
 
   useEffect(() => {
     if (orgQuery.data) {
@@ -123,12 +125,16 @@ export default function OrganizationSettingsScreen() {
           layer_name: l.layer_name.trim(),
           approver_user_id: l.approver_user_id,
         })),
+        post_event_report_required: postEventRequired,
+        post_event_reviewer_user_id: postEventRequired ? postEventReviewerId : null,
       }),
     onSuccess: async () => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setCatOpen(false);
       setCatName('');
       setLayers([{ layer_name: 'Faculty Review', approver_user_id: '' }]);
+      setPostEventRequired(false);
+      setPostEventReviewerId('');
       queryClient.invalidateQueries({ queryKey: ['approval-categories', orgId] });
     },
     onError: (err) => {
@@ -474,6 +480,45 @@ export default function OrganizationSettingsScreen() {
               >
                 <Text style={styles.addLayerText}>+ Add Layer</Text>
               </Pressable>
+
+              <View style={[styles.layerCard, { marginTop: spacing[3] }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.layerHeading}>Post-Event Report Required</Text>
+                    <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+                      Unlocks on the event date after pre-event approvals are granted.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={postEventRequired}
+                    onValueChange={(val) => {
+                      setPostEventRequired(val);
+                      if (!val) setPostEventReviewerId('');
+                    }}
+                    trackColor={{ false: colors.borderStrong, true: colors.brand }}
+                  />
+                </View>
+
+                {postEventRequired && (
+                  <View style={{ marginTop: spacing[2], gap: 6 }}>
+                    <Text style={styles.label}>Post-Event Report Reviewer</Text>
+                    {members.map((m) => {
+                      const active = postEventReviewerId === m.user_id;
+                      return (
+                        <Pressable
+                          key={m.user_id}
+                          style={[styles.approverOption, active && styles.approverActive]}
+                          onPress={() => setPostEventReviewerId(m.user_id)}
+                        >
+                          <Text style={styles.approverText}>
+                            {m.full_name} ({m.role})
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
             </ScrollView>
 
             <View style={styles.modalBtns}>
@@ -491,6 +536,13 @@ export default function OrganizationSettingsScreen() {
                     Alert.alert(
                       'Incomplete Category',
                       'Enter a category name, layer names, and select an approver for every layer.'
+                    );
+                    return;
+                  }
+                  if (postEventRequired && !postEventReviewerId) {
+                    Alert.alert(
+                      'Reviewer Required',
+                      'Select a reviewer for the post-event report.'
                     );
                     return;
                   }

@@ -80,6 +80,11 @@ export function ApprovalDashboardPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [postEventModalDecision, setPostEventModalDecision] = useState<
+    'approved' | 'changes_requested' | 'rejected' | null
+  >(null);
+  const [uploadingPostReport, setUploadingPostReport] = useState(false);
+  const [submittingPostReport, setSubmittingPostReport] = useState(false);
 
   const syncDraftFromApproval = (data: ApprovalDetail) => {
     const s = data.summary_json as {
@@ -280,6 +285,72 @@ export function ApprovalDashboardPage() {
     }
   };
 
+  const handleUploadPostEventReport = async (file: File) => {
+    if (!approval) return;
+    setUploadingPostReport(true);
+    setActionError(null);
+    try {
+      await api.approvals.uploadPostEventReport(approval.id, file);
+      await loadApproval();
+      setFeedbackBanner('Post-event report uploaded. Submit it for review when ready.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to upload post-event report.'
+      );
+    } finally {
+      setUploadingPostReport(false);
+    }
+  };
+
+  const handleSubmitPostEventReport = async () => {
+    if (!approval) return;
+    setSubmittingPostReport(true);
+    setActionError(null);
+    try {
+      const updated = await api.approvals.submitPostEventReport(approval.id);
+      setApproval(updated);
+      queryClient.setQueryData(['approval', updated.id], updated);
+      setFeedbackBanner('Post-event report submitted for review.');
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to submit post-event report.'
+      );
+    } finally {
+      setSubmittingPostReport(false);
+    }
+  };
+
+  const handleConfirmPostEventDecision = async (comment: string, passcode?: string) => {
+    if (!approval || !postEventModalDecision) return;
+    setActionError(null);
+    try {
+      const code = passcode ?? '';
+      let updated: ApprovalDetail;
+      if (postEventModalDecision === 'approved') {
+        updated = await api.approvals.approvePostEventReport(approval.id, code, comment);
+      } else if (postEventModalDecision === 'changes_requested') {
+        updated = await api.approvals.requestChangesPostEventReport(approval.id, code, comment);
+      } else {
+        updated = await api.approvals.rejectPostEventReport(approval.id, code, comment);
+      }
+      setApproval(updated);
+      queryClient.setQueryData(['approval', updated.id], updated);
+      setPostEventModalDecision(null);
+      setFeedbackBanner(
+        postEventModalDecision === 'approved'
+          ? 'Post-event report approved. Approval marked as Completed.'
+          : postEventModalDecision === 'changes_requested'
+            ? 'Changes requested on the post-event report.'
+            : 'Post-event report rejected.'
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Unable to record post-event report decision.'
+      );
+      setPostEventModalDecision(null);
+    }
+  };
+
   const handleDeleteApproval = async () => {
     if (!approval) return;
     setDeleting(true);
@@ -329,6 +400,7 @@ export function ApprovalDashboardPage() {
 
   const isFinalized =
     approval.status === 'approved' ||
+    approval.status === 'completed' ||
     approval.status === 'rejected' ||
     approval.status === 'cancelled';
 
@@ -353,14 +425,25 @@ export function ApprovalDashboardPage() {
   const canDeleteApproval =
     isApprovalOwner &&
     approval.status !== 'approved' &&
+    approval.status !== 'completed' &&
     Boolean(activeOrg?.current_user_permissions?.includes('approvals:delete_own'));
   const isAnyReviewer = Boolean(
     user &&
-      approval.steps.some((s) =>
-        s.reviewer_user_id ? s.reviewer_user_id === user.id : s.reviewer_name === user.full_name
-      )
+      (approval.post_event_reviewer_user_id === user.id ||
+        approval.steps.some((s) =>
+          s.reviewer_user_id ? s.reviewer_user_id === user.id : s.reviewer_name === user.full_name
+        ))
   );
   const canExportPdf = isApprovalOwner || isOrgAdmin || isAnyReviewer;
+  const isPostEventReviewer = Boolean(
+    user && approval.post_event_reviewer_user_id === user.id
+  );
+  const postEventDocs = approval.documents.filter(
+    (d) => d.doc_type === 'post_event_report'
+  );
+  const proposalDocs = approval.documents.filter(
+    (d) => d.doc_type !== 'post_event_report'
+  );
 
   const tabs: { id: WorkspaceTab; label: string; count?: number }[] = [
     { id: 'all', label: 'Case File' },
@@ -623,7 +706,7 @@ export function ApprovalDashboardPage() {
               </div>
               <DocumentPreview
                 approvalId={approval.id}
-                documents={approval.documents}
+                documents={proposalDocs}
                 canUpload={canOwnerEdit}
                 onUploaded={(doc) => {
                   setApproval((prev) =>
@@ -638,6 +721,178 @@ export function ApprovalDashboardPage() {
                   void loadApproval();
                 }}
               />
+            </section>
+          )}
+
+          {approval.post_event_report_required && (activeTab === 'all' || activeTab === 'document') && (
+            <section className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--shadow-card)] space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-[var(--ink)]">
+                    Post-Event Report
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                    Reviewer:{' '}
+                    <span className="font-medium text-[var(--ink)]">
+                      {approval.post_event_reviewer_name || 'Assigned Reviewer'}
+                    </span>
+                    {approval.post_event_reviewer_role
+                      ? ` (${approval.post_event_reviewer_role})`
+                      : ''}
+                  </p>
+                </div>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    approval.post_event_report_status === 'completed'
+                      ? 'border-[color-mix(in_srgb,var(--brand)_28%,transparent)] bg-[var(--brand-soft)] text-[var(--brand)]'
+                      : approval.post_event_report_status === 'under_review'
+                        ? 'border-[color-mix(in_srgb,var(--brand)_28%,transparent)] bg-[var(--brand-soft)] text-[var(--brand)]'
+                        : approval.post_event_report_status === 'changes_requested'
+                          ? 'border-[color-mix(in_srgb,var(--warning)_28%,transparent)] bg-[var(--warning-soft)] text-[var(--warning)]'
+                          : approval.post_event_report_status === 'rejected'
+                            ? 'border-[color-mix(in_srgb,var(--danger)_28%,transparent)] bg-[var(--danger-soft)] text-[var(--danger)]'
+                            : 'border-[var(--line)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]'
+                  }`}
+                >
+                  {approval.post_event_report_status === 'completed'
+                    ? 'Completed'
+                    : approval.post_event_report_status === 'under_review'
+                      ? 'Under Review'
+                      : approval.post_event_report_status === 'changes_requested'
+                        ? 'Changes Requested'
+                        : approval.post_event_report_status === 'rejected'
+                          ? 'Rejected'
+                          : approval.post_event_report_active
+                            ? 'Awaiting Submission'
+                            : 'Inactive'}
+                </span>
+              </div>
+
+              {!approval.post_event_report_active && approval.status !== 'completed' ? (
+                <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 py-3 text-xs text-[var(--ink-muted)]">
+                  {approval.status !== 'approved'
+                    ? 'Post-event report upload is inactive until all pre-event approvals are granted.'
+                    : `Post-event report upload is locked until the event date (${approval.event_date}).`}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {approval.post_event_report_comment && (
+                    <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+                      <span className="font-semibold text-[var(--ink)]">Reviewer note: </span>
+                      {approval.post_event_report_comment}
+                    </div>
+                  )}
+
+                  {postEventDocs.length > 0 && (
+                    <div className="space-y-2">
+                      {postEventDocs.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-[var(--ink)]">
+                              {doc.filename}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-muted)]">
+                              v{doc.version} · {(doc.size_bytes / 1024).toFixed(1)} KB
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const { blob, presignedUrl } = await api.approvals.fetchDocumentBlob(
+                                approval.id,
+                                doc.id
+                              );
+                              const targetUrl = presignedUrl || (blob ? URL.createObjectURL(blob) : null);
+                              if (targetUrl) {
+                                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                              }
+                            }}
+                            className="shrink-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+                          >
+                            View
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {isApprovalOwner &&
+                    approval.status === 'approved' &&
+                    approval.post_event_report_status !== 'under_review' &&
+                    approval.post_event_report_status !== 'completed' && (
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)]">
+                          <input
+                            type="file"
+                            className="hidden"
+                            disabled={uploadingPostReport}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) void handleUploadPostEventReport(f);
+                              e.target.value = '';
+                            }}
+                          />
+                          <span>
+                            {uploadingPostReport
+                              ? 'Uploading...'
+                              : postEventDocs.length > 0
+                                ? 'Upload New Report Version'
+                                : 'Upload Post-Event Report'}
+                          </span>
+                        </label>
+
+                        {postEventDocs.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => void handleSubmitPostEventReport()}
+                            disabled={submittingPostReport}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--brand)] px-4 text-xs font-semibold text-white hover:bg-[var(--brand-strong)] disabled:opacity-60"
+                          >
+                            <PaperPlaneTilt size={14} weight="bold" />
+                            <span>
+                              {submittingPostReport
+                                ? 'Submitting...'
+                                : 'Submit Report for Review'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                  {isPostEventReviewer &&
+                    approval.post_event_report_status === 'under_review' && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setPostEventModalDecision('approved')}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--success)] px-3.5 text-xs font-semibold text-white hover:opacity-90"
+                        >
+                          <CheckCircle size={14} weight="bold" />
+                          <span>Accept Report</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPostEventModalDecision('changes_requested')}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--warning)_35%,transparent)] bg-[var(--warning-soft)] px-3.5 text-xs font-semibold text-[var(--warning)] hover:opacity-90"
+                        >
+                          <WarningCircle size={14} weight="bold" />
+                          <span>Request Changes</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPostEventModalDecision('rejected')}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[var(--danger-soft)] px-3.5 text-xs font-semibold text-[var(--danger)] hover:opacity-90"
+                        >
+                          <Prohibit size={14} weight="bold" />
+                          <span>Reject Report</span>
+                        </button>
+                      </div>
+                    )}
+                </div>
+              )}
             </section>
           )}
 
@@ -987,6 +1242,46 @@ export function ApprovalDashboardPage() {
         requireComment={true}
         onCancel={() => setCancelModalOpen(false)}
         onConfirm={handleCancelApproval}
+      />
+
+      <ConfirmModal
+        open={postEventModalDecision !== null}
+        title={
+          postEventModalDecision === 'approved'
+            ? 'Accept Post-Event Report?'
+            : postEventModalDecision === 'changes_requested'
+              ? 'Request Changes on Post-Event Report?'
+              : 'Reject Post-Event Report?'
+        }
+        description={
+          postEventModalDecision === 'approved'
+            ? `This will sign the post-event report and mark ${approval.title} as Completed.${
+                !user?.has_signature_image
+                  ? ' Note: Your signature image is not uploaded yet (upload in Personal Settings).'
+                  : ''
+              }`
+            : postEventModalDecision === 'changes_requested'
+              ? 'The owner will be asked to upload a revised post-event report.'
+              : 'Rejecting the post-event report will record your rejection note on this approval.'
+        }
+        confirmLabel={
+          postEventModalDecision === 'approved'
+            ? 'Accept & Complete'
+            : postEventModalDecision === 'changes_requested'
+              ? 'Send Change Request'
+              : 'Confirm Rejection'
+        }
+        tone={
+          postEventModalDecision === 'rejected'
+            ? 'danger'
+            : postEventModalDecision === 'changes_requested'
+              ? 'warning'
+              : 'brand'
+        }
+        requireComment={postEventModalDecision !== 'approved'}
+        requirePasscode={true}
+        onCancel={() => setPostEventModalDecision(null)}
+        onConfirm={handleConfirmPostEventDecision}
       />
 
       {deleteConfirmOpen && (

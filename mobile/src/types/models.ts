@@ -4,6 +4,7 @@ export type ApprovalStatus =
   | 'under_review'
   | 'changes_requested'
   | 'approved'
+  | 'completed'
   | 'rejected'
   | 'cancelled';
 
@@ -132,6 +133,10 @@ export interface ApprovalCategory {
   organization_id: string;
   name: string;
   layers: ApprovalCategoryLayer[];
+  post_event_report_required?: boolean;
+  post_event_reviewer_user_id?: string | null;
+  post_event_reviewer_name?: string | null;
+  post_event_reviewer_role?: string | null;
   created_at: string;
 }
 
@@ -163,6 +168,8 @@ export interface Requirement {
   source_reference: string;
   notes?: string | null;
   updated_at: string;
+  post_event_report_required?: boolean;
+  post_event_report_status?: string;
 }
 
 export interface ApprovalDocument {
@@ -175,6 +182,7 @@ export interface ApprovalDocument {
   sha256_hash: string;
   storage_provider: string;
   is_encrypted: boolean;
+  doc_type?: string;
   created_at: string;
 }
 
@@ -237,6 +245,8 @@ export interface ApprovalListItem {
   current_reviewer?: string | null;
   submitted_at?: string | null;
   updated_at: string;
+  post_event_report_required?: boolean;
+  post_event_report_status?: string;
 }
 
 export interface ApprovalDetail {
@@ -259,6 +269,13 @@ export interface ApprovalDetail {
   submitted_at?: string | null;
   created_at: string;
   updated_at: string;
+  post_event_report_required?: boolean;
+  post_event_report_status?: string;
+  post_event_report_active?: boolean;
+  post_event_reviewer_user_id?: string | null;
+  post_event_reviewer_name?: string | null;
+  post_event_reviewer_role?: string | null;
+  post_event_report_comment?: string | null;
   steps: WorkflowStep[];
   requirements: Requirement[];
   documents: ApprovalDocument[];

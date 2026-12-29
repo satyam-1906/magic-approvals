@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, JSON, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -153,6 +153,10 @@ class ApprovalCategory(Base):
     )
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     layers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    post_event_report_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    post_event_reviewer_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    post_event_reviewer_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    post_event_reviewer_role: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )

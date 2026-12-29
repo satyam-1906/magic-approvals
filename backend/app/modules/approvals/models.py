@@ -45,7 +45,15 @@ class Approval(Base):
     venue: Mapped[str] = mapped_column(String(200), default="Not specified", nullable=False)
     status: Mapped[str] = mapped_column(
         String(32), default="draft", index=True, nullable=False
-    )  # draft | submitted | under_review | changes_requested | approved | rejected | cancelled
+    )  # draft | submitted | under_review | changes_requested | approved | rejected | cancelled | completed
+    post_event_report_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    post_event_report_status: Mapped[str] = mapped_column(
+        String(32), default="not_required", nullable=False
+    )  # not_required | pending_submission | under_review | changes_requested | rejected | completed
+    post_event_reviewer_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    post_event_reviewer_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    post_event_reviewer_role: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    post_event_report_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     summary_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     important_dates: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     current_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
@@ -70,6 +78,7 @@ class ApprovalDocument(Base):
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    doc_type: Mapped[str] = mapped_column(String(32), default="proposal", nullable=False)
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     mime_type: Mapped[str] = mapped_column(String(120), nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)

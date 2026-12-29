@@ -95,6 +95,8 @@ export const organizationsApi = {
     body: {
       name: string;
       layers: { layer_name: string; approver_user_id: string }[];
+      post_event_report_required?: boolean;
+      post_event_reviewer_user_id?: string | null;
     }
   ) =>
     apiRequest<ApprovalCategory>(`/organizations/${orgId}/approval-categories`, {

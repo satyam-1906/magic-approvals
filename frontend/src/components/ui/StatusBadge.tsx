@@ -41,6 +41,12 @@ const APPROVAL_STATUS_CONFIG: Record<
     text: 'text-[var(--success)]',
     Icon: CheckCircle,
   },
+  completed: {
+    label: 'Completed',
+    bg: 'bg-[var(--brand-soft)] border-[color-mix(in_srgb,var(--brand)_28%,transparent)]',
+    text: 'text-[var(--brand)]',
+    Icon: CheckCircle,
+  },
   rejected: {
     label: 'Rejected',
     bg: 'bg-[var(--danger-soft)] border-[color-mix(in_srgb,var(--danger)_24%,transparent)]',

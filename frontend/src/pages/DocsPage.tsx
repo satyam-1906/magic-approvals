@@ -266,7 +266,7 @@ export function DocsPage() {
                 4. Approval Workflow Engine &amp; State Machine
               </h2>
               <p className="text-sm leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-                Each approval request acts as a persistent case file linking source documents, categorized requirements, threaded comments, and sequential or parallel reviewer stages. Decision buttons are restricted strictly to the currently active reviewer. Once fully approved, the request locks permanently—only the owner or an organization administrator can cancel it with a mandatory reason, triggering stakeholder notifications.
+                Each approval request acts as a persistent case file linking source documents, categorized requirements, threaded comments, and sequential or parallel reviewer stages. Decision buttons are restricted strictly to the currently active reviewer. Once fully approved, the request locks permanently—only the owner or an organization administrator can cancel it with a mandatory reason, triggering stakeholder notifications. When an approval category enables a Post-Event Report, a dedicated report upload stage remains inactive until the event date and, once submitted by the owner, follows the same passcode-verified Accept, Reject, or Request Changes review flow before transitioning the approval to Completed.
               </p>
               <WorkflowStateDiagram />
             </section>

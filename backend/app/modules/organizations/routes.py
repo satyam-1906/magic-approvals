@@ -1004,6 +1004,10 @@ async def list_approval_categories(
             organization_id=c.organization_id,
             name=c.name,
             layers=c.layers,
+            post_event_report_required=bool(c.post_event_report_required),
+            post_event_reviewer_user_id=c.post_event_reviewer_user_id,
+            post_event_reviewer_name=c.post_event_reviewer_name,
+            post_event_reviewer_role=c.post_event_reviewer_role,
             created_at=c.created_at,
         )
         for c in rows
@@ -1085,10 +1089,44 @@ async def create_approval_category(
             }
         )
 
+    post_event_reviewer_uid = None
+    post_event_reviewer_name = None
+    post_event_reviewer_role = None
+    if payload.post_event_report_required:
+        if payload.post_event_reviewer_user_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Please select a reviewer for the post-event report.",
+            )
+        pe_row = (
+            await db.execute(
+                select(OrganizationMembership, User)
+                .join(User, User.id == OrganizationMembership.user_id)
+                .where(
+                    OrganizationMembership.organization_id == org_id,
+                    OrganizationMembership.status == "Active",
+                    OrganizationMembership.user_id == payload.post_event_reviewer_user_id,
+                )
+            )
+        ).first()
+        if pe_row is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Selected post-event report reviewer is not an active member of this organization.",
+            )
+        pe_mem, pe_usr = pe_row
+        post_event_reviewer_uid = pe_usr.id
+        post_event_reviewer_name = pe_usr.full_name
+        post_event_reviewer_role = pe_mem.role
+
     cat = ApprovalCategory(
         organization_id=org_id,
         name=clean_name,
         layers=resolved_layers,
+        post_event_report_required=payload.post_event_report_required,
+        post_event_reviewer_user_id=post_event_reviewer_uid,
+        post_event_reviewer_name=post_event_reviewer_name,
+        post_event_reviewer_role=post_event_reviewer_role,
         created_by=current_user.id,
     )
     db.add(cat)
@@ -1109,6 +1147,10 @@ async def create_approval_category(
         organization_id=cat.organization_id,
         name=cat.name,
         layers=cat.layers,
+        post_event_report_required=bool(cat.post_event_report_required),
+        post_event_reviewer_user_id=cat.post_event_reviewer_user_id,
+        post_event_reviewer_name=cat.post_event_reviewer_name,
+        post_event_reviewer_role=cat.post_event_reviewer_role,
         created_at=cat.created_at,
     )
 

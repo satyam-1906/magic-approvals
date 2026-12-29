@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -36,6 +37,9 @@ export default function ApprovalDetailScreen() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [postEventModal, setPostEventModal] = useState<DecisionAction | null>(null);
+  const [postEventComment, setPostEventComment] = useState('');
+  const [postEventPasscode, setPostEventPasscode] = useState('');
 
   const detailQuery = useQuery({
     queryKey: ['approval', approvalId],
@@ -90,6 +94,85 @@ export default function ApprovalDetailScreen() {
           : err instanceof Error
             ? err.message
             : 'Unable to complete action.'
+      );
+    },
+  });
+
+  const postEventUploadMutation = useMutation({
+    mutationFn: async () => {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: ['application/pdf', 'image/*'],
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled || !picked.assets?.[0]) {
+        return null;
+      }
+      const asset = picked.assets[0];
+      return approvalsApi.uploadPostEventReport(approvalId!, {
+        uri: asset.uri,
+        name: asset.name,
+        mimeType: asset.mimeType || 'application/pdf',
+      });
+    },
+    onSuccess: async (res) => {
+      if (!res) return;
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      refreshAll();
+      Alert.alert('Uploaded', 'Post-event report uploaded. Submit it for review when ready.');
+    },
+    onError: async (err) => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Upload failed',
+        err instanceof ApiError ? err.message : 'Unable to upload post-event report.'
+      );
+    },
+  });
+
+  const postEventSubmitMutation = useMutation({
+    mutationFn: () => approvalsApi.submitPostEventReport(approvalId!),
+    onSuccess: async () => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      refreshAll();
+      Alert.alert('Submitted', 'Post-event report submitted for review.');
+    },
+    onError: async (err) => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Submit failed',
+        err instanceof ApiError ? err.message : 'Unable to submit post-event report.'
+      );
+    },
+  });
+
+  const postEventDecisionMutation = useMutation({
+    mutationFn: async ({
+      action,
+      passcode,
+      comment,
+    }: {
+      action: DecisionAction;
+      passcode: string;
+      comment?: string;
+    }) => {
+      if (action === 'approve')
+        return approvalsApi.approvePostEventReport(approvalId!, passcode, comment);
+      if (action === 'request-changes')
+        return approvalsApi.requestChangesPostEventReport(approvalId!, passcode, comment);
+      return approvalsApi.rejectPostEventReport(approvalId!, passcode, comment);
+    },
+    onSuccess: async () => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setPostEventModal(null);
+      setPostEventComment('');
+      setPostEventPasscode('');
+      refreshAll();
+    },
+    onError: async (err) => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Verification or action failed',
+        err instanceof ApiError ? err.message : 'Unable to record post-event report decision.'
       );
     },
   });
@@ -210,13 +293,20 @@ export default function ApprovalDetailScreen() {
   );
   const isAnyReviewer = Boolean(
     user &&
-      approval.steps.some((s) =>
-        s.reviewer_user_id
-          ? s.reviewer_user_id === user.id
-          : s.reviewer_name === user.full_name
-      )
+      (approval.post_event_reviewer_user_id === user.id ||
+        approval.steps.some((s) =>
+          s.reviewer_user_id
+            ? s.reviewer_user_id === user.id
+            : s.reviewer_name === user.full_name
+        ))
   );
   const canExportPdf = isOwner || isOrgAdmin || isAnyReviewer;
+  const isPostEventReviewer = Boolean(
+    user && approval.post_event_reviewer_user_id === user.id
+  );
+  const postEventDocs = approval.documents.filter(
+    (d) => d.doc_type === 'post_event_report'
+  );
   const canTakeReviewAction =
     (approval.status === 'submitted' || approval.status === 'under_review') &&
     isAssignedReviewer;
@@ -493,6 +583,113 @@ export default function ApprovalDetailScreen() {
             </View>
           )}
         </View>
+
+        {/* Post-Event Report */}
+        {approval.post_event_report_required && (
+          <View style={styles.card}>
+            <View style={styles.topRow}>
+              <Text style={styles.sectionTitle}>Post-Event Report</Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand }}>
+                {approval.post_event_report_status === 'completed'
+                  ? 'Completed'
+                  : approval.post_event_report_status === 'under_review'
+                    ? 'Under Review'
+                    : approval.post_event_report_status === 'changes_requested'
+                      ? 'Changes Requested'
+                      : approval.post_event_report_status === 'rejected'
+                        ? 'Rejected'
+                        : approval.post_event_report_active
+                          ? 'Awaiting Submission'
+                          : 'Inactive'}
+              </Text>
+            </View>
+            <Text style={styles.muted}>
+              Reviewer: {approval.post_event_reviewer_name || 'Assigned Reviewer'}
+              {approval.post_event_reviewer_role ? ` (${approval.post_event_reviewer_role})` : ''}
+            </Text>
+
+            {!approval.post_event_report_active && approval.status !== 'completed' ? (
+              <Text style={[styles.muted, { marginTop: spacing[2] }]}>
+                {approval.status !== 'approved'
+                  ? 'Inactive until all pre-event approvals are granted.'
+                  : `Locked until the event date (${approval.event_date}).`}
+              </Text>
+            ) : (
+              <View style={{ marginTop: spacing[2], gap: spacing[2] }}>
+                {approval.post_event_report_comment ? (
+                  <Text style={styles.muted}>
+                    Reviewer note: {approval.post_event_report_comment}
+                  </Text>
+                ) : null}
+
+                {postEventDocs.map((doc) => (
+                  <View key={doc.id} style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>{doc.filename}</Text>
+                    <Text style={styles.summaryVal}>v{doc.version}</Text>
+                  </View>
+                ))}
+
+                {isOwner &&
+                  approval.status === 'approved' &&
+                  approval.post_event_report_status !== 'under_review' &&
+                  approval.post_event_report_status !== 'completed' && (
+                    <View style={styles.actionWrap}>
+                      <Pressable
+                        style={[styles.actionBtn, styles.btnGhost]}
+                        disabled={postEventUploadMutation.isPending}
+                        onPress={() => postEventUploadMutation.mutate()}
+                      >
+                        <Text style={styles.btnGhostText}>
+                          {postEventUploadMutation.isPending
+                            ? 'Uploading...'
+                            : postEventDocs.length > 0
+                              ? 'Upload New Report'
+                              : 'Upload Post-Event Report'}
+                        </Text>
+                      </Pressable>
+                      {postEventDocs.length > 0 && (
+                        <Pressable
+                          style={[styles.actionBtn, styles.btnPrimary]}
+                          disabled={postEventSubmitMutation.isPending}
+                          onPress={() => postEventSubmitMutation.mutate()}
+                        >
+                          <Text style={styles.btnPrimaryText}>
+                            {postEventSubmitMutation.isPending
+                              ? 'Submitting...'
+                              : 'Submit Report for Review'}
+                          </Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  )}
+
+                {isPostEventReviewer &&
+                  approval.post_event_report_status === 'under_review' && (
+                    <View style={styles.actionWrap}>
+                      <Pressable
+                        style={[styles.actionBtn, styles.btnSuccess]}
+                        onPress={() => setPostEventModal('approve')}
+                      >
+                        <Text style={styles.btnPrimaryText}>Accept Report</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[styles.actionBtn, styles.btnWarning]}
+                        onPress={() => setPostEventModal('request-changes')}
+                      >
+                        <Text style={styles.btnWarningText}>Request Changes</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[styles.actionBtn, styles.btnDanger]}
+                        onPress={() => setPostEventModal('reject')}
+                      >
+                        <Text style={styles.btnPrimaryText}>Reject Report</Text>
+                      </Pressable>
+                    </View>
+                  )}
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Workspace Sections */}
         <View style={styles.card}>
@@ -830,6 +1027,108 @@ export default function ApprovalDetailScreen() {
                   <ActivityIndicator color={colors.white} />
                 ) : (
                   <Text style={styles.btnPrimaryText}>Confirm Cancel</Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      <Modal
+        visible={postEventModal !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPostEventModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {postEventModal === 'approve'
+                ? 'Accept Post-Event Report'
+                : postEventModal === 'request-changes'
+                  ? 'Request Report Changes'
+                  : 'Reject Post-Event Report'}
+            </Text>
+            <Text style={styles.modalDesc}>
+              {postEventModal === 'approve'
+                ? 'This records your digital signature and marks the approval as Completed.'
+                : postEventModal === 'request-changes'
+                  ? 'Explain what the owner needs to revise in the post-event report.'
+                  : 'Provide a clear reason for rejecting the post-event report.'}
+            </Text>
+            <TextInput
+              style={styles.modalInput}
+              multiline
+              numberOfLines={4}
+              placeholder={
+                postEventModal === 'approve'
+                  ? 'Optional note...'
+                  : 'Required comment explaining your decision...'
+              }
+              placeholderTextColor={colors.textMuted}
+              value={postEventComment}
+              onChangeText={setPostEventComment}
+            />
+            <TextInput
+              style={[styles.modalInput, { minHeight: 46, marginTop: spacing[2], letterSpacing: 4 }]}
+              secureTextEntry
+              keyboardType="number-pad"
+              maxLength={6}
+              placeholder="6-digit reviewer passcode"
+              placeholderTextColor={colors.textMuted}
+              value={postEventPasscode}
+              onChangeText={(t) => setPostEventPasscode(t.replace(/\D/g, '').slice(0, 6))}
+            />
+            <View style={styles.modalBtns}>
+              <Pressable
+                style={styles.modalCancel}
+                onPress={() => {
+                  setPostEventModal(null);
+                  setPostEventPasscode('');
+                }}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.modalConfirm,
+                  postEventModal === 'reject'
+                    ? styles.btnDanger
+                    : postEventModal === 'request-changes'
+                      ? styles.btnWarning
+                      : styles.btnSuccess,
+                ]}
+                disabled={postEventDecisionMutation.isPending}
+                onPress={() => {
+                  if (postEventModal !== 'approve' && !postEventComment.trim()) {
+                    Alert.alert('Comment required', 'Please enter a comment before submitting.');
+                    return;
+                  }
+                  if (!/^\d{6}$/.test(postEventPasscode)) {
+                    Alert.alert(
+                      'Passcode required',
+                      'Please enter your 6-digit reviewer passcode.'
+                    );
+                    return;
+                  }
+                  postEventDecisionMutation.mutate({
+                    action: postEventModal!,
+                    passcode: postEventPasscode,
+                    comment: postEventComment.trim() || undefined,
+                  });
+                }}
+              >
+                {postEventDecisionMutation.isPending ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text
+                    style={
+                      postEventModal === 'request-changes'
+                        ? styles.btnWarningText
+                        : styles.btnPrimaryText
+                    }
+                  >
+                    Confirm
+                  </Text>
                 )}
               </Pressable>
             </View>

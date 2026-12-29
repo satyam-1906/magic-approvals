@@ -93,6 +93,7 @@ Every approval request is modeled as a persistent, auditable case file with stru
 - **Drafting & Publishing:** Creators can save work-in-progress requests as **Drafts** or **Publish** them directly into the organization workflow.
 - **Stage-Locked Review Controls:** Only the member assigned to the *currently active* review stage sees decision controls (**Approve**, **Reject**, **Request Changes**). All other members see read-only stage progress.
 - **Document & Requirement Immutability:** Only the approval owner can edit details or upload documents while a request is active. Once **Approved**, the thread is permanently locked—no further edits are allowed, leaving only **Cancel Approval** (with a mandatory reason and notifications to all linked stakeholders) available to the owner or an organization admin.
+- **Optional Post-Event Report Stage:** Approval categories can require a **Post-Event Report** assigned to a designated reviewer. After the request reaches **Approved**, a separate report upload field remains inactive until the scheduled event date. From the event date onward, the approval owner can upload and submit the post-event report while all other approval details stay locked. The assigned post-event reviewer then verifies the report using the same passcode-protected **Accept**, **Request Changes**, or **Reject** flow; accepting the report seals a cryptographic signature and transitions the approval status to **Completed**.
 
 ```mermaid
 stateDiagram-v2
@@ -105,6 +106,7 @@ stateDiagram-v2
     UnderReview --> Approved: Final Stage Approved (Locked)
     UnderReview --> Rejected: Reviewer Rejects
     Approved --> Cancelled: Owner / Admin Cancels With Reason
+    Approved --> Completed: Post-Event Report Accepted (Event Date+)
 ```
 
 ---

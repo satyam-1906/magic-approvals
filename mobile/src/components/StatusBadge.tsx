@@ -17,6 +17,7 @@ function getApprovalBadgeMap(
       fg: colors.warning,
     },
     approved: { label: 'Approved', bg: colors.successSoft, fg: colors.success },
+    completed: { label: 'Completed', bg: colors.brandSoft, fg: colors.brand },
     rejected: { label: 'Rejected', bg: colors.dangerSoft, fg: colors.danger },
     cancelled: { label: 'Cancelled', bg: colors.surfaceSubtle, fg: colors.inkMuted },
   };

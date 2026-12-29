@@ -61,6 +61,7 @@ from app.modules.approvals.schemas import (
     WorkflowStepOut,
 )
 from app.modules.approvals.service import (
+    record_post_event_report_decision,
     record_workflow_decision,
     submit_or_resubmit_approval,
 )
@@ -98,6 +99,25 @@ async def _require_approval_edit_permission(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="You do not have permission to edit this approval.",
     )
+
+
+def _is_post_event_report_active(apr: Approval) -> bool:
+    """Post-event report upload activates once approved and today >= event_date."""
+    if not apr.post_event_report_required or apr.status != "approved":
+        return False
+    raw = (apr.event_date or "").strip()
+    if not raw or raw.upper() == "TBD":
+        return False
+    parsed_date = None
+    for fmt in ("%Y-%m-%d", "%d %b %Y", "%d %B %Y", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            parsed_date = datetime.strptime(raw, fmt).date()
+            break
+        except ValueError:
+            continue
+    if parsed_date is None:
+        return False
+    return datetime.now(timezone.utc).date() >= parsed_date
 
 
 async def _load_approval_or_404(db: AsyncSession, approval_id: uuid.UUID) -> Approval:
@@ -194,6 +214,13 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
         event_date=apr.event_date,
         venue=apr.venue,
         status=apr.status,
+        post_event_report_required=bool(apr.post_event_report_required),
+        post_event_report_status=apr.post_event_report_status or "not_required",
+        post_event_report_active=_is_post_event_report_active(apr),
+        post_event_reviewer_user_id=apr.post_event_reviewer_user_id,
+        post_event_reviewer_name=apr.post_event_reviewer_name,
+        post_event_reviewer_role=apr.post_event_reviewer_role,
+        post_event_report_comment=apr.post_event_report_comment,
         summary_json=apr.summary_json,
         important_dates=apr.important_dates,
         current_version=apr.current_version,
@@ -309,6 +336,8 @@ async def list_org_approvals(
                 event_date=apr.event_date,
                 venue=apr.venue,
                 status=apr.status,
+                post_event_report_required=bool(apr.post_event_report_required),
+                post_event_report_status=apr.post_event_report_status or "not_required",
                 owner_name=owner_name,
                 current_reviewer=(
                     f"{cur_step.reviewer_name} ({cur_step.reviewer_role})"
@@ -367,6 +396,21 @@ async def create_approval(
         event_date=payload.event_date.strip(),
         venue=payload.venue.strip(),
         status="draft",
+        post_event_report_required=bool(selected_category.post_event_report_required) if selected_category else False,
+        post_event_report_status=(
+            "pending_submission"
+            if selected_category and selected_category.post_event_report_required
+            else "not_required"
+        ),
+        post_event_reviewer_user_id=(
+            selected_category.post_event_reviewer_user_id if selected_category else None
+        ),
+        post_event_reviewer_name=(
+            selected_category.post_event_reviewer_name if selected_category else None
+        ),
+        post_event_reviewer_role=(
+            selected_category.post_event_reviewer_role if selected_category else None
+        ),
         summary_json=payload.summary_json,
         important_dates=payload.important_dates,
     )
@@ -1283,3 +1327,209 @@ async def export_approval_pdf(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.post(
+    "/approvals/{approval_id}/post-event-report/upload",
+    response_model=DocumentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_post_event_report(
+    approval_id: uuid.UUID,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    if apr.created_by != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the approval owner can upload the post-event report.",
+        )
+    if not apr.post_event_report_required:
+        raise HTTPException(status_code=400, detail="Post-event report is not required for this approval.")
+    if apr.status != "approved":
+        raise HTTPException(status_code=400, detail="Post-event report upload opens only after the approval is approved.")
+    if not _is_post_event_report_active(apr):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Post-event report upload activates on the event date ({apr.event_date}).",
+        )
+    if apr.post_event_report_status not in ("pending_submission", "changes_requested"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot upload post-event report while status is '{apr.post_event_report_status}'.",
+        )
+
+    raw_bytes = await file.read()
+    mime = file.content_type or "application/pdf"
+    validate_upload_file(mime, len(raw_bytes))
+
+    org_settings = (
+        await db.execute(
+            select(OrganizationSettings).where(
+                OrganizationSettings.organization_id == apr.organization_id
+            )
+        )
+    ).scalar_one_or_none()
+    should_encrypt = org_settings.encrypt_confidential_documents if org_settings else True
+
+    if should_encrypt:
+        stored_bytes, wrapped_dek, sha256_hex = encrypt_document_envelope(raw_bytes)
+    else:
+        stored_bytes = raw_bytes
+        wrapped_dek = None
+        sha256_hex = compute_sha256_hex(raw_bytes)
+
+    existing_docs = (
+        await db.execute(
+            select(ApprovalDocument).where(ApprovalDocument.approval_id == apr.id)
+        )
+    ).scalars().all()
+    next_version = len(existing_docs) + 1
+
+    storage, provider_name = get_storage_backend()
+    safe_name = (file.filename or "post_event_report.pdf").replace(" ", "_")
+    storage_key = f"orgs/{apr.organization_id}/approvals/{apr.id}/report_v{next_version}_{safe_name}"
+    storage.put_bytes(storage_key, stored_bytes, mime)
+
+    doc = ApprovalDocument(
+        approval_id=apr.id,
+        organization_id=apr.organization_id,
+        uploaded_by=current_user.id,
+        version=next_version,
+        doc_type="post_event_report",
+        filename=file.filename or "post_event_report.pdf",
+        mime_type=mime,
+        size_bytes=len(raw_bytes),
+        sha256_hash=sha256_hex,
+        storage_provider=provider_name,
+        storage_key=storage_key,
+        is_encrypted=should_encrypt,
+        wrapped_dek_b64=wrapped_dek,
+    )
+    db.add(doc)
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="post_event_report_uploaded",
+            message=f"Uploaded post-event report: {doc.filename}.",
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
+    await db.refresh(doc)
+    return DocumentOut.model_validate(doc)
+
+
+@router.post(
+    "/approvals/{approval_id}/post-event-report/submit",
+    response_model=ApprovalDetailOut,
+)
+async def submit_post_event_report(
+    approval_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    if apr.created_by != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the approval owner can submit the post-event report.")
+    if not apr.post_event_report_required or apr.status != "approved" or not _is_post_event_report_active(apr):
+        raise HTTPException(status_code=400, detail="Post-event report submission is not active yet.")
+    if apr.post_event_report_status not in ("pending_submission", "changes_requested"):
+        raise HTTPException(status_code=400, detail="Post-event report has already been submitted.")
+
+    has_report = (
+        await db.execute(
+            select(ApprovalDocument.id).where(
+                ApprovalDocument.approval_id == apr.id,
+                ApprovalDocument.doc_type == "post_event_report",
+            ).limit(1)
+        )
+    ).scalar_one_or_none()
+    if has_report is None:
+        raise HTTPException(status_code=400, detail="Please upload the post-event report document before submitting.")
+
+    apr.post_event_report_status = "under_review"
+    apr.post_event_report_comment = None
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="post_event_report_submitted",
+            message=f"Submitted post-event report to {apr.post_event_reviewer_name or 'reviewer'} for review.",
+            is_formal_decision=True,
+        )
+    )
+    if apr.post_event_reviewer_user_id:
+        db.add(
+            Notification(
+                user_id=apr.post_event_reviewer_user_id,
+                organization_id=apr.organization_id,
+                title=f"Post-Event Report Ready: {apr.request_code}",
+                body=f"{current_user.full_name} submitted the post-event report for {apr.title}.",
+                link=f"/org/{apr.organization_id}/approvals/{apr.id}",
+            )
+        )
+    await db.commit()
+    if apr.post_event_reviewer_user_id:
+        await send_expo_push_notification(
+            db,
+            [apr.post_event_reviewer_user_id],
+            "approval_changes",
+            f"Post-Event Report Ready: {apr.request_code}",
+            f"{current_user.full_name} submitted the post-event report for {apr.title}.",
+            {"approvalId": str(apr.id), "organizationId": str(apr.organization_id)},
+        )
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/post-event-report/approve", response_model=ApprovalDetailOut)
+async def approve_post_event_report(
+    approval_id: uuid.UUID,
+    payload: DecisionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    _verify_reviewer_passcode(current_user, payload.passcode)
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await record_post_event_report_decision(db, apr, current_user, membership, "approved", payload.comment)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/post-event-report/reject", response_model=ApprovalDetailOut)
+async def reject_post_event_report(
+    approval_id: uuid.UUID,
+    payload: DecisionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    _verify_reviewer_passcode(current_user, payload.passcode)
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await record_post_event_report_decision(db, apr, current_user, membership, "rejected", payload.comment)
+    return await _build_approval_detail(db, apr)
+
+
+@router.post("/approvals/{approval_id}/post-event-report/request-changes", response_model=ApprovalDetailOut)
+async def request_changes_post_event_report(
+    approval_id: uuid.UUID,
+    payload: DecisionRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    _verify_reviewer_passcode(current_user, payload.passcode)
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    await record_post_event_report_decision(
+        db, apr, current_user, membership, "changes_requested", payload.comment
+    )
+    return await _build_approval_detail(db, apr)

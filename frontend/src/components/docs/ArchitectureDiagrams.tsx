@@ -91,9 +91,9 @@ export function WorkflowStateDiagram() {
   return (
     <DiagramFrame
       title="Approval Workflow State Machine"
-      caption="Only the active stage reviewer sees decision actions. Once Approved, the record locks and can only be cancelled with a reason."
+      caption="Only the active stage reviewer sees decision actions. Once Approved, the record locks; categories with a Post-Event Report unlock report submission from the event date onward and transition to Completed upon acceptance."
     >
-      <svg viewBox="0 0 760 190" className="w-full min-w-[600px] h-auto" role="img" aria-label="Approval workflow state diagram">
+      <svg viewBox="0 0 760 215" className="w-full min-w-[600px] h-auto" role="img" aria-label="Approval workflow state diagram">
         <defs>
           <marker id="arrow-wf" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--brand)" />
@@ -113,24 +113,29 @@ export function WorkflowStateDiagram() {
         <rect x="300" y="138" width="132" height="38" rx="10" fill="var(--surface-subtle)" stroke="var(--line-strong)" strokeWidth="1.5" />
         <text x="366" y="161" textAnchor="middle" fill="var(--ink)" fontSize="11" fontWeight="600">Changes Requested</text>
 
-        <rect x="486" y="30" width="122" height="44" rx="10" fill="var(--success-soft)" stroke="var(--success)" strokeWidth="1.5" />
-        <text x="547" y="51" textAnchor="middle" fill="var(--success)" fontSize="11.5" fontWeight="700">Approved</text>
-        <text x="547" y="65" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9.5">Locked &amp; Signed</text>
+        <rect x="486" y="24" width="122" height="44" rx="10" fill="var(--success-soft)" stroke="var(--success)" strokeWidth="1.5" />
+        <text x="547" y="45" textAnchor="middle" fill="var(--success)" fontSize="11.5" fontWeight="700">Approved</text>
+        <text x="547" y="59" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9.5">Locked &amp; Signed</text>
 
-        <rect x="486" y="104" width="122" height="44" rx="10" fill="var(--danger-soft)" stroke="var(--danger)" strokeWidth="1.5" />
-        <text x="547" y="130" textAnchor="middle" fill="var(--danger)" fontSize="11.5" fontWeight="600">Rejected</text>
+        <rect x="486" y="138" width="122" height="44" rx="10" fill="var(--danger-soft)" stroke="var(--danger)" strokeWidth="1.5" />
+        <text x="547" y="164" textAnchor="middle" fill="var(--danger)" fontSize="11.5" fontWeight="600">Rejected</text>
 
-        <rect x="646" y="30" width="102" height="44" rx="10" fill="var(--surface-subtle)" stroke="var(--line-strong)" strokeWidth="1.5" />
-        <text x="697" y="50" textAnchor="middle" fill="var(--ink)" fontSize="11" fontWeight="600">Cancelled</text>
-        <text x="697" y="64" textAnchor="middle" fill="var(--ink-muted)" fontSize="9">Owner / Admin</text>
+        <rect x="646" y="24" width="102" height="44" rx="10" fill="var(--surface-subtle)" stroke="var(--line-strong)" strokeWidth="1.5" />
+        <text x="697" y="44" textAnchor="middle" fill="var(--ink)" fontSize="11" fontWeight="600">Cancelled</text>
+        <text x="697" y="58" textAnchor="middle" fill="var(--ink-muted)" fontSize="9">Owner / Admin</text>
+
+        <rect x="634" y="102" width="114" height="48" rx="10" fill="var(--brand-soft)" stroke="var(--brand)" strokeWidth="1.6" />
+        <text x="691" y="123" textAnchor="middle" fill="var(--brand)" fontSize="11.5" fontWeight="700">Completed</text>
+        <text x="691" y="138" textAnchor="middle" fill="var(--ink-secondary)" fontSize="9">Post-Event Report</text>
 
         <path d="M 110 87 L 146 87" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
         <path d="M 260 87 L 296 87" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
         <path d="M 352 109 L 352 134" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
         <path d="M 382 138 L 382 113" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
-        <path d="M 432 76 L 482 54" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
-        <path d="M 432 98 L 482 122" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
-        <path d="M 608 52 L 642 52" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
+        <path d="M 432 76 L 482 48" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
+        <path d="M 432 98 L 482 154" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
+        <path d="M 608 46 L 642 46" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
+        <path d="M 594 68 L 634 114" stroke="var(--brand)" strokeWidth="1.5" fill="none" markerEnd="url(#arrow-wf)" />
       </svg>
     </DiagramFrame>
   );

@@ -425,6 +425,8 @@ export const api = {
       body: {
         name: string;
         layers: { layer_name: string; approver_user_id: string }[];
+        post_event_report_required?: boolean;
+        post_event_reviewer_user_id?: string | null;
       }
     ) =>
       apiRequest<ApprovalCategory>(`/organizations/${orgId}/approval-categories`, {
@@ -513,6 +515,33 @@ export const api = {
       }),
     requestChanges: (approvalId: string, passcode: string, comment?: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/request-changes`, {
+        method: 'POST',
+        body: JSON.stringify({ passcode, comment }),
+      }),
+    uploadPostEventReport: async (approvalId: string, file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return apiRequest<ApprovalDocument>(`/approvals/${approvalId}/post-event-report/upload`, {
+        method: 'POST',
+        body: formData,
+      });
+    },
+    submitPostEventReport: (approvalId: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/submit`, {
+        method: 'POST',
+      }),
+    approvePostEventReport: (approvalId: string, passcode: string, comment?: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/approve`, {
+        method: 'POST',
+        body: JSON.stringify({ passcode, comment }),
+      }),
+    rejectPostEventReport: (approvalId: string, passcode: string, comment?: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/reject`, {
+        method: 'POST',
+        body: JSON.stringify({ passcode, comment }),
+      }),
+    requestChangesPostEventReport: (approvalId: string, passcode: string, comment?: string) =>
+      apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/request-changes`, {
         method: 'POST',
         body: JSON.stringify({ passcode, comment }),
       }),
