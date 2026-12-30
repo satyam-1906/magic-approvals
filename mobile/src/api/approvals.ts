@@ -102,6 +102,30 @@ export const approvalsApi = {
       body: fd,
     });
   },
+  uploadPostEventFinanceBills: (
+    approvalId: string,
+    files: { uri: string; name: string; mimeType: string }[]
+  ) => {
+    const fd = new FormData();
+    files.forEach((file) => {
+      fd.append('files', {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType || 'application/octet-stream',
+      } as unknown as Blob);
+    });
+    return apiRequest<ApprovalDocument[]>(
+      `/approvals/${approvalId}/post-event-report/bills/upload`,
+      {
+        method: 'POST',
+        body: fd,
+      }
+    );
+  },
+  deletePostEventFinanceBill: (approvalId: string, docId: string) =>
+    apiRequest<void>(`/approvals/${approvalId}/post-event-report/bills/${docId}`, {
+      method: 'DELETE',
+    }),
   submitPostEventReport: (approvalId: string) =>
     apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/submit`, {
       method: 'POST',

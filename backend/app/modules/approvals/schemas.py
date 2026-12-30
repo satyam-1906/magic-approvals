@@ -26,6 +26,7 @@ class ApprovalCreateRequest(BaseModel):
     summary_json: Dict[str, Any] = Field(default_factory=dict)
     important_dates: List[Dict[str, str]] = Field(default_factory=list)
     workflow_steps: Optional[List[WorkflowStepInput]] = None
+    finance_required: bool = False
     submit_immediately: bool = False
 
 
@@ -200,6 +201,7 @@ class ApprovalSummaryListItem(BaseModel):
     status: str
     owner_name: str
     current_reviewer: Optional[str] = None
+    finance_required: bool = False
     post_event_report_required: bool = False
     post_event_report_status: str = "not_required"
     submitted_at: Optional[datetime] = None
@@ -220,6 +222,7 @@ class ApprovalDetailOut(BaseModel):
     event_date: str
     venue: str
     status: str
+    finance_required: bool = False
     post_event_report_required: bool = False
     post_event_report_status: str = "not_required"
     post_event_report_active: bool = False

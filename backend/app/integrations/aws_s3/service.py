@@ -126,3 +126,48 @@ def validate_upload_file(content_type: str, size_bytes: int) -> None:
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail=f"Unsupported file type: {content_type}",
         )
+
+
+FINANCE_BILL_ALLOWED_MIMES = {
+    "application/pdf",
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "image/heic",
+    "image/heif",
+    "text/csv",
+    "text/plain",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
+FINANCE_BILL_ALLOWED_EXTS = {
+    ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif",
+    ".csv", ".txt", ".xls", ".xlsx", ".doc", ".docx",
+}
+
+
+def validate_finance_bill_file(content_type: str, filename: str, size_bytes: int) -> None:
+    settings = get_settings()
+    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    if size_bytes <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Uploaded file '{filename}' is empty.",
+        )
+    if size_bytes > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File '{filename}' exceeds maximum allowed size of {settings.MAX_UPLOAD_SIZE_MB} MB.",
+        )
+    ext = ""
+    if "." in filename:
+        ext = "." + filename.rsplit(".", 1)[-1].lower()
+    clean_mime = (content_type or "").split(";")[0].strip().lower()
+    if clean_mime not in FINANCE_BILL_ALLOWED_MIMES and ext not in FINANCE_BILL_ALLOWED_EXTS:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"Unsupported bill/receipt format for '{filename}': {content_type or ext}",
+        )

@@ -129,6 +129,55 @@ export default function ApprovalDetailScreen() {
     },
   });
 
+  const postEventBillsUploadMutation = useMutation({
+    mutationFn: async () => {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+      if (picked.canceled || !picked.assets?.length) {
+        return null;
+      }
+      return approvalsApi.uploadPostEventFinanceBills(
+        approvalId!,
+        picked.assets.map((asset) => ({
+          uri: asset.uri,
+          name: asset.name,
+          mimeType: asset.mimeType || 'application/octet-stream',
+        }))
+      );
+    },
+    onSuccess: async (res) => {
+      if (!res) return;
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      refreshAll();
+      Alert.alert('Uploaded', `${res.length} bill(s)/receipt(s) uploaded for finance verification.`);
+    },
+    onError: async (err) => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Upload failed',
+        err instanceof ApiError ? err.message : 'Unable to upload bills or receipts.'
+      );
+    },
+  });
+
+  const postEventBillDeleteMutation = useMutation({
+    mutationFn: (docId: string) => approvalsApi.deletePostEventFinanceBill(approvalId!, docId),
+    onSuccess: async () => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      refreshAll();
+    },
+    onError: async (err) => {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert(
+        'Remove failed',
+        err instanceof ApiError ? err.message : 'Unable to remove bill or receipt.'
+      );
+    },
+  });
+
   const postEventSubmitMutation = useMutation({
     mutationFn: () => approvalsApi.submitPostEventReport(approvalId!),
     onSuccess: async () => {
@@ -313,6 +362,9 @@ export default function ApprovalDetailScreen() {
   );
   const postEventDocs = approval.documents.filter(
     (d) => d.doc_type === 'post_event_report'
+  );
+  const financeBillDocs = approval.documents.filter(
+    (d) => d.doc_type === 'finance_bill'
   );
   const canTakeReviewAction =
     (approval.status === 'submitted' || approval.status === 'under_review') &&
@@ -595,7 +647,9 @@ export default function ApprovalDetailScreen() {
         {approval.post_event_report_required && (
           <View style={styles.card}>
             <View style={styles.topRow}>
-              <Text style={styles.sectionTitle}>Post-Event Report</Text>
+              <Text style={styles.sectionTitle}>
+                Post-Event Report{approval.finance_required ? ' · Finance' : ''}
+              </Text>
               <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand }}>
                 {approval.post_event_report_status === 'completed'
                   ? 'Completed'
@@ -654,6 +708,64 @@ export default function ApprovalDetailScreen() {
                   </View>
                 ))}
 
+                {approval.finance_required && (
+                  <View
+                    style={{
+                      marginTop: spacing[2],
+                      padding: spacing[2],
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surfaceSubtle,
+                      gap: 6,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.ink }}>
+                      Bills &amp; Receipts (Finance Verification)
+                    </Text>
+                    {financeBillDocs.length === 0 ? (
+                      <Text style={styles.muted}>No bills or receipts uploaded yet.</Text>
+                    ) : (
+                      financeBillDocs.map((bill) => (
+                        <View key={bill.id} style={styles.summaryRow}>
+                          <Text style={styles.summaryKey}>{bill.filename}</Text>
+                          {isOwner &&
+                          approval.post_event_report_status !== 'under_review' &&
+                          approval.post_event_report_status !== 'completed' ? (
+                            <Pressable
+                              onPress={() => postEventBillDeleteMutation.mutate(bill.id)}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '600', color: colors.danger }}>
+                                Remove
+                              </Text>
+                            </Pressable>
+                          ) : (
+                            <Text style={styles.summaryVal}>
+                              {(bill.size_bytes / 1024).toFixed(1)} KB
+                            </Text>
+                          )}
+                        </View>
+                      ))
+                    )}
+                    {isOwner &&
+                      approval.status === 'approved' &&
+                      approval.post_event_report_status !== 'under_review' &&
+                      approval.post_event_report_status !== 'completed' && (
+                        <Pressable
+                          style={[styles.actionBtn, styles.btnGhost]}
+                          disabled={postEventBillsUploadMutation.isPending}
+                          onPress={() => postEventBillsUploadMutation.mutate()}
+                        >
+                          <Text style={styles.btnGhostText}>
+                            {postEventBillsUploadMutation.isPending
+                              ? 'Uploading...'
+                              : '+ Upload Bills / Receipts'}
+                          </Text>
+                        </Pressable>
+                      )}
+                  </View>
+                )}
+
                 {isOwner &&
                   approval.status === 'approved' &&
                   approval.post_event_report_status !== 'under_review' &&
@@ -674,14 +786,25 @@ export default function ApprovalDetailScreen() {
                       </Pressable>
                       {postEventDocs.length > 0 && (
                         <Pressable
-                          style={[styles.actionBtn, styles.btnPrimary]}
-                          disabled={postEventSubmitMutation.isPending}
+                          style={[
+                            styles.actionBtn,
+                            styles.btnPrimary,
+                            Boolean(approval.finance_required) &&
+                              financeBillDocs.length === 0 && { opacity: 0.5 },
+                          ]}
+                          disabled={
+                            postEventSubmitMutation.isPending ||
+                            (Boolean(approval.finance_required) &&
+                              financeBillDocs.length === 0)
+                          }
                           onPress={() => postEventSubmitMutation.mutate()}
                         >
                           <Text style={styles.btnPrimaryText}>
                             {postEventSubmitMutation.isPending
                               ? 'Submitting...'
-                              : 'Submit Report for Review'}
+                              : approval.finance_required
+                                ? 'Submit Report & Bills'
+                                : 'Submit Report for Review'}
                           </Text>
                         </Pressable>
                       )}

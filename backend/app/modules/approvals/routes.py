@@ -23,7 +23,11 @@ from app.core.security import (
     encrypt_document_envelope,
     verify_password,
 )
-from app.integrations.aws_s3.service import get_storage_backend, validate_upload_file
+from app.integrations.aws_s3.service import (
+    get_storage_backend,
+    validate_finance_bill_file,
+    validate_upload_file,
+)
 from app.modules.approvals.export_service import build_approval_export_pdf
 from app.modules.subscriptions.entitlements import check_and_record_approval_usage
 from app.integrations.gemini.vlm_service import extract_approval_document
@@ -216,6 +220,7 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
         event_date=apr.event_date,
         venue=apr.venue,
         status=apr.status,
+        finance_required=bool(apr.finance_required),
         post_event_report_required=bool(apr.post_event_report_required),
         post_event_report_status=apr.post_event_report_status or "not_required",
         post_event_report_active=_is_post_event_report_active(apr),
@@ -339,6 +344,7 @@ async def list_org_approvals(
                 event_date=apr.event_date,
                 venue=apr.venue,
                 status=apr.status,
+                finance_required=bool(apr.finance_required),
                 post_event_report_required=bool(apr.post_event_report_required),
                 post_event_report_status=apr.post_event_report_status or "not_required",
                 owner_name=owner_name,
@@ -399,6 +405,7 @@ async def create_approval(
         event_date=payload.event_date.strip(),
         venue=payload.venue.strip(),
         status="draft",
+        finance_required=bool(payload.finance_required),
         post_event_report_required=bool(selected_category.post_event_report_required) if selected_category else False,
         post_event_report_status=(
             "pending_submission"
@@ -1460,6 +1467,146 @@ async def upload_post_event_report(
 
 
 @router.post(
+    "/approvals/{approval_id}/post-event-report/bills/upload",
+    response_model=List[DocumentOut],
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_post_event_finance_bills(
+    approval_id: uuid.UUID,
+    files: List[UploadFile] = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    membership = await require_org_member(apr.organization_id, current_user, db)
+    if apr.created_by != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the approval owner can upload finance bills or receipts.",
+        )
+    if not apr.finance_required:
+        raise HTTPException(status_code=400, detail="Finance verification is not enabled for this approval.")
+    if not apr.post_event_report_required:
+        raise HTTPException(status_code=400, detail="Post-event report is not required for this approval.")
+    if apr.status != "approved":
+        raise HTTPException(status_code=400, detail="Finance bill upload opens only after the approval is approved.")
+    if not _is_post_event_report_active(apr):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Finance bill upload activates on the event date ({apr.event_date}).",
+        )
+    if apr.post_event_report_status not in ("pending_submission", "changes_requested"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot upload finance bills while status is '{apr.post_event_report_status}'.",
+        )
+    if not files:
+        raise HTTPException(status_code=400, detail="Please attach at least one bill or receipt.")
+
+    org_settings = (
+        await db.execute(
+            select(OrganizationSettings).where(
+                OrganizationSettings.organization_id == apr.organization_id
+            )
+        )
+    ).scalar_one_or_none()
+    should_encrypt = org_settings.encrypt_confidential_documents if org_settings else True
+
+    existing_docs = (
+        await db.execute(
+            select(ApprovalDocument).where(ApprovalDocument.approval_id == apr.id)
+        )
+    ).scalars().all()
+    next_version = len(existing_docs) + 1
+    storage, provider_name = get_storage_backend()
+
+    created_docs: List[ApprovalDocument] = []
+    for file in files:
+        raw_bytes = await file.read()
+        fname = file.filename or "receipt.pdf"
+        mime = file.content_type or "application/octet-stream"
+        validate_finance_bill_file(mime, fname, len(raw_bytes))
+
+        if should_encrypt:
+            stored_bytes, wrapped_dek, sha256_hex = encrypt_document_envelope(raw_bytes)
+        else:
+            stored_bytes = raw_bytes
+            wrapped_dek = None
+            sha256_hex = compute_sha256_hex(raw_bytes)
+
+        safe_name = fname.replace(" ", "_")
+        storage_key = f"orgs/{apr.organization_id}/approvals/{apr.id}/bill_v{next_version}_{safe_name}"
+        storage.put_bytes(storage_key, stored_bytes, mime)
+
+        doc = ApprovalDocument(
+            approval_id=apr.id,
+            organization_id=apr.organization_id,
+            uploaded_by=current_user.id,
+            version=next_version,
+            doc_type="finance_bill",
+            filename=fname,
+            mime_type=mime,
+            size_bytes=len(raw_bytes),
+            sha256_hash=sha256_hex,
+            storage_provider=provider_name,
+            storage_key=storage_key,
+            is_encrypted=should_encrypt,
+            wrapped_dek_b64=wrapped_dek,
+        )
+        db.add(doc)
+        created_docs.append(doc)
+        next_version += 1
+
+    db.add(
+        ActivityLog(
+            approval_id=apr.id,
+            actor_id=current_user.id,
+            actor_name=current_user.full_name,
+            actor_role=membership.role,
+            event_type="finance_bills_uploaded",
+            message=f"Uploaded {len(created_docs)} finance bill(s)/receipt(s) for verification.",
+            is_formal_decision=False,
+        )
+    )
+    await db.commit()
+    for d in created_docs:
+        await db.refresh(d)
+    return [DocumentOut.model_validate(d) for d in created_docs]
+
+
+@router.delete(
+    "/approvals/{approval_id}/post-event-report/bills/{doc_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def delete_post_event_finance_bill(
+    approval_id: uuid.UUID,
+    doc_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    apr = await _load_approval_or_404(db, approval_id)
+    await require_org_member(apr.organization_id, current_user, db)
+    if apr.created_by != current_user.id:
+        raise HTTPException(status_code=403, detail="Only the approval owner can remove bills.")
+    if apr.post_event_report_status not in ("pending_submission", "changes_requested"):
+        raise HTTPException(status_code=400, detail="Bills cannot be removed after submission.")
+    doc = (
+        await db.execute(
+            select(ApprovalDocument).where(
+                ApprovalDocument.id == doc_id,
+                ApprovalDocument.approval_id == apr.id,
+                ApprovalDocument.doc_type == "finance_bill",
+            )
+        )
+    ).scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Bill or receipt not found.")
+    await db.delete(doc)
+    await db.commit()
+    return None
+
+
+@router.post(
     "/approvals/{approval_id}/post-event-report/submit",
     response_model=ApprovalDetailOut,
 )
@@ -1487,6 +1634,21 @@ async def submit_post_event_report(
     ).scalar_one_or_none()
     if has_report is None:
         raise HTTPException(status_code=400, detail="Please upload the post-event report document before submitting.")
+
+    if apr.finance_required:
+        has_bill = (
+            await db.execute(
+                select(ApprovalDocument.id).where(
+                    ApprovalDocument.approval_id == apr.id,
+                    ApprovalDocument.doc_type == "finance_bill",
+                ).limit(1)
+            )
+        ).scalar_one_or_none()
+        if has_bill is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Please upload at least one bill or receipt for finance verification before submitting.",
+            )
 
     pe_steps = list(
         (
