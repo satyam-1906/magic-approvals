@@ -13,6 +13,7 @@ import type {
   RequirementStatus,
 } from '../../types/models';
 import { formatINR } from '../../utils/format';
+import { CustomSelect } from '../ui/CustomSelect';
 import { InlineError } from '../ui/ErrorState';
 import { RequirementStatusBadge } from '../ui/StatusBadge';
 
@@ -172,15 +173,17 @@ export function RequirementsSection({
               <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
                 Category
               </label>
-              <select
+              <CustomSelect
+                ariaLabel="Requirement category"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as RequirementCategory)}
-                className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
-              >
-                <option value="logistical">Logistical</option>
-                <option value="financial">Financial</option>
-                <option value="administrative">Administrative</option>
-              </select>
+                onChange={(val) => setCategory(val as RequirementCategory)}
+                triggerClassName="h-9 rounded-lg px-2.5 text-xs"
+                options={[
+                  { value: 'logistical', label: 'Logistical' },
+                  { value: 'financial', label: 'Financial' },
+                  { value: 'administrative', label: 'Administrative' },
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--ink-secondary)] mb-1">
@@ -361,23 +364,20 @@ export function RequirementsSection({
                               {req.source_reference}
                             </span>
                             {canEdit ? (
-                              <select
-                                aria-label={`Status for ${req.label}`}
+                              <CustomSelect
+                                ariaLabel={`Status for ${req.label}`}
                                 value={req.status}
-                                onChange={(e) =>
-                                  void onUpdateStatus(
-                                    req.id,
-                                    e.target.value as RequirementStatus
-                                  )
+                                align="right"
+                                menuMinWidth={160}
+                                triggerClassName="h-7 rounded-md px-2 text-[11px] font-medium"
+                                onChange={(val) =>
+                                  void onUpdateStatus(req.id, val as RequirementStatus)
                                 }
-                                className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[11px] font-medium text-[var(--ink-secondary)] focus:border-[var(--brand)] focus:outline-none"
-                              >
-                                {STATUS_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                                options={STATUS_OPTIONS.map((opt) => ({
+                                  value: opt.value,
+                                  label: opt.label,
+                                }))}
+                              />
                             ) : (
                               <RequirementStatusBadge status={req.status} />
                             )}

@@ -13,6 +13,7 @@ import {
 } from '@phosphor-icons/react';
 import { AppShell } from '../components/layout/AppShell';
 import { CustomDatePicker } from '../components/ui/CustomDatePicker';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
@@ -684,21 +685,18 @@ export function ApprovalsListPage() {
                   </div>
                 ) : (
                   <>
-                    <select
+                    <CustomSelect
                       id="new-apr-category"
-                      required
+                      ariaLabel="Approval Category"
                       value={newCategoryId}
-                      onChange={(e) => setNewCategoryId(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-                    >
-                      <option value="">Select a category...</option>
-                      {categories.map((cat) => (
-                        <option key={cat.id} value={cat.id}>
-                          {cat.name} ({cat.layers.length}{' '}
-                          {cat.layers.length === 1 ? 'layer' : 'layers'})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setNewCategoryId}
+                      placeholder="Select a category..."
+                      triggerClassName="h-10 rounded-xl px-3 text-sm"
+                      options={categories.map((cat) => ({
+                        value: cat.id,
+                        label: `${cat.name} (${cat.layers.length} ${cat.layers.length === 1 ? 'layer' : 'layers'})`,
+                      }))}
+                    />
                     {newCategoryId && (
                       <div className="mt-2 rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] px-3 py-2 text-[11px] text-[var(--ink-secondary)]">
                         Flow:{' '}

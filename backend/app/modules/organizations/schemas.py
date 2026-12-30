@@ -158,6 +158,7 @@ class ApprovalCategoryCreateRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     layers: List[ApprovalCategoryLayerInput] = Field(min_length=1)
     post_event_report_required: bool = False
+    post_event_layers: List[ApprovalCategoryLayerInput] = Field(default_factory=list)
     post_event_reviewer_user_id: Optional[uuid.UUID] = None
 
 
@@ -167,6 +168,7 @@ class ApprovalCategoryOut(BaseModel):
     name: str
     layers: List[ApprovalCategoryLayerOut]
     post_event_report_required: bool = False
+    post_event_layers: List[ApprovalCategoryLayerOut] = Field(default_factory=list)
     post_event_reviewer_user_id: Optional[uuid.UUID] = None
     post_event_reviewer_name: Optional[str] = None
     post_event_reviewer_role: Optional[str] = None

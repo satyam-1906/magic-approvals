@@ -998,20 +998,34 @@ async def list_approval_categories(
             .order_by(ApprovalCategory.created_at.asc())
         )
     ).scalars().all()
-    items = [
-        ApprovalCategoryOut(
-            id=c.id,
-            organization_id=c.organization_id,
-            name=c.name,
-            layers=c.layers,
-            post_event_report_required=bool(c.post_event_report_required),
-            post_event_reviewer_user_id=c.post_event_reviewer_user_id,
-            post_event_reviewer_name=c.post_event_reviewer_name,
-            post_event_reviewer_role=c.post_event_reviewer_role,
-            created_at=c.created_at,
+    items = []
+    for c in rows:
+        pe_layers = list(c.post_event_layers or [])
+        if c.post_event_report_required and not pe_layers and c.post_event_reviewer_user_id:
+            pe_layers = [
+                {
+                    "layer_order": 1,
+                    "layer_name": "Post-Event Report Review",
+                    "approver_user_id": str(c.post_event_reviewer_user_id),
+                    "approver_name": c.post_event_reviewer_name or "Assigned Reviewer",
+                    "approver_role": c.post_event_reviewer_role or "Reviewer",
+                    "department": "General",
+                }
+            ]
+        items.append(
+            ApprovalCategoryOut(
+                id=c.id,
+                organization_id=c.organization_id,
+                name=c.name,
+                layers=c.layers,
+                post_event_report_required=bool(c.post_event_report_required),
+                post_event_layers=pe_layers,
+                post_event_reviewer_user_id=c.post_event_reviewer_user_id,
+                post_event_reviewer_name=c.post_event_reviewer_name,
+                post_event_reviewer_role=c.post_event_reviewer_role,
+                created_at=c.created_at,
+            )
         )
-        for c in rows
-    ]
     await redis_client.set_json(cache_key, [item.model_dump(mode="json") for item in items], ttl=120)
     return items
 
@@ -1089,41 +1103,63 @@ async def create_approval_category(
             }
         )
 
+    resolved_post_event_layers: list[dict] = []
     post_event_reviewer_uid = None
     post_event_reviewer_name = None
     post_event_reviewer_role = None
     if payload.post_event_report_required:
-        if payload.post_event_reviewer_user_id is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Please select a reviewer for the post-event report.",
-            )
-        pe_row = (
-            await db.execute(
-                select(OrganizationMembership, User)
-                .join(User, User.id == OrganizationMembership.user_id)
-                .where(
-                    OrganizationMembership.organization_id == org_id,
-                    OrganizationMembership.status == "Active",
-                    OrganizationMembership.user_id == payload.post_event_reviewer_user_id,
+        pe_inputs = list(payload.post_event_layers or [])
+        if not pe_inputs and payload.post_event_reviewer_user_id is not None:
+            pe_inputs = [
+                ApprovalCategoryLayerInput(
+                    layer_name="Post-Event Report Review",
+                    approver_user_id=payload.post_event_reviewer_user_id,
                 )
-            )
-        ).first()
-        if pe_row is None:
+            ]
+        if not pe_inputs:
             raise HTTPException(
                 status_code=400,
-                detail="Selected post-event report reviewer is not an active member of this organization.",
+                detail="Please add at least one post-event report review layer.",
             )
-        pe_mem, pe_usr = pe_row
-        post_event_reviewer_uid = pe_usr.id
-        post_event_reviewer_name = pe_usr.full_name
-        post_event_reviewer_role = pe_mem.role
+        for idx, pe_layer in enumerate(pe_inputs, start=1):
+            pe_row = (
+                await db.execute(
+                    select(OrganizationMembership, User)
+                    .join(User, User.id == OrganizationMembership.user_id)
+                    .where(
+                        OrganizationMembership.organization_id == org_id,
+                        OrganizationMembership.status == "Active",
+                        OrganizationMembership.user_id == pe_layer.approver_user_id,
+                    )
+                )
+            ).first()
+            if pe_row is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Post-event layer {idx} reviewer is not an active member of this organization.",
+                )
+            pe_mem, pe_usr = pe_row
+            resolved_post_event_layers.append(
+                {
+                    "layer_order": idx,
+                    "layer_name": pe_layer.layer_name.strip(),
+                    "approver_user_id": str(pe_usr.id),
+                    "approver_name": pe_usr.full_name,
+                    "approver_role": pe_mem.role,
+                    "department": pe_mem.department,
+                }
+            )
+        first_pe = resolved_post_event_layers[0]
+        post_event_reviewer_uid = uuid.UUID(first_pe["approver_user_id"])
+        post_event_reviewer_name = first_pe["approver_name"]
+        post_event_reviewer_role = first_pe["approver_role"]
 
     cat = ApprovalCategory(
         organization_id=org_id,
         name=clean_name,
         layers=resolved_layers,
         post_event_report_required=payload.post_event_report_required,
+        post_event_layers=resolved_post_event_layers,
         post_event_reviewer_user_id=post_event_reviewer_uid,
         post_event_reviewer_name=post_event_reviewer_name,
         post_event_reviewer_role=post_event_reviewer_role,
@@ -1148,6 +1184,7 @@ async def create_approval_category(
         name=cat.name,
         layers=cat.layers,
         post_event_report_required=bool(cat.post_event_report_required),
+        post_event_layers=cat.post_event_layers or [],
         post_event_reviewer_user_id=cat.post_event_reviewer_user_id,
         post_event_reviewer_name=cat.post_event_reviewer_name,
         post_event_reviewer_role=cat.post_event_reviewer_role,

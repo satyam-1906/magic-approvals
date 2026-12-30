@@ -68,6 +68,7 @@ export interface ApprovalCategory {
   name: string;
   layers: ApprovalCategoryLayer[];
   post_event_report_required?: boolean;
+  post_event_layers?: ApprovalCategoryLayer[];
   post_event_reviewer_user_id?: string | null;
   post_event_reviewer_name?: string | null;
   post_event_reviewer_role?: string | null;
@@ -270,6 +271,7 @@ export interface ApprovalDetail {
   post_event_reviewer_role?: string | null;
   post_event_report_comment?: string | null;
   steps: WorkflowStep[];
+  post_event_steps?: WorkflowStep[];
   requirements: Requirement[];
   documents: ApprovalDocument[];
   comments: CommentItem[];

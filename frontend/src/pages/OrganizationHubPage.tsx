@@ -13,6 +13,7 @@ import {
   X,
 } from '@phosphor-icons/react';
 import { BrandMark } from '../components/ui/BrandMark';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { InvitationsDropdown } from '../components/ui/InvitationsDropdown';
@@ -329,16 +330,18 @@ export function OrganizationHubPage() {
                   >
                     Organization Type
                   </label>
-                  <select
+                  <CustomSelect
                     id="org-type"
+                    ariaLabel="Organization Type"
                     value={orgType}
-                    onChange={(e) => setOrgType(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--ink)]"
-                  >
-                    <option value="Student Club">Student Club</option>
-                    <option value="Department">Department</option>
-                    <option value="Institute Council">Institute Council</option>
-                  </select>
+                    onChange={setOrgType}
+                    triggerClassName="h-10 rounded-xl px-3 text-sm"
+                    options={[
+                      { value: 'Student Club', label: 'Student Club' },
+                      { value: 'Department', label: 'Department' },
+                      { value: 'Institute Council', label: 'Institute Council' },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label

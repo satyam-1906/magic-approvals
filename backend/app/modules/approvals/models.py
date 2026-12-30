@@ -105,6 +105,9 @@ class ApprovalWorkflowStep(Base):
     step_order: Mapped[int] = mapped_column(Integer, nullable=False)
     parallel_group: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     is_parallel: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    stage_type: Mapped[str] = mapped_column(
+        String(32), default="approval", nullable=False
+    )  # approval | post_event_report
     reviewer_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), index=True, nullable=True
     )

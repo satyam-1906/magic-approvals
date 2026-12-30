@@ -430,13 +430,20 @@ export function ApprovalDashboardPage() {
   const isAnyReviewer = Boolean(
     user &&
       (approval.post_event_reviewer_user_id === user.id ||
+        approval.post_event_steps?.some((s) => s.reviewer_user_id === user.id) ||
         approval.steps.some((s) =>
           s.reviewer_user_id ? s.reviewer_user_id === user.id : s.reviewer_name === user.full_name
         ))
   );
   const canExportPdf = isApprovalOwner || isOrgAdmin || isAnyReviewer;
+  const activePostEventStep = approval.post_event_steps?.find(
+    (s) => s.status === 'current'
+  );
   const isPostEventReviewer = Boolean(
-    user && approval.post_event_reviewer_user_id === user.id
+    user &&
+      (activePostEventStep
+        ? activePostEventStep.reviewer_user_id === user.id
+        : approval.post_event_reviewer_user_id === user.id)
   );
   const postEventDocs = approval.documents.filter(
     (d) => d.doc_type === 'post_event_report'
@@ -732,12 +739,14 @@ export function ApprovalDashboardPage() {
                     Post-Event Report
                   </h2>
                   <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                    Reviewer:{' '}
+                    Current reviewer:{' '}
                     <span className="font-medium text-[var(--ink)]">
-                      {approval.post_event_reviewer_name || 'Assigned Reviewer'}
+                      {activePostEventStep?.reviewer_name ||
+                        approval.post_event_reviewer_name ||
+                        'Assigned Reviewer'}
                     </span>
-                    {approval.post_event_reviewer_role
-                      ? ` (${approval.post_event_reviewer_role})`
+                    {activePostEventStep?.reviewer_role || approval.post_event_reviewer_role
+                      ? ` (${activePostEventStep?.reviewer_role || approval.post_event_reviewer_role})`
                       : ''}
                   </p>
                 </div>
@@ -767,6 +776,46 @@ export function ApprovalDashboardPage() {
                             : 'Inactive'}
                 </span>
               </div>
+
+              {approval.post_event_steps && approval.post_event_steps.length > 0 && (
+                <div className="space-y-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    Post-Event Review Stages ({approval.post_event_steps.length})
+                  </div>
+                  <div className="space-y-1.5">
+                    {approval.post_event_steps.map((step, idx) => (
+                      <div
+                        key={step.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-medium text-[var(--ink)]">
+                            {idx + 1}. {step.reviewer_name}
+                          </span>
+                          <span className="ml-1.5 text-[11px] text-[var(--ink-muted)]">
+                            ({step.reviewer_role})
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
+                            step.status === 'approved'
+                              ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                              : step.status === 'current'
+                                ? 'bg-[var(--brand-soft)] text-[var(--brand)]'
+                                : step.status === 'changes_requested'
+                                  ? 'bg-[var(--warning-soft)] text-[var(--warning)]'
+                                  : step.status === 'rejected'
+                                    ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
+                                    : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]'
+                          }`}
+                        >
+                          {step.status.replace('_', ' ')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {!approval.post_event_report_active && approval.status !== 'completed' ? (
                 <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-subtle)] px-3.5 py-3 text-xs text-[var(--ink-muted)]">

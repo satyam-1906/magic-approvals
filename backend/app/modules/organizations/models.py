@@ -154,6 +154,7 @@ class ApprovalCategory(Base):
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     layers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     post_event_report_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    post_event_layers: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     post_event_reviewer_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     post_event_reviewer_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
     post_event_reviewer_role: Mapped[str | None] = mapped_column(String(80), nullable=True)

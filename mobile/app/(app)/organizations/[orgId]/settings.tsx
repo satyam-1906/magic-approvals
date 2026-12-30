@@ -67,7 +67,9 @@ export default function OrganizationSettingsScreen() {
     { layer_name: 'Faculty Review', approver_user_id: '' },
   ]);
   const [postEventRequired, setPostEventRequired] = useState(false);
-  const [postEventReviewerId, setPostEventReviewerId] = useState('');
+  const [postEventLayers, setPostEventLayers] = useState<DraftLayer[]>([
+    { layer_name: 'Faculty Report Review', approver_user_id: '' },
+  ]);
 
   useEffect(() => {
     if (orgQuery.data) {
@@ -126,7 +128,15 @@ export default function OrganizationSettingsScreen() {
           approver_user_id: l.approver_user_id,
         })),
         post_event_report_required: postEventRequired,
-        post_event_reviewer_user_id: postEventRequired ? postEventReviewerId : null,
+        post_event_layers: postEventRequired
+          ? postEventLayers.map((l) => ({
+              layer_name: l.layer_name.trim(),
+              approver_user_id: l.approver_user_id,
+            }))
+          : [],
+        post_event_reviewer_user_id: postEventRequired
+          ? postEventLayers[0]?.approver_user_id || null
+          : null,
       }),
     onSuccess: async () => {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -134,7 +144,7 @@ export default function OrganizationSettingsScreen() {
       setCatName('');
       setLayers([{ layer_name: 'Faculty Review', approver_user_id: '' }]);
       setPostEventRequired(false);
-      setPostEventReviewerId('');
+      setPostEventLayers([{ layer_name: 'Faculty Report Review', approver_user_id: '' }]);
       queryClient.invalidateQueries({ queryKey: ['approval-categories', orgId] });
     },
     onError: (err) => {
@@ -493,29 +503,98 @@ export default function OrganizationSettingsScreen() {
                     value={postEventRequired}
                     onValueChange={(val) => {
                       setPostEventRequired(val);
-                      if (!val) setPostEventReviewerId('');
+                      if (!val) {
+                        setPostEventLayers([
+                          { layer_name: 'Faculty Report Review', approver_user_id: '' },
+                        ]);
+                      }
                     }}
                     trackColor={{ false: colors.borderStrong, true: colors.brand }}
                   />
                 </View>
 
                 {postEventRequired && (
-                  <View style={{ marginTop: spacing[2], gap: 6 }}>
-                    <Text style={styles.label}>Post-Event Report Reviewer</Text>
-                    {members.map((m) => {
-                      const active = postEventReviewerId === m.user_id;
-                      return (
-                        <Pressable
-                          key={m.user_id}
-                          style={[styles.approverOption, active && styles.approverActive]}
-                          onPress={() => setPostEventReviewerId(m.user_id)}
-                        >
-                          <Text style={styles.approverText}>
-                            {m.full_name} ({m.role})
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
+                  <View style={{ marginTop: spacing[2], gap: 10 }}>
+                    {postEventLayers.map((peLayer, peIdx) => (
+                      <View
+                        key={peIdx}
+                        style={{
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          borderRadius: radius.md,
+                          padding: spacing[2],
+                          gap: 6,
+                        }}
+                      >
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.label}>Post-Event Layer {peIdx + 1}</Text>
+                          {postEventLayers.length > 1 && (
+                            <Pressable
+                              onPress={() =>
+                                setPostEventLayers((prev) =>
+                                  prev.filter((_, i) => i !== peIdx)
+                                )
+                              }
+                            >
+                              <Text style={styles.deleteLink}>Remove</Text>
+                            </Pressable>
+                          )}
+                        </View>
+                        <TextInput
+                          style={styles.input}
+                          placeholder="Layer Name (e.g., Faculty Report Review)"
+                          placeholderTextColor={colors.textMuted}
+                          value={peLayer.layer_name}
+                          onChangeText={(txt) =>
+                            setPostEventLayers((prev) =>
+                              prev.map((l, i) =>
+                                i === peIdx ? { ...l, layer_name: txt } : l
+                              )
+                            )
+                          }
+                        />
+                        <Text style={styles.label}>Select Reviewer</Text>
+                        <View style={{ gap: 6 }}>
+                          {members.map((m) => {
+                            const active = peLayer.approver_user_id === m.user_id;
+                            return (
+                              <Pressable
+                                key={m.user_id}
+                                style={[
+                                  styles.approverOption,
+                                  active && styles.approverActive,
+                                ]}
+                                onPress={() =>
+                                  setPostEventLayers((prev) =>
+                                    prev.map((l, i) =>
+                                      i === peIdx
+                                        ? { ...l, approver_user_id: m.user_id }
+                                        : l
+                                    )
+                                  )
+                                }
+                              >
+                                <Text style={styles.approverText}>
+                                  {m.full_name} ({m.role})
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </View>
+                    ))}
+
+                    <Pressable
+                      style={styles.addLayerBtn}
+                      onPress={() =>
+                        setPostEventLayers((prev) => [
+                          ...prev,
+                          { layer_name: '', approver_user_id: '' },
+                        ])
+                      }
+                    >
+                      <Text style={styles.addLayerText}>+ Add Post-Event Layer</Text>
+                    </Pressable>
                   </View>
                 )}
               </View>
@@ -539,10 +618,16 @@ export default function OrganizationSettingsScreen() {
                     );
                     return;
                   }
-                  if (postEventRequired && !postEventReviewerId) {
+                  if (
+                    postEventRequired &&
+                    (postEventLayers.length === 0 ||
+                      postEventLayers.some(
+                        (l) => !l.layer_name.trim() || !l.approver_user_id
+                      ))
+                  ) {
                     Alert.alert(
-                      'Reviewer Required',
-                      'Select a reviewer for the post-event report.'
+                      'Post-Event Layers Required',
+                      'Add at least one post-event layer with a name and reviewer.'
                     );
                     return;
                   }

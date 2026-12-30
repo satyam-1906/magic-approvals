@@ -294,6 +294,7 @@ export default function ApprovalDetailScreen() {
   const isAnyReviewer = Boolean(
     user &&
       (approval.post_event_reviewer_user_id === user.id ||
+        approval.post_event_steps?.some((s) => s.reviewer_user_id === user.id) ||
         approval.steps.some((s) =>
           s.reviewer_user_id
             ? s.reviewer_user_id === user.id
@@ -301,8 +302,14 @@ export default function ApprovalDetailScreen() {
         ))
   );
   const canExportPdf = isOwner || isOrgAdmin || isAnyReviewer;
+  const activePostEventStep = approval.post_event_steps?.find(
+    (s) => s.status === 'current'
+  );
   const isPostEventReviewer = Boolean(
-    user && approval.post_event_reviewer_user_id === user.id
+    user &&
+      (activePostEventStep
+        ? activePostEventStep.reviewer_user_id === user.id
+        : approval.post_event_reviewer_user_id === user.id)
   );
   const postEventDocs = approval.documents.filter(
     (d) => d.doc_type === 'post_event_report'
@@ -604,9 +611,27 @@ export default function ApprovalDetailScreen() {
               </Text>
             </View>
             <Text style={styles.muted}>
-              Reviewer: {approval.post_event_reviewer_name || 'Assigned Reviewer'}
-              {approval.post_event_reviewer_role ? ` (${approval.post_event_reviewer_role})` : ''}
+              Current reviewer:{' '}
+              {activePostEventStep?.reviewer_name ||
+                approval.post_event_reviewer_name ||
+                'Assigned Reviewer'}
+              {activePostEventStep?.reviewer_role || approval.post_event_reviewer_role
+                ? ` (${activePostEventStep?.reviewer_role || approval.post_event_reviewer_role})`
+                : ''}
             </Text>
+
+            {approval.post_event_steps && approval.post_event_steps.length > 0 && (
+              <View style={{ marginTop: spacing[2], gap: 6 }}>
+                {approval.post_event_steps.map((step, idx) => (
+                  <View key={step.id} style={styles.summaryRow}>
+                    <Text style={styles.summaryKey}>
+                      {idx + 1}. {step.reviewer_name} ({step.reviewer_role})
+                    </Text>
+                    <Text style={styles.summaryVal}>{step.status.replace('_', ' ')}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
 
             {!approval.post_event_report_active && approval.status !== 'completed' ? (
               <Text style={[styles.muted, { marginTop: spacing[2] }]}>

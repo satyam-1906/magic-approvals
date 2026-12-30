@@ -426,6 +426,7 @@ export const api = {
         name: string;
         layers: { layer_name: string; approver_user_id: string }[];
         post_event_report_required?: boolean;
+        post_event_layers?: { layer_name: string; approver_user_id: string }[];
         post_event_reviewer_user_id?: string | null;
       }
     ) =>

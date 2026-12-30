@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, Plus, SignOut, Trash, UploadSimple, X } from '@pho
 import { motion } from 'motion/react';
 import { AppShell } from '../components/layout/AppShell';
 import { BrandMark } from '../components/ui/BrandMark';
+import { CustomSelect } from '../components/ui/CustomSelect';
 import { ErrorState, InlineError } from '../components/ui/ErrorState';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { useAppState } from '../context/AppStateContext';
@@ -43,7 +44,9 @@ export function OrganizationSettingsPage() {
     { layer_name: '', approver_user_id: '' },
   ]);
   const [postEventRequired, setPostEventRequired] = useState(false);
-  const [postEventReviewerId, setPostEventReviewerId] = useState('');
+  const [postEventLayers, setPostEventLayers] = useState<
+    { layer_name: string; approver_user_id: string }[]
+  >([{ layer_name: '', approver_user_id: '' }]);
   const [catError, setCatError] = useState('');
   const [catSaving, setCatSaving] = useState(false);
 
@@ -144,9 +147,21 @@ export function OrganizationSettingsPage() {
       setCatError('Each approval layer must have a distinct approver.');
       return;
     }
-    if (postEventRequired && !postEventReviewerId) {
-      setCatError('Please select a reviewer for the post-event report.');
-      return;
+    if (postEventRequired) {
+      if (postEventLayers.length === 0) {
+        setCatError('Add at least one post-event report review layer.');
+        return;
+      }
+      for (let i = 0; i < postEventLayers.length; i += 1) {
+        if (!postEventLayers[i].layer_name.trim()) {
+          setCatError(`Please enter a name for Post-Event Layer ${i + 1}.`);
+          return;
+        }
+        if (!postEventLayers[i].approver_user_id) {
+          setCatError(`Please select a reviewer for Post-Event Layer ${i + 1}.`);
+          return;
+        }
+      }
     }
 
     setCatSaving(true);
@@ -159,14 +174,22 @@ export function OrganizationSettingsPage() {
           approver_user_id: l.approver_user_id,
         })),
         post_event_report_required: postEventRequired,
-        post_event_reviewer_user_id: postEventRequired ? postEventReviewerId : null,
+        post_event_layers: postEventRequired
+          ? postEventLayers.map((l) => ({
+              layer_name: l.layer_name.trim(),
+              approver_user_id: l.approver_user_id,
+            }))
+          : [],
+        post_event_reviewer_user_id: postEventRequired
+          ? postEventLayers[0]?.approver_user_id || null
+          : null,
       });
       setCategories((prev) => [...prev, created]);
       setCatModalOpen(false);
       setCatName('');
       setLayers([{ layer_name: '', approver_user_id: '' }]);
       setPostEventRequired(false);
-      setPostEventReviewerId('');
+      setPostEventLayers([{ layer_name: '', approver_user_id: '' }]);
     } catch (err) {
       setCatError(
         err instanceof Error ? err.message : 'Failed to create approval category.'
@@ -736,12 +759,13 @@ export function OrganizationSettingsPage() {
                             >
                               Approver
                             </label>
-                            <select
+                            <CustomSelect
                               id={`layer-approver-${idx}`}
-                              required
+                              ariaLabel={`Approver for Layer ${idx + 1}`}
                               value={layer.approver_user_id}
-                              onChange={(e) => {
-                                const val = e.target.value;
+                              placeholder="Select approver..."
+                              triggerClassName="h-9 rounded-lg px-2.5 text-xs"
+                              onChange={(val) => {
                                 setLayers((prev) =>
                                   prev.map((item, i) =>
                                     i === idx
@@ -750,25 +774,15 @@ export function OrganizationSettingsPage() {
                                   )
                                 );
                               }}
-                              className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
-                            >
-                              <option value="">Select approver...</option>
-                              {members.map((m) => {
-                                const isUsedElsewhere = usedByOtherLayers.has(
-                                  m.user_id
-                                );
-                                return (
-                                  <option
-                                    key={m.user_id}
-                                    value={m.user_id}
-                                    disabled={isUsedElsewhere}
-                                  >
-                                    {m.full_name} — {m.role}
-                                    {isUsedElsewhere ? ' (assigned)' : ''}
-                                  </option>
-                                );
+                              options={members.map((m) => {
+                                const isUsedElsewhere = usedByOtherLayers.has(m.user_id);
+                                return {
+                                  value: m.user_id,
+                                  label: `${m.full_name} — ${m.role}${isUsedElsewhere ? ' (assigned)' : ''}`,
+                                  disabled: isUsedElsewhere,
+                                };
                               })}
-                            </select>
+                            />
                           </div>
                         </div>
                       </div>
@@ -784,7 +798,9 @@ export function OrganizationSettingsPage() {
                     checked={postEventRequired}
                     onChange={(e) => {
                       setPostEventRequired(e.target.checked);
-                      if (!e.target.checked) setPostEventReviewerId('');
+                      if (!e.target.checked) {
+                        setPostEventLayers([{ layer_name: '', approver_user_id: '' }]);
+                      }
                     }}
                     className="h-4 w-4 rounded border-[var(--line)] accent-[var(--brand)]"
                   />
@@ -793,25 +809,88 @@ export function OrganizationSettingsPage() {
                   </span>
                 </label>
                 <p className="text-[11px] text-[var(--ink-muted)]">
-                  Adds a locked post-event report stage that activates on the event date after all approvals are granted.
+                  Adds a multi-layer post-event report review flow that activates on the event date after all approvals are granted.
                 </p>
                 {postEventRequired && (
-                  <div className="pt-1">
-                    <label className="block text-[11px] font-medium text-[var(--ink-secondary)] mb-1">
-                      Post-Event Report Reviewer
-                    </label>
-                    <select
-                      value={postEventReviewerId}
-                      onChange={(e) => setPostEventReviewerId(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)] outline-none focus:border-[var(--brand)]"
-                    >
-                      <option value="">Select post-event reviewer…</option>
-                      {members.map((m) => (
-                        <option key={m.user_id} value={m.user_id}>
-                          {m.full_name} — {m.role}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="pt-1 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-[var(--ink-secondary)]">
+                        Post-Event Review Layers (minimum 1)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPostEventLayers((prev) => [
+                            ...prev,
+                            { layer_name: '', approver_user_id: '' },
+                          ])
+                        }
+                        className="text-[11px] font-semibold text-[var(--brand)] hover:underline"
+                      >
+                        + Add Layer
+                      </button>
+                    </div>
+                    {postEventLayers.map((peLayer, peIdx) => (
+                      <div
+                        key={peIdx}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-2.5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                            Post-Event Layer {peIdx + 1}
+                          </span>
+                          {postEventLayers.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPostEventLayers((prev) =>
+                                  prev.filter((_, i) => i !== peIdx)
+                                )
+                              }
+                              className="text-[11px] font-medium text-[var(--danger)] hover:underline"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <input
+                            type="text"
+                            required
+                            placeholder="Layer name (e.g., Faculty Review)"
+                            value={peLayer.layer_name}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setPostEventLayers((prev) =>
+                                prev.map((item, i) =>
+                                  i === peIdx ? { ...item, layer_name: val } : item
+                                )
+                              );
+                            }}
+                            className="h-9 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs text-[var(--ink)]"
+                          />
+                          <CustomSelect
+                            ariaLabel={`Reviewer for Post-Event Layer ${peIdx + 1}`}
+                            value={peLayer.approver_user_id}
+                            placeholder="Select reviewer…"
+                            triggerClassName="h-9 rounded-lg px-2.5 text-xs"
+                            onChange={(val) => {
+                              setPostEventLayers((prev) =>
+                                prev.map((item, i) =>
+                                  i === peIdx
+                                    ? { ...item, approver_user_id: val }
+                                    : item
+                                )
+                              );
+                            }}
+                            options={members.map((m) => ({
+                              value: m.user_id,
+                              label: `${m.full_name} — ${m.role}`,
+                            }))}
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

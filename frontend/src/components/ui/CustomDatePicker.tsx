@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarBlank, CaretLeft, CaretRight, X } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
+import { CustomSelect } from './CustomSelect';
 
 interface CustomDatePickerProps {
   id?: string;
@@ -66,6 +67,10 @@ export function CustomDatePicker({
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-custom-select-menu="true"]')) {
+        return;
+      }
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
@@ -163,34 +168,37 @@ export function CustomDatePicker({
             >
               <CaretLeft size={14} weight="bold" />
             </button>
-            <div className="flex items-center gap-1">
-              <select
-                aria-label="Select month"
-                value={viewMonth}
-                onChange={(e) => setViewMonth(Number(e.target.value))}
-                className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
-              >
-                {MONTHS.map((m, idx) => (
-                  <option key={m} value={idx}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Select year"
-                value={viewYear}
-                onChange={(e) => setViewYear(Number(e.target.value))}
-                className="rounded-md border border-[var(--line)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
-              >
-                {Array.from(
-                  { length: today.getFullYear() + 5 - 1920 + 1 },
-                  (_, i) => today.getFullYear() + 5 - i
-                ).map((yr) => (
-                  <option key={yr} value={yr}>
-                    {yr}
-                  </option>
-                ))}
-              </select>
+            <div className="flex items-center gap-1.5">
+              <div className="w-[108px]">
+                <CustomSelect
+                  ariaLabel="Select month"
+                  value={String(viewMonth)}
+                  onChange={(val) => setViewMonth(Number(val))}
+                  triggerClassName="h-7 rounded-md px-2 text-xs font-semibold"
+                  menuMinWidth={132}
+                  options={MONTHS.map((m, idx) => ({
+                    value: String(idx),
+                    label: m,
+                  }))}
+                />
+              </div>
+              <div className="w-[74px]">
+                <CustomSelect
+                  ariaLabel="Select year"
+                  value={String(viewYear)}
+                  align="right"
+                  onChange={(val) => setViewYear(Number(val))}
+                  triggerClassName="h-7 rounded-md px-2 text-xs font-semibold"
+                  menuMinWidth={96}
+                  options={Array.from(
+                    { length: today.getFullYear() + 5 - 1920 + 1 },
+                    (_, i) => today.getFullYear() + 5 - i
+                  ).map((yr) => ({
+                    value: String(yr),
+                    label: String(yr),
+                  }))}
+                />
+              </div>
             </div>
             <button
               type="button"

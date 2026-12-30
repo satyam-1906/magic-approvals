@@ -85,7 +85,10 @@ async def submit_or_resubmit_approval(
 
     steps_res = await db.execute(
         select(ApprovalWorkflowStep)
-        .where(ApprovalWorkflowStep.approval_id == approval.id)
+        .where(
+            ApprovalWorkflowStep.approval_id == approval.id,
+            ApprovalWorkflowStep.stage_type != "post_event_report",
+        )
         .order_by(ApprovalWorkflowStep.step_order.asc(), ApprovalWorkflowStep.parallel_group.asc())
     )
     steps = list(steps_res.scalars().all())
@@ -185,140 +188,6 @@ async def submit_or_resubmit_approval(
     return approval
 
 
-async def record_post_event_report_decision(
-    db: AsyncSession,
-    approval: Approval,
-    actor: User,
-    membership: OrganizationMembership,
-    decision: str,
-    comment: Optional[str],
-) -> Approval:
-    if not approval.post_event_report_required:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This approval does not require a post-event report.",
-        )
-    if approval.status != "approved" or approval.post_event_report_status != "under_review":
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Post-event report is not currently awaiting review.",
-        )
-    if approval.post_event_reviewer_user_id != actor.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the designated post-event report reviewer can decide on this report.",
-        )
-    if decision in ("rejected", "changes_requested") and not (comment or "").strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A comment is required when rejecting or requesting changes on a post-event report.",
-        )
-
-    now = datetime.now(timezone.utc)
-    clean_comment = comment.strip() if comment else None
-
-    if decision == "approved":
-        approval.post_event_report_status = "completed"
-        approval.status = "completed"
-        approval.post_event_report_comment = clean_comment
-        # Record RSA-PSS signature against the latest post-event report document
-        doc_res = await db.execute(
-            select(ApprovalDocument)
-            .where(
-                ApprovalDocument.approval_id == approval.id,
-                ApprovalDocument.doc_type == "post_event_report",
-            )
-            .order_by(ApprovalDocument.version.desc())
-            .limit(1)
-        )
-        pe_doc = doc_res.scalar_one_or_none()
-        doc_hash = pe_doc.sha256_hash if pe_doc else await _latest_document_hash(db, approval)
-        signed_iso = now.isoformat()
-        sig_payload = {
-            "approval_id": str(approval.id),
-            "organization_id": str(approval.organization_id),
-            "document_hash": doc_hash,
-            "document_version": approval.current_version,
-            "reviewer_id": str(actor.id),
-            "decision": "post_event_report_approved",
-            "timestamp": signed_iso,
-        }
-        sig_b64, payload_hash, pub_pem = sign_decision_payload(sig_payload)
-        pub_record = await _get_or_create_public_key(db, pub_pem)
-        # Attach to any workflow step / decision row if present
-        first_dec = (
-            await db.execute(
-                select(ApprovalDecision)
-                .where(ApprovalDecision.approval_id == approval.id)
-                .order_by(ApprovalDecision.created_at.desc())
-                .limit(1)
-            )
-        ).scalar_one_or_none()
-        if first_dec is not None:
-            db.add(
-                DigitalSignature(
-                    approval_id=approval.id,
-                    organization_id=approval.organization_id,
-                    decision_id=first_dec.id,
-                    signer_id=actor.id,
-                    public_key_id=pub_record.id,
-                    document_hash=doc_hash,
-                    document_version=approval.current_version,
-                    decision_value="post_event_report_approved",
-                    signed_at_iso=signed_iso,
-                    payload_sha256=payload_hash,
-                    signature_b64=sig_b64,
-                )
-            )
-        log_msg = f"Approved post-event report; approval marked Completed.{f' Note: {clean_comment}' if clean_comment else ''}"
-    elif decision == "changes_requested":
-        approval.post_event_report_status = "changes_requested"
-        approval.post_event_report_comment = clean_comment
-        log_msg = f"Requested changes on post-event report: {clean_comment}"
-    else:
-        approval.post_event_report_status = "rejected"
-        approval.post_event_report_comment = clean_comment
-        log_msg = f"Rejected post-event report: {clean_comment}"
-
-    db.add(
-        ActivityLog(
-            approval_id=approval.id,
-            actor_id=actor.id,
-            actor_name=actor.full_name,
-            actor_role=membership.role,
-            event_type=f"post_event_report_{decision}",
-            message=log_msg,
-            is_formal_decision=True,
-        )
-    )
-
-    owner_res = await db.execute(select(User).where(User.id == approval.created_by))
-    owner = owner_res.scalar_one_or_none()
-    if owner is not None:
-        db.add(
-            Notification(
-                user_id=owner.id,
-                organization_id=approval.organization_id,
-                title=f"Post-Event Report: {decision.replace('_', ' ').title()}",
-                body=log_msg,
-                link=f"/org/{approval.organization_id}/approvals/{approval.id}",
-            )
-        )
-
-    await db.commit()
-    if owner is not None and owner.id != actor.id:
-        await send_expo_push_notification(
-            db,
-            [owner.id],
-            "approval_changes",
-            f"{approval.request_code}: Post-Event Report {decision.replace('_', ' ').title()}",
-            log_msg,
-            {"approvalId": str(approval.id), "organizationId": str(approval.organization_id)},
-        )
-    await redis_client.delete(f"org:{approval.organization_id}:metrics")
-    return approval
-
-
 async def record_workflow_decision(
     db: AsyncSession,
     approval: Approval,
@@ -335,7 +204,10 @@ async def record_workflow_decision(
 
     steps_res = await db.execute(
         select(ApprovalWorkflowStep)
-        .where(ApprovalWorkflowStep.approval_id == approval.id)
+        .where(
+            ApprovalWorkflowStep.approval_id == approval.id,
+            ApprovalWorkflowStep.stage_type != "post_event_report",
+        )
         .order_by(ApprovalWorkflowStep.step_order.asc(), ApprovalWorkflowStep.parallel_group.asc())
     )
     steps: List[ApprovalWorkflowStep] = list(steps_res.scalars().all())
@@ -557,25 +429,73 @@ async def record_post_event_report_decision(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Post-event report is not currently awaiting review.",
         )
-    if approval.post_event_reviewer_user_id != actor.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only the designated post-event report reviewer can decide on this report.",
-        )
     if decision in ("rejected", "changes_requested") and not (comment or "").strip():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A comment is required when rejecting or requesting changes on a post-event report.",
         )
 
+    pe_steps = list(
+        (
+            await db.execute(
+                select(ApprovalWorkflowStep)
+                .where(
+                    ApprovalWorkflowStep.approval_id == approval.id,
+                    ApprovalWorkflowStep.stage_type == "post_event_report",
+                )
+                .order_by(ApprovalWorkflowStep.step_order.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not pe_steps and approval.post_event_reviewer_user_id is not None:
+        fallback_step = ApprovalWorkflowStep(
+            approval_id=approval.id,
+            step_order=1001,
+            stage_type="post_event_report",
+            reviewer_user_id=approval.post_event_reviewer_user_id,
+            reviewer_name=approval.post_event_reviewer_name or "Assigned Reviewer",
+            reviewer_role=approval.post_event_reviewer_role or "Post-Event Reviewer",
+            department="General",
+            status="current",
+        )
+        db.add(fallback_step)
+        await db.flush()
+        pe_steps = [fallback_step]
+
+    current_step = next((s for s in pe_steps if s.status == "current"), None)
+    if current_step is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No active post-event report review stage is awaiting a decision.",
+        )
+    if current_step.reviewer_user_id != actor.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the currently assigned post-event report reviewer can decide on this stage.",
+        )
+
     now = datetime.now(timezone.utc)
     clean_comment = comment.strip() if comment else None
+    current_step.decided_at = now
+    current_step.comment = clean_comment
 
+    dec_row = ApprovalDecision(
+        approval_id=approval.id,
+        step_id=current_step.id,
+        reviewer_id=actor.id,
+        decision=decision,
+        comment=clean_comment,
+    )
+    db.add(dec_row)
+    await db.flush()
+
+    next_reviewer_id: Optional[uuid.UUID] = None
     if decision == "approved":
-        approval.post_event_report_status = "completed"
-        approval.status = "completed"
+        current_step.status = "approved"
         approval.post_event_report_comment = clean_comment
-        # Record RSA-PSS signature against the latest post-event report document
+
         doc_res = await db.execute(
             select(ApprovalDocument)
             .where(
@@ -599,40 +519,51 @@ async def record_post_event_report_decision(
         }
         sig_b64, payload_hash, pub_pem = sign_decision_payload(sig_payload)
         pub_record = await _get_or_create_public_key(db, pub_pem)
-        # Attach to any workflow step / decision row if present
-        first_dec = (
-            await db.execute(
-                select(ApprovalDecision)
-                .where(ApprovalDecision.approval_id == approval.id)
-                .order_by(ApprovalDecision.created_at.desc())
-                .limit(1)
+        db.add(
+            DigitalSignature(
+                approval_id=approval.id,
+                organization_id=approval.organization_id,
+                decision_id=dec_row.id,
+                signer_id=actor.id,
+                public_key_id=pub_record.id,
+                document_hash=doc_hash,
+                document_version=approval.current_version,
+                decision_value="post_event_report_approved",
+                signed_at_iso=signed_iso,
+                payload_sha256=payload_hash,
+                signature_b64=sig_b64,
             )
-        ).scalar_one_or_none()
-        if first_dec is not None:
-            db.add(
-                DigitalSignature(
-                    approval_id=approval.id,
-                    organization_id=approval.organization_id,
-                    decision_id=first_dec.id,
-                    signer_id=actor.id,
-                    public_key_id=pub_record.id,
-                    document_hash=doc_hash,
-                    document_version=approval.current_version,
-                    decision_value="post_event_report_approved",
-                    signed_at_iso=signed_iso,
-                    payload_sha256=payload_hash,
-                    signature_b64=sig_b64,
-                )
+        )
+
+        next_step = next((s for s in pe_steps if s.status == "pending"), None)
+        if next_step is not None:
+            next_step.status = "current"
+            approval.post_event_reviewer_user_id = next_step.reviewer_user_id
+            approval.post_event_reviewer_name = next_step.reviewer_name
+            approval.post_event_reviewer_role = next_step.reviewer_role
+            next_reviewer_id = next_step.reviewer_user_id
+            log_msg = (
+                f"Approved post-event report stage ({current_step.reviewer_role}); "
+                f"forwarded to {next_step.reviewer_name} ({next_step.reviewer_role})."
+                f"{f' Note: {clean_comment}' if clean_comment else ''}"
             )
-        log_msg = f"Approved post-event report; approval marked Completed.{f' Note: {clean_comment}' if clean_comment else ''}"
+        else:
+            approval.post_event_report_status = "completed"
+            approval.status = "completed"
+            log_msg = (
+                f"Approved final post-event report stage ({current_step.reviewer_role}); "
+                f"approval marked Completed.{f' Note: {clean_comment}' if clean_comment else ''}"
+            )
     elif decision == "changes_requested":
+        current_step.status = "changes_requested"
         approval.post_event_report_status = "changes_requested"
         approval.post_event_report_comment = clean_comment
-        log_msg = f"Requested changes on post-event report: {clean_comment}"
+        log_msg = f"Requested changes on post-event report ({current_step.reviewer_role}): {clean_comment}"
     else:
+        current_step.status = "rejected"
         approval.post_event_report_status = "rejected"
         approval.post_event_report_comment = clean_comment
-        log_msg = f"Rejected post-event report: {clean_comment}"
+        log_msg = f"Rejected post-event report ({current_step.reviewer_role}): {clean_comment}"
 
     db.add(
         ActivityLog(
@@ -658,6 +589,16 @@ async def record_post_event_report_decision(
                 link=f"/org/{approval.organization_id}/approvals/{approval.id}",
             )
         )
+    if next_reviewer_id is not None and next_reviewer_id != actor.id:
+        db.add(
+            Notification(
+                user_id=next_reviewer_id,
+                organization_id=approval.organization_id,
+                title=f"Post-Event Report Ready: {approval.request_code}",
+                body=f"{approval.title} post-event report is ready for your review.",
+                link=f"/org/{approval.organization_id}/approvals/{approval.id}",
+            )
+        )
 
     await db.commit()
     if owner is not None and owner.id != actor.id:
@@ -667,6 +608,15 @@ async def record_post_event_report_decision(
             "approval_changes",
             f"{approval.request_code}: Post-Event Report {decision.replace('_', ' ').title()}",
             log_msg,
+            {"approvalId": str(approval.id), "organizationId": str(approval.organization_id)},
+        )
+    if next_reviewer_id is not None and next_reviewer_id != actor.id:
+        await send_expo_push_notification(
+            db,
+            [next_reviewer_id],
+            "approval_changes",
+            f"Post-Event Report Ready: {approval.request_code}",
+            f"{approval.title} post-event report is ready for your review.",
             {"approvalId": str(approval.id), "organizationId": str(approval.organization_id)},
         )
     await redis_client.delete(f"org:{approval.organization_id}:metrics")

@@ -136,7 +136,7 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
     owner_res = await db.execute(select(User).where(User.id == apr.created_by))
     owner = owner_res.scalar_one()
 
-    steps = list(
+    all_steps = list(
         (
             await db.execute(
                 select(ApprovalWorkflowStep)
@@ -150,6 +150,8 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
         .scalars()
         .all()
     )
+    steps = [s for s in all_steps if getattr(s, "stage_type", "approval") != "post_event_report"]
+    post_event_steps = [s for s in all_steps if getattr(s, "stage_type", "approval") == "post_event_report"]
     reqs = list(
         (
             await db.execute(
@@ -228,6 +230,7 @@ async def _build_approval_detail(db: AsyncSession, apr: Approval) -> ApprovalDet
         created_at=apr.created_at,
         updated_at=apr.updated_at,
         steps=[WorkflowStepOut.model_validate(s) for s in steps],
+        post_event_steps=[WorkflowStepOut.model_validate(s) for s in post_event_steps],
         requirements=[RequirementOut.model_validate(r) for r in reqs],
         documents=[DocumentOut.model_validate(d) for d in docs],
         comments=[
@@ -423,6 +426,7 @@ async def create_approval(
                 ApprovalWorkflowStep(
                     approval_id=apr.id,
                     step_order=int(layer["layer_order"]),
+                    stage_type="approval",
                     reviewer_user_id=uuid.UUID(layer["approver_user_id"]),
                     reviewer_name=layer["approver_name"],
                     reviewer_role=f"{layer['layer_name']} ({layer['approver_role']})",
@@ -430,6 +434,32 @@ async def create_approval(
                     status="pending",
                 )
             )
+        if selected_category.post_event_report_required:
+            pe_layers = list(selected_category.post_event_layers or [])
+            if not pe_layers and selected_category.post_event_reviewer_user_id:
+                pe_layers = [
+                    {
+                        "layer_order": 1,
+                        "layer_name": "Post-Event Report Review",
+                        "approver_user_id": str(selected_category.post_event_reviewer_user_id),
+                        "approver_name": selected_category.post_event_reviewer_name or "Assigned Reviewer",
+                        "approver_role": selected_category.post_event_reviewer_role or "Reviewer",
+                        "department": "General",
+                    }
+                ]
+            for pe_idx, pe_layer in enumerate(pe_layers, start=1):
+                db.add(
+                    ApprovalWorkflowStep(
+                        approval_id=apr.id,
+                        step_order=1000 + pe_idx,
+                        stage_type="post_event_report",
+                        reviewer_user_id=uuid.UUID(pe_layer["approver_user_id"]),
+                        reviewer_name=pe_layer["approver_name"],
+                        reviewer_role=f"{pe_layer['layer_name']} ({pe_layer['approver_role']})",
+                        department=pe_layer.get("department", "General"),
+                        status="pending",
+                    )
+                )
     elif payload.workflow_steps:
         for s in payload.workflow_steps:
             db.add(
@@ -755,7 +785,10 @@ async def configure_workflow(
 
     existing = (
         await db.execute(
-            select(ApprovalWorkflowStep).where(ApprovalWorkflowStep.approval_id == apr.id)
+            select(ApprovalWorkflowStep).where(
+                ApprovalWorkflowStep.approval_id == apr.id,
+                ApprovalWorkflowStep.stage_type != "post_event_report",
+            )
         )
     ).scalars().all()
     for row in existing:
@@ -1455,6 +1488,49 @@ async def submit_post_event_report(
     if has_report is None:
         raise HTTPException(status_code=400, detail="Please upload the post-event report document before submitting.")
 
+    pe_steps = list(
+        (
+            await db.execute(
+                select(ApprovalWorkflowStep)
+                .where(
+                    ApprovalWorkflowStep.approval_id == apr.id,
+                    ApprovalWorkflowStep.stage_type == "post_event_report",
+                )
+                .order_by(ApprovalWorkflowStep.step_order.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not pe_steps and apr.post_event_reviewer_user_id is not None:
+        fallback_step = ApprovalWorkflowStep(
+            approval_id=apr.id,
+            step_order=1001,
+            stage_type="post_event_report",
+            reviewer_user_id=apr.post_event_reviewer_user_id,
+            reviewer_name=apr.post_event_reviewer_name or "Assigned Reviewer",
+            reviewer_role=apr.post_event_reviewer_role or "Post-Event Reviewer",
+            department="General",
+            status="current",
+        )
+        db.add(fallback_step)
+        await db.flush()
+        pe_steps = [fallback_step]
+
+    first_reviewer_id: Optional[uuid.UUID] = apr.post_event_reviewer_user_id
+    first_reviewer_name: Optional[str] = apr.post_event_reviewer_name
+    if pe_steps:
+        for idx, s in enumerate(pe_steps):
+            s.status = "current" if idx == 0 else "pending"
+            s.decided_at = None
+            s.comment = None
+        first_step = pe_steps[0]
+        first_reviewer_id = first_step.reviewer_user_id
+        first_reviewer_name = first_step.reviewer_name
+        apr.post_event_reviewer_user_id = first_step.reviewer_user_id
+        apr.post_event_reviewer_name = first_step.reviewer_name
+        apr.post_event_reviewer_role = first_step.reviewer_role
+
     apr.post_event_report_status = "under_review"
     apr.post_event_report_comment = None
     db.add(
@@ -1464,14 +1540,14 @@ async def submit_post_event_report(
             actor_name=current_user.full_name,
             actor_role=membership.role,
             event_type="post_event_report_submitted",
-            message=f"Submitted post-event report to {apr.post_event_reviewer_name or 'reviewer'} for review.",
+            message=f"Submitted post-event report to {first_reviewer_name or 'reviewer'} for review.",
             is_formal_decision=True,
         )
     )
-    if apr.post_event_reviewer_user_id:
+    if first_reviewer_id:
         db.add(
             Notification(
-                user_id=apr.post_event_reviewer_user_id,
+                user_id=first_reviewer_id,
                 organization_id=apr.organization_id,
                 title=f"Post-Event Report Ready: {apr.request_code}",
                 body=f"{current_user.full_name} submitted the post-event report for {apr.title}.",
@@ -1479,10 +1555,10 @@ async def submit_post_event_report(
             )
         )
     await db.commit()
-    if apr.post_event_reviewer_user_id:
+    if first_reviewer_id:
         await send_expo_push_notification(
             db,
-            [apr.post_event_reviewer_user_id],
+            [first_reviewer_id],
             "approval_changes",
             f"Post-Event Report Ready: {apr.request_code}",
             f"{current_user.full_name} submitted the post-event report for {apr.title}.",

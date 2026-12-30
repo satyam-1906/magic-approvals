@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import { CheckCircle, PaperPlaneTilt, WarningCircle } from '@phosphor-icons/react';
 import { api, ApiError } from '../../lib/api';
+import { CustomSelect } from '../ui/CustomSelect';
 
 const ORG_TYPES = [
   'College / University',
@@ -183,18 +184,14 @@ export function ContactSection() {
                 <label htmlFor="contact-org-type" className="block text-xs font-medium text-[var(--ink-secondary)]">
                   Organization Type
                 </label>
-                <select
+                <CustomSelect
                   id="contact-org-type"
+                  ariaLabel="Organization Type"
                   value={organizationType}
-                  onChange={(e) => setOrganizationType(e.target.value)}
-                  className={inputClass}
-                >
-                  {ORG_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setOrganizationType}
+                  triggerClassName="h-11 rounded-xl px-3.5 text-sm"
+                  options={ORG_TYPES.map((t) => ({ value: t, label: t }))}
+                />
               </div>
             </div>
 
@@ -202,18 +199,14 @@ export function ContactSection() {
               <label htmlFor="contact-subject" className="block text-xs font-medium text-[var(--ink-secondary)]">
                 Subject / Requirement Category
               </label>
-              <select
+              <CustomSelect
                 id="contact-subject"
+                ariaLabel="Subject or Requirement Category"
                 value={subjectCategory}
-                onChange={(e) => setSubjectCategory(e.target.value)}
-                className={inputClass}
-              >
-                {SUBJECT_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={setSubjectCategory}
+                triggerClassName="h-11 rounded-xl px-3.5 text-sm"
+                options={SUBJECT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
             </div>
 
             <div className="space-y-1.5">

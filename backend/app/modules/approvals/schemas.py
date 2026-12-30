@@ -234,6 +234,7 @@ class ApprovalDetailOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     steps: List[WorkflowStepOut]
+    post_event_steps: List[WorkflowStepOut] = Field(default_factory=list)
     requirements: List[RequirementOut]
     documents: List[DocumentOut]
     comments: List[CommentOut]
