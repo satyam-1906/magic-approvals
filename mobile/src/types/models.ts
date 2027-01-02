@@ -169,6 +169,7 @@ export interface Requirement {
   source_reference: string;
   notes?: string | null;
   updated_at: string;
+  finance_required?: boolean;
   post_event_report_required?: boolean;
   post_event_report_status?: string;
 }
@@ -246,6 +247,7 @@ export interface ApprovalListItem {
   current_reviewer?: string | null;
   submitted_at?: string | null;
   updated_at: string;
+  finance_required?: boolean;
   post_event_report_required?: boolean;
   post_event_report_status?: string;
 }
@@ -270,6 +272,7 @@ export interface ApprovalDetail {
   submitted_at?: string | null;
   created_at: string;
   updated_at: string;
+  finance_required?: boolean;
   post_event_report_required?: boolean;
   post_event_report_status?: string;
   post_event_report_active?: boolean;

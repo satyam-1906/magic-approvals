@@ -53,6 +53,7 @@ export default function CreateApprovalScreen() {
   const [eventDate, setEventDate] = useState('');
   const [venue, setVenue] = useState('');
   const [overview, setOverview] = useState('');
+  const [financeRequired, setFinanceRequired] = useState(false);
 
   // Requirements draft
   const [reqs, setReqs] = useState<DraftReq[]>([]);
@@ -216,6 +217,7 @@ export default function CreateApprovalScreen() {
           overview: overview.trim() || String(extractedSummary.overview || 'Not specified'),
         },
         important_dates: extractedDates,
+        finance_required: financeRequired,
         submit_immediately: false,
       });
 
@@ -374,6 +376,36 @@ export default function CreateApprovalScreen() {
               placeholder="Objectives and event summary..."
               placeholderTextColor={colors.inkMuted}
             />
+
+            <Pressable
+              onPress={() => setFinanceRequired((prev) => !prev)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                gap: 10,
+                marginTop: spacing[3],
+                padding: spacing[3],
+                borderRadius: radius.md,
+                borderWidth: 1,
+                borderColor: financeRequired ? colors.brand : colors.border,
+                backgroundColor: financeRequired ? colors.brandSoft : colors.surfaceSubtle,
+              }}
+            >
+              <Ionicons
+                name={financeRequired ? 'checkbox' : 'square-outline'}
+                size={20}
+                color={financeRequired ? colors.brand : colors.inkMuted}
+                style={{ marginTop: 1 }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>
+                  Finance Required
+                </Text>
+                <Text style={{ fontSize: 11, color: colors.inkMuted, marginTop: 2 }}>
+                  Requires uploading bills &amp; receipts for finance verification alongside the post-event report.
+                </Text>
+              </View>
+            </Pressable>
           </View>
         )}
 

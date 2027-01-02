@@ -107,6 +107,7 @@ export function ApprovalsListPage() {
   const [newDate, setNewDate] = useState('');
   const [newVenue, setNewVenue] = useState('');
   const [newOverview, setNewOverview] = useState('');
+  const [newFinanceRequired, setNewFinanceRequired] = useState(false);
   const [pendingDocFile, setPendingDocFile] = useState<File | null>(null);
   const [extractingDoc, setExtractingDoc] = useState(false);
   const [extractNotice, setExtractNotice] = useState('');
@@ -228,6 +229,7 @@ export function ApprovalsListPage() {
         venue: newVenue.trim() || 'Not specified',
         summary_json: summaryPayload,
         important_dates: extractedExtras?.important_dates ?? [],
+        finance_required: newFinanceRequired,
         submit_immediately: false,
       });
       if (pendingDocFile) {
@@ -238,6 +240,7 @@ export function ApprovalsListPage() {
           await api.approvals.addRequirement(created.id, req).catch(() => undefined);
         }
       }
+      setNewFinanceRequired(false);
       setCreateOpen(false);
       navigate(`/org/${orgId}/approvals/${created.id}`);
     } catch (err) {
@@ -827,6 +830,23 @@ export function ApprovalsListPage() {
                   className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)]"
                 />
               </div>
+
+              <label className="flex items-start gap-2.5 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newFinanceRequired}
+                  onChange={(e) => setNewFinanceRequired(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-[var(--line)] accent-[var(--brand)]"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-xs font-semibold text-[var(--ink)]">
+                    Finance Required
+                  </span>
+                  <span className="block text-[11px] text-[var(--ink-muted)]">
+                    Requires uploading bills &amp; receipts for finance verification alongside the post-event report.
+                  </span>
+                </span>
+              </label>
 
               <div className="flex items-center justify-end gap-2.5 pt-2">
                 <button

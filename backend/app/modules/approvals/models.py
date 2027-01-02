@@ -46,6 +46,7 @@ class Approval(Base):
     status: Mapped[str] = mapped_column(
         String(32), default="draft", index=True, nullable=False
     )  # draft | submitted | under_review | changes_requested | approved | rejected | cancelled | completed
+    finance_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     post_event_report_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     post_event_report_status: Mapped[str] = mapped_column(
         String(32), default="not_required", nullable=False

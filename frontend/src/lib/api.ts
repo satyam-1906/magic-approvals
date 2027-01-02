@@ -527,6 +527,21 @@ export const api = {
         body: formData,
       });
     },
+    uploadPostEventFinanceBills: async (approvalId: string, files: File[]) => {
+      const formData = new FormData();
+      files.forEach((f) => formData.append('files', f));
+      return apiRequest<ApprovalDocument[]>(
+        `/approvals/${approvalId}/post-event-report/bills/upload`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+    },
+    deletePostEventFinanceBill: (approvalId: string, docId: string) =>
+      apiRequest<void>(`/approvals/${approvalId}/post-event-report/bills/${docId}`, {
+        method: 'DELETE',
+      }),
     submitPostEventReport: (approvalId: string) =>
       apiRequest<ApprovalDetail>(`/approvals/${approvalId}/post-event-report/submit`, {
         method: 'POST',
